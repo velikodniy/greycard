@@ -16,6 +16,7 @@ mod info;
 mod lenses;
 mod library;
 mod log;
+mod mcp;
 mod merge;
 mod models;
 mod presets;
@@ -44,6 +45,8 @@ struct Cli {
 enum Command {
     /// Print what the file says about itself and what the engine makes of it
     Info { file: PathBuf },
+    /// Serve local photo previews and exports over MCP on standard input and output
+    Mcp,
     /// The lens database: where it is and what it has; with a file,
     /// what it finds for that file
     Lenses {
@@ -249,7 +252,11 @@ fn run() -> Result<u8> {
     // The models where the editor's Settings keep them, before any
     // store is read.
     greycard_engine::settings::Shared::load().follow_models_folder();
-    greycard_ai::Store::sweep_user_in_background();
+    // A host can start the server just to discover tools. Leave the model
+    // store alone even when it contains retired models or stale downloads.
+    if !matches!(cli.command, Command::Mcp) {
+        greycard_ai::Store::sweep_user_in_background();
+    }
     // A panic inside rawler is caught and comes back as the file's
     // decode error, which is printed: its own print would say the
     // same thing twice, the first time as if it were a crash.
@@ -264,6 +271,7 @@ fn run() -> Result<u8> {
         Command::Export(args) => return export::export(args),
         Command::Merge { kind } => return merge::run(kind),
         Command::Library { db, action } => library::library(db, action),
+        Command::Mcp => mcp::run(),
         Command::Info { file } => {
             if greycard_core::picture::is_picture_path(&file) {
                 info::info_picture(&file)

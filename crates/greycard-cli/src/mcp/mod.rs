@@ -1,0 +1,269 @@
+//! Local, independent photo recipes over stdio. Only export publishes a file.
+
+mod edits;
+mod prompts;
+mod stdio;
+
+pub(crate) use stdio::run;
+
+use std::io::{ErrorKind, Write};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use anyhow::{Context, Result, bail, ensure};
+use base64::prelude::*;
+use edits::Edits;
+use greycard_engine::worker::Format;
+use rmcp::handler::server::wrapper::Parameters;
+use rmcp::model::{CallToolResult, ContentBlock};
+use rmcp::schemars::{self, JsonSchema};
+use rmcp::service::RequestContext;
+use rmcp::{RoleServer, tool, tool_router};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use tokio::sync::Semaphore;
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct ListPresets {}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct PreviewPhoto {
+    /// One local photo, absolute or relative to the server's start directory.
+    path: PathBuf,
+    /// All overrides for this preview. Omit to inspect the Original's saved edit or frame defaults.
+    #[serde(default, deserialize_with = "edits::object")]
+    edits: Option<Edits>,
+    /// Maximum long edge in pixels. Defaults to 1024. Never enlarges the picture.
+    #[schemars(range(min = 16, max = 1600))]
+    long_edge: Option<u32>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct ExportPhoto {
+    /// One local photo, absolute or relative to the server's start directory.
+    path: PathBuf,
+    /// All overrides from the chosen preview, not just the last change.
+    #[serde(default, deserialize_with = "edits::object")]
+    edits: Option<Edits>,
+    /// New .jpg/.jpeg, .png, .tif/.tiff (16-bit), or .webp file in an existing directory.
+    output: PathBuf,
+    /// Maximum long edge in pixels. Defaults to the framed size. Never enlarges.
+    #[schemars(range(min = 16))]
+    long_edge: Option<u32>,
+}
+
+struct Server {
+    develop: Arc<Semaphore>,
+}
+
+#[tool_router]
+impl Server {
+    /// List installed develop presets in store order. Use a returned key, not a name or path,
+    /// as edits.preset in preview_photo or export_photo. Sliders override the preset.
+    #[tool(annotations(read_only_hint = true))]
+    async fn list_presets(
+        &self,
+        Parameters(_): Parameters<ListPresets>,
+        context: RequestContext<RoleServer>,
+    ) -> CallToolResult {
+        blocking(move || {
+            ensure!(!context.ct.is_cancelled(), "request cancelled");
+            let presets = edits::presets()?
+                .map(|(key, preset)| json!({"key": key, "name": preset.name}))
+                .collect();
+            let mut summary = json!({});
+            summary["presets"] = Value::Array(presets);
+            Ok(CallToolResult::structured(summary))
+        })
+        .await
+    }
+
+    /// Inspect a local photo with path alone or preview a complete set of edits as a JPEG.
+    /// Each call reads the Original from disk. Resend every override to keep, not the returned
+    /// controls. Check warnings for omitted adjustments. Does not save the edit.
+    #[tool(annotations(read_only_hint = true))]
+    async fn preview_photo(
+        &self,
+        Parameters(args): Parameters<PreviewPhoto>,
+        context: RequestContext<RoleServer>,
+    ) -> CallToolResult {
+        self.photo(context, args.path, args.edits, None, args.long_edge)
+            .await
+    }
+
+    /// Write a new sRGB image without source metadata when the user asks for a file.
+    /// Resend the chosen preview's path and complete edits. The saved edit is read again.
+    /// Does not replace files, change the sidecar, or add a history entry.
+    #[tool(annotations(read_only_hint = false, destructive_hint = false))]
+    async fn export_photo(
+        &self,
+        Parameters(args): Parameters<ExportPhoto>,
+        context: RequestContext<RoleServer>,
+    ) -> CallToolResult {
+        self.photo(
+            context,
+            args.path,
+            args.edits,
+            Some(args.output),
+            args.long_edge,
+        )
+        .await
+    }
+
+    async fn photo(
+        &self,
+        context: RequestContext<RoleServer>,
+        path: PathBuf,
+        edits: Option<Edits>,
+        output: Option<PathBuf>,
+        long_edge: Option<u32>,
+    ) -> CallToolResult {
+        let ct = context.ct;
+        let Some(permit) = ct
+            .run_until_cancelled(self.develop.clone().acquire_owned())
+            .await
+        else {
+            return error(anyhow::anyhow!("request cancelled"));
+        };
+        blocking(move || {
+            // A cancelled request can drop its future while the CPU is still rendering.
+            // Keep the permit here until the develop and its buffers are gone.
+            let _permit = permit?;
+            render(
+                &path,
+                &edits.unwrap_or_default(),
+                output.as_deref(),
+                long_edge,
+                || ct.is_cancelled(),
+            )
+        })
+        .await
+    }
+}
+
+fn error(e: anyhow::Error) -> CallToolResult {
+    CallToolResult::error(vec![ContentBlock::text(format!("{e:#}"))])
+}
+
+async fn blocking(
+    work: impl FnOnce() -> Result<CallToolResult> + Send + 'static,
+) -> CallToolResult {
+    tokio::task::spawn_blocking(work)
+        .await
+        .context("running the tool")
+        .and_then(|result| result)
+        .unwrap_or_else(error)
+}
+
+fn destination(output: &Path) -> Result<(Format, &Path)> {
+    ensure!(output.file_name().is_some(), "output must name a file");
+    let parent = output
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let metadata = parent
+        .metadata()
+        .with_context(|| format!("reading output directory {}", parent.display()))?;
+    ensure!(
+        metadata.is_dir(),
+        "output parent is not a directory: {}",
+        parent.display()
+    );
+    match output.symlink_metadata() {
+        Ok(_) => bail!("output already exists: {}", output.display()),
+        Err(e) if e.kind() == ErrorKind::NotFound => {}
+        Err(e) => return Err(e).with_context(|| format!("checking output {}", output.display())),
+    }
+    let format = Format::from_path(output)
+        .context("output must end in .jpg, .jpeg, .png, .tif, .tiff, or .webp")?;
+    Ok((format, parent))
+}
+
+fn publish(output: &Path, parent: &Path, bytes: &[u8], cancelled: impl Fn() -> bool) -> Result<()> {
+    let mut temp = tempfile::NamedTempFile::new_in(parent)
+        .with_context(|| format!("creating a temporary file in {}", parent.display()))?;
+    temp.write_all(bytes)
+        .with_context(|| format!("writing output {}", output.display()))?;
+    ensure!(!cancelled(), "export cancelled");
+    // Preflight catches obvious collisions before decode. Only this operation decides
+    // who gets the name if another writer arrives during the develop.
+    if let Err(e) = temp.persist_noclobber(output) {
+        if e.error.kind() == ErrorKind::AlreadyExists {
+            bail!("output already exists: {}", output.display());
+        }
+        return Err(e.error).with_context(|| format!("publishing output {}", output.display()));
+    }
+    Ok(())
+}
+
+fn render(
+    path: &Path,
+    edits: &Edits,
+    output: Option<&Path>,
+    long_edge: Option<u32>,
+    cancelled: impl Fn() -> bool,
+) -> Result<CallToolResult> {
+    ensure!(!cancelled(), "request cancelled");
+    let (format, long_edge, file) = if let Some(output) = output {
+        ensure!(
+            long_edge.is_none_or(|edge| edge >= 16),
+            "long_edge must be at least 16 pixels"
+        );
+        let (format, parent) = destination(output)?;
+        (format, long_edge, Some((output, parent)))
+    } else {
+        let edge = long_edge.unwrap_or(1024);
+        ensure!(
+            (16..=1600).contains(&edge),
+            "long_edge must be between 16 and 1600 pixels"
+        );
+        (Format::Jpeg, Some(edge), None)
+    };
+    let (bytes, mut summary) = edits::develop(path, edits, format, long_edge, &cancelled)?;
+    ensure!(!cancelled(), "request cancelled");
+    if let Some((output, parent)) = file {
+        publish(output, parent, &bytes, cancelled)?;
+        summary["output"] = json!(output);
+        Ok(CallToolResult::structured(summary))
+    } else {
+        let mut result = CallToolResult::structured(summary);
+        result.content.push(ContentBlock::image(
+            BASE64_STANDARD.encode(bytes),
+            "image/jpeg",
+        ));
+        Ok(result)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_competing_writer_keeps_the_name_after_preflight() {
+        let dir = tempfile::tempdir().unwrap();
+        let output = dir.path().join("photo.jpg");
+        let (_, parent) = destination(&output).unwrap();
+        std::fs::write(&output, b"other writer").unwrap();
+        let error = publish(&output, parent, b"our file", || false).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!("output already exists: {}", output.display())
+        );
+        assert_eq!(std::fs::read(output).unwrap(), b"other writer");
+        assert_eq!(dir.path().read_dir().unwrap().count(), 1);
+    }
+
+    #[test]
+    fn cancellation_before_publication_leaves_no_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let output = dir.path().join("photo.jpg");
+        let (_, parent) = destination(&output).unwrap();
+        let error = publish(&output, parent, b"our file", || true).unwrap_err();
+        assert!(error.to_string().contains("cancelled"));
+        assert_eq!(dir.path().read_dir().unwrap().count(), 0);
+    }
+}
