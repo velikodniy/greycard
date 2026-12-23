@@ -174,7 +174,7 @@ impl Provider {
     }
 
     /// The provider's registration for a session of `path` whose free
-    /// dimensions `fixed` sets.
+    /// dimensions `options` sets.
     #[cfg_attr(
         not(all(feature = "coreml", target_os = "macos")),
         allow(unused_variables)
@@ -182,13 +182,16 @@ impl Provider {
     fn dispatch(
         self,
         path: &Path,
-        fixed: &[(&str, i64)],
+        options: SessionOptions<'_>,
     ) -> Option<ort::ep::ExecutionProviderDispatch> {
         match self {
             #[cfg(feature = "cuda")]
             Provider::Cuda => Some(ort::ep::CUDA::default().build().error_on_failure()),
             #[cfg(all(feature = "coreml", target_os = "macos"))]
-            Provider::CoreMl => Some(coreml(coreml_cache(path, fixed).as_deref(), false)),
+            Provider::CoreMl => {
+                let cache = coreml_cache(path, options);
+                Some(coreml(cache.as_deref(), false))
+            }
             #[cfg(webgpu_ep)]
             // The storage buffer cache is ONNX Runtime's default for
             // every session, one mode for the process: it lives on the
@@ -264,14 +267,18 @@ pub fn coreml(cache: Option<&Path>, profile: bool) -> ort::ep::ExecutionProvider
 }
 
 /// Where Core ML keeps its compile of the model at `path` with the
-/// free dimensions `fixed`: `greycard/coreml/<key>` in the user's
+/// given dimensions: `greycard/coreml/<key>` in the user's
 /// cache, made if need be. ONNX Runtime recompiles a cached model only
 /// when the graph's structure or metadata changes, not its weights, so
 /// each file gets a folder of its own, keyed by its path, size, and
 /// modification time and the dimensions fixed. `None`, and no cache,
 /// when there is nowhere to put it.
 #[cfg(all(feature = "coreml", target_os = "macos"))]
-fn coreml_cache(path: &Path, fixed: &[(&str, i64)]) -> Option<std::path::PathBuf> {
+fn coreml_cache(path: &Path, options: SessionOptions<'_>) -> Option<std::path::PathBuf> {
+    if options.transient {
+        return None;
+    }
+    let fixed = options.fixed;
     let key = coreml_cache_key(path, fixed);
     let dir = crate::store::cache_home()?
         .join("greycard")
@@ -979,18 +986,54 @@ fn cuda_adapter_identity() -> Option<String> {
         .clone()
 }
 
-/// What names the model file a session is opened from, for the
-/// provider-outcome record: the registry's id for the model and the
-/// specific file's published hash (already known, checked when the
-/// file arrived — `store.rs`), plus where the record lives, beside
-/// that model's store directory. `None` at the call site turns the
-/// record off for that load, which is what a caller without a
-/// registered model (an arbitrary path from the CLI, say) passes.
+/// A registered model may consult the provider record even when this
+/// load must not change it. A file opened directly has no record, but
+/// normally still caches its Core ML compile.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SessionCache<'a> {
+    record: Option<Remembered<'a>>,
+    pub(crate) transient: bool,
+}
+
 #[derive(Debug, Clone, Copy)]
-pub struct Remembered<'a> {
-    pub store_root: &'a Path,
-    pub model: &'a str,
-    pub hash: &'a str,
+struct Remembered<'a> {
+    store_root: &'a Path,
+    model: &'a str,
+    hash: &'a str,
+}
+
+impl<'a> SessionCache<'a> {
+    pub fn for_model(store: &'a crate::Store, model: &'a str, hash: &'a str) -> Self {
+        Self {
+            record: Some(Remembered {
+                store_root: store.root(),
+                model,
+                hash,
+            }),
+            transient: store.transient_sessions,
+        }
+    }
+
+    /// An unregistered fallback graph inherits the original cache policy.
+    pub(crate) fn unregistered(transient: bool) -> Self {
+        Self {
+            record: None,
+            transient,
+        }
+    }
+
+    fn writable_root(self) -> Option<crate::store::HeldRoot> {
+        self.record
+            .filter(|_| !self.transient)
+            .map(|r| crate::store::HeldRoot::new(r.store_root))
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct SessionOptions<'a> {
+    fixed: &'a [(&'a str, i64)],
+    #[cfg_attr(not(all(feature = "coreml", target_os = "macos")), allow(dead_code))]
+    transient: bool,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -1335,8 +1378,8 @@ pub struct Loaded {
 /// real run the way WebGPU can, so a warm-up proves nothing a session
 /// build did not already prove; `&[Provider::WebGpu]` alone still
 /// gets warmed up, since it is last but not CPU), and except a
-/// provider `remember` already knows *failed* on this exact model
-/// file and adapter, which is not even tried. A remembered success is
+/// provider the cache already knows *failed* on this exact model,
+/// adapter and build. A provider that worked before is
 /// still warmed up fresh: skipping that would hand back a session
 /// that has not actually run the graph this launch, with nothing to
 /// fall through to and nothing written back if that turns out wrong.
@@ -1355,10 +1398,10 @@ pub fn open(
     path: &Path,
     level: GraphOptimizationLevel,
     providers: &[Provider],
-    remember: Option<Remembered<'_>>,
+    cache: SessionCache<'_>,
     warm: impl FnMut(&mut Session) -> ort::Result<()>,
 ) -> Result<Loaded> {
-    open_fixed(path, None, level, providers, remember, &[], warm)
+    open_fixed(path, None, level, providers, cache, &[], warm)
 }
 
 /// A model's sessions being opened, counted across threads, and who
@@ -1448,14 +1491,14 @@ pub fn on_loading(listener: impl Fn(bool) + Send + Sync + 'static) {
 /// `core_ml`, where given, is the file Core ML opens in place of
 /// `path`, the same network at fp16 for the denoiser
 /// ([`crate::registry::core_ml_file`]); every other provider opens
-/// `path`. A `remember` for such a load should name both files in its
+/// `path`. The cache for such a load should name both files in its
 /// hash, so a record of `path` alone on Core ML is not taken for it.
 pub fn open_fixed(
     path: &Path,
     core_ml: Option<&Path>,
     level: GraphOptimizationLevel,
     providers: &[Provider],
-    remember: Option<Remembered<'_>>,
+    cache: SessionCache<'_>,
     fixed: &[(&str, i64)],
     mut warm: impl FnMut(&mut Session) -> ort::Result<()>,
 ) -> Result<Loaded> {
@@ -1473,9 +1516,14 @@ pub fn open_fixed(
     }
     let build = record::build_fingerprint(providers);
     let shape = record::shape(fixed);
-    // Where the outcomes are written: the user's store as it is at the
-    // write, should the folder be chosen again while this loads.
-    let held_root = remember.map(|r| crate::store::HeldRoot::new(r.store_root));
+    let remember = cache.record;
+    // If the user changes the models folder during the load, write to
+    // the new one. A transient session has no write destination.
+    let held_root = cache.writable_root();
+    let options = SessionOptions {
+        fixed,
+        transient: cache.transient,
+    };
     // Read once, lazily, and only with `remember` set: for a list that
     // races, to see whether the race is settled, and otherwise for a
     // provider whose adapter could be named.
@@ -1543,8 +1591,8 @@ pub fn open_fixed(
             Some(file) if provider == Provider::CoreMl => file,
             _ => path,
         };
-        let outcome = try_open(file, level, provider, fixed, skip_warm, timed, &mut warm);
-        if let (Some(r), Some(adapter)) = (remember, &adapter) {
+        let outcome = try_open(file, level, provider, options, skip_warm, timed, &mut warm);
+        if let (Some(r), Some(adapter), Some(destination)) = (remember, &adapter, &held_root) {
             let entries = entries.get_or_insert_with(|| record::read(r.store_root));
             let recorded = match &outcome {
                 Ok(_) => record::Outcome::Worked,
@@ -1571,21 +1619,17 @@ pub fn open_fixed(
             // Nothing changed since the entry already on disk: not
             // worth a write, and not worth racing another process
             // over one.
-            let root = held_root.as_ref().map(|h| h.now());
-            match root.filter(|root| root != r.store_root) {
-                Some(root) => {
-                    let mut there = record::read(&root);
-                    if record::find(&there, r.hash, provider) != Some(&entry) {
-                        record::upsert(&mut there, entry);
-                        record::write(&root, &there);
-                    }
-                }
-                None => {
-                    if record::find(entries, r.hash, provider) != Some(&entry) {
-                        record::upsert(entries, entry);
-                        record::write(r.store_root, entries);
-                    }
-                }
+            let root = destination.now();
+            let mut moved;
+            let entries = if root != r.store_root {
+                moved = record::read(&root);
+                &mut moved
+            } else {
+                entries
+            };
+            if record::find(entries, r.hash, provider) != Some(&entry) {
+                record::upsert(entries, entry);
+                record::write(&root, entries);
             }
         }
         match outcome {
@@ -1821,7 +1865,7 @@ fn try_open(
     path: &Path,
     level: GraphOptimizationLevel,
     provider: Provider,
-    fixed: &[(&str, i64)],
+    options: SessionOptions<'_>,
     skip_warm: bool,
     timed: bool,
     warm: &mut impl FnMut(&mut Session) -> ort::Result<()>,
@@ -1838,7 +1882,7 @@ fn try_open(
     // Built and warmed in its turn on the device: a failure drops the
     // session in it too.
     let session = Gated::open(provider, || {
-        let mut session = build_session(path, level, provider, fixed, &weights)?;
+        let mut session = build_session(path, level, provider, options, &weights)?;
         drop(weights);
         if !skip_warm {
             warm(&mut session)?;
@@ -1870,13 +1914,13 @@ fn build_session(
     path: &Path,
     level: GraphOptimizationLevel,
     provider: Provider,
-    fixed: &[(&str, i64)],
+    settings: SessionOptions<'_>,
     weights: &ExternalWeights,
 ) -> ort::Result<Session> {
     let mut options = Session::builder()?.with_optimization_level(level)?;
     if provider == Provider::CoreMl {
         options = options.with_disabled_optimizers(CORE_ML_UNFUSED)?;
-        for &(name, size) in fixed {
+        for &(name, size) in settings.fixed {
             options = options.with_dimension_override(name, size)?;
         }
     }
@@ -1890,7 +1934,7 @@ fn build_session(
     // A provider that will not register fails here, once, and is not
     // retried: only the build is.
     let registered = |builder: SessionBuilder| -> ort::Result<SessionBuilder> {
-        Ok(match provider.dispatch(path, fixed) {
+        Ok(match provider.dispatch(path, settings) {
             Some(ep) => builder.with_execution_providers([ep])?,
             None => builder,
         })
@@ -2075,7 +2119,7 @@ mod tests {
             Path::new("/nonexistent/model.onnx"),
             GraphOptimizationLevel::Level1,
             &[Provider::Cpu],
-            None,
+            SessionCache::default(),
             |_| Ok(()),
         )
         .err()
@@ -2361,7 +2405,11 @@ mod tests {
             "{:?}",
             cpu_ep()
         );
-        assert!(Provider::Cpu.dispatch(Path::new("add.onnx"), &[]).is_some());
+        assert!(
+            Provider::Cpu
+                .dispatch(Path::new("add.onnx"), SessionOptions::default())
+                .is_some()
+        );
         if let Err(why) = init() {
             absent_in_test(why);
             return;
@@ -2372,7 +2420,7 @@ mod tests {
             &model,
             GraphOptimizationLevel::Level1,
             Provider::Cpu,
-            &[],
+            SessionOptions::default(),
             &ExternalWeights::default(),
         )
         .unwrap();
@@ -2402,7 +2450,7 @@ mod tests {
             &named,
             GraphOptimizationLevel::Level1,
             Provider::WebGpu,
-            &[],
+            SessionOptions::default(),
             &none,
         ) else {
             eprintln!("skipped: WebGPU does not open the fixture here");
@@ -2415,7 +2463,7 @@ mod tests {
             &unoffered,
             GraphOptimizationLevel::Level1,
             Provider::WebGpu,
-            &[],
+            SessionOptions::default(),
             &table_of("other.onnx_data", &[0.0; 4]),
         )
         .unwrap();
@@ -2426,7 +2474,7 @@ mod tests {
             &named,
             GraphOptimizationLevel::Level1,
             Provider::WebGpu,
-            &[],
+            SessionOptions::default(),
             &none,
         )
         .unwrap();
@@ -2460,7 +2508,7 @@ mod tests {
                 &model,
                 GraphOptimizationLevel::Level1,
                 Provider::Cpu,
-                &[],
+                SessionOptions::default(),
                 &weights,
             )
             .unwrap_or_else(|e| panic!("{case}: {e}"));
@@ -2478,7 +2526,7 @@ mod tests {
             &model,
             GraphOptimizationLevel::Level1,
             Provider::Cpu,
-            &[],
+            SessionOptions::default(),
             &table_of("add.onnx_data", &[100.0, 200.0, 300.0, 400.0]),
         )
         .unwrap();
@@ -2792,6 +2840,99 @@ mod tests {
         greycard_core::testing::remove_dir_retry(&dir);
     }
 
+    // The Core ML cache lives outside the model store. Use a child so
+    // XDG_CACHE_HOME names a scratch folder for this load alone.
+    #[test]
+    fn transient_sessions_leave_shared_caches_alone() {
+        const CHILD: &str = "GREYCARD_TEST_TRANSIENT_SESSIONS";
+        let Some(dir) = std::env::var_os(CHILD) else {
+            let dir =
+                std::env::temp_dir().join(format!("greycard-transient-{}", std::process::id()));
+            greycard_core::testing::remove_dir_retry(&dir);
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "runtime::tests::transient_sessions_leave_shared_caches_alone",
+                    "--nocapture",
+                ])
+                .env(CHILD, &dir)
+                .env("XDG_CACHE_HOME", &dir)
+                .status()
+                .unwrap();
+            greycard_core::testing::remove_dir_retry(&dir);
+            assert!(status.success());
+            return;
+        };
+
+        assert_eq!(crate::store::cache_home().as_deref(), Some(Path::new(&dir)));
+        let store = crate::Store::default_user().unwrap();
+        let transient = store.clone().with_transient_sessions();
+        let model =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/external/named/add.onnx");
+        let coreml = store.root().parent().unwrap().join("coreml");
+        let old = coreml.join("add-0000000000000000/partition/model.txt");
+        std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+        std::fs::write(&old, model.to_string_lossy().as_bytes()).unwrap();
+        let unchanged = || {
+            assert!(old.is_file(), "pruned the previous compile");
+            assert_eq!(
+                std::fs::read_dir(&coreml).unwrap().count(),
+                1,
+                "created a compile folder"
+            );
+        };
+        #[cfg(all(feature = "coreml", target_os = "macos"))]
+        {
+            let options = SessionOptions {
+                fixed: &[],
+                transient: true,
+            };
+            assert!(coreml_cache(&model, options).is_none());
+            unchanged();
+        }
+        if let Err(why) = init() {
+            absent_in_test(why);
+            return;
+        }
+        let Some(provider) = Provider::all()
+            .into_iter()
+            .find(|p| p.adapter_identity().is_some())
+        else {
+            return;
+        };
+        let load = |s: &crate::Store| {
+            open_fixed(
+                &model,
+                None,
+                GraphOptimizationLevel::Level1,
+                &[provider],
+                SessionCache::for_model(s, "add", "fixture"),
+                &[],
+                |session| {
+                    assert_eq!(add(session), [11.0, 22.0, 33.0, 44.0]);
+                    Ok(())
+                },
+            )
+        };
+        // Both a working provider and a failed attempt normally leave
+        // a record. Neither should write one during a transient load.
+        let _ = load(&transient);
+        unchanged();
+        assert!(!record::path(store.root()).exists());
+        let _ = load(&store);
+        let mut previous = record::read(store.root());
+        assert!(record::find(&previous, "fixture", provider).is_some());
+        previous[0].outcome = record::Outcome::Failed {
+            reason: "earlier failure".into(),
+        };
+        record::write(store.root(), &previous);
+        let error = load(&transient)
+            .err()
+            .expect("honor the remembered failure");
+        assert!(error.to_string().contains("earlier failure"), "{error}");
+        assert_eq!(record::read(store.root()), previous);
+    }
+
     #[test]
     fn without_a_place_to_remember_nothing_is_written() {
         let dir = std::env::temp_dir().join(format!(
@@ -2804,11 +2945,7 @@ mod tests {
             Path::new("/nonexistent/model.onnx"),
             GraphOptimizationLevel::Level1,
             &[Provider::Cpu],
-            Some(Remembered {
-                store_root: &dir,
-                model: "test-model",
-                hash: "abc123",
-            }),
+            SessionCache::for_model(&crate::Store::at(&dir), "test-model", "abc123"),
             |_| Ok(()),
         );
         // CPU never has an adapter identity, so nothing is looked up

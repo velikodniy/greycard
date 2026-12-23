@@ -24,14 +24,15 @@ use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 
-use super::{Provider, Remembered, record};
+use super::{Provider, SessionCache, record};
 
 /// A session on the card, named as the off-card record names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OnCard {
     /// Where the record is written: the user's store as it is at the
     /// write, where it was the user's when the session was opened.
-    store_root: crate::store::HeldRoot,
+    /// A transient session remembers a lost card only in this process.
+    store_root: Option<crate::store::HeldRoot>,
     entry: Off,
 }
 
@@ -256,18 +257,20 @@ pub fn set_test_store(root: Option<&Path>) {
 }
 
 impl OnCard {
-    /// For a session `remember` names, settled on `provider` of
+    /// For a session `cache` names, settled on `provider` of
     /// `providers`: a denoiser tier on WebGPU, its adapter named. `None`
     /// otherwise.
     pub(crate) fn of(
-        remember: Option<Remembered<'_>>,
+        cache: SessionCache<'_>,
         provider: Provider,
         providers: &[Provider],
     ) -> Option<Self> {
-        let r = remember.filter(|r| provider == Provider::WebGpu && is_denoiser(r.model))?;
+        let r = cache
+            .record
+            .filter(|r| provider == Provider::WebGpu && is_denoiser(r.model))?;
         let (adapter, build) = here(providers)?;
         Some(Self {
-            store_root: crate::store::HeldRoot::new(r.store_root),
+            store_root: cache.writable_root(),
             entry: Off {
                 model: r.model.to_string(),
                 hash: r.hash.to_string(),
@@ -281,7 +284,7 @@ impl OnCard {
     /// which asks no hardware.
     pub fn new(store_root: &Path, model: &str, hash: &str, adapter: &str, build: &str) -> Self {
         Self {
-            store_root: crate::store::HeldRoot::new(store_root),
+            store_root: Some(crate::store::HeldRoot::new(store_root)),
             entry: Off {
                 model: model.to_string(),
                 hash: hash.to_string(),
@@ -296,12 +299,14 @@ impl OnCard {
         &self.entry.model
     }
 
-    /// Put on the off-card record, and read back: true only when the
-    /// record now holds it. A store that cannot be written (read only,
-    /// a full disk, a rename refused) says false. Entries for other
+    /// Whether to keep the loss in this process. For persistent sessions
+    /// the record must also have landed on disk. Entries for other
     /// cards, drivers, and builds are kept.
     fn put_off(&self) -> bool {
-        let root = self.store_root.now();
+        let Some(root) = &self.store_root else {
+            return true;
+        };
+        let root = root.now();
         let mut entries = read_off(&root);
         if !entries.contains(&self.entry) {
             entries.push(self.entry.clone());
@@ -399,7 +404,7 @@ impl Held {
 
     /// Put each of `runs` off the card ([`OnCard::put_off`]); the models
     /// this process has put off it, these and any before, each once,
-    /// those whose record did not land left out.
+    /// excluding failed writes. Transient sessions need no write.
     pub fn put_off(&self, runs: &[OnCard]) -> Vec<String> {
         let landed: Vec<String> = runs
             .iter()
@@ -737,6 +742,21 @@ mod tests {
         // this process has put off so far.
         assert_eq!(held.put_off(&[]), vec![DENOISE_BEST.id.to_string()]);
         greycard_core::testing::remove_dir_retry(&root);
+    }
+
+    #[test]
+    fn losing_a_transient_session_rests_the_card_without_writing() {
+        let _flag = flag_lock();
+        let root = root("transient");
+        let store = crate::Store::at(&root).with_transient_sessions();
+        let cache = SessionCache::for_model(&store, DENOISE_FAST.id, "fast-hash");
+        set_test_here(Some((ADAPTER, BUILD)));
+        let run = OnCard::of(cache, Provider::WebGpu, &[Provider::WebGpu]).unwrap();
+        set_test_here(None);
+        let held = Held::new();
+        assert_eq!(held.put_off(&[run]), [DENOISE_FAST.id]);
+        assert!(!off_card_path(&root).exists());
+        let_denoisers_back_on();
     }
 
     /// A record of any tier puts the learned denoiser off the card (the

@@ -139,16 +139,11 @@ impl Sky {
             return Err(Error::Missing(SKY.name));
         }
         let path = store.path(&SKY, &SKY.files[0]);
-        let remember = runtime::Remembered {
-            store_root: store.root(),
-            model: SKY.id,
-            hash: SKY.files[0].sha256,
-        };
         let loaded = runtime::open(
             &path,
             GraphOptimizationLevel::Level3,
             providers,
-            Some(remember),
+            runtime::SessionCache::for_model(store, SKY.id, SKY.files[0].sha256),
             |s| {
                 let zeros =
                     Tensor::from_array(([1usize, 3, SIZE, SIZE], vec![0.0f32; 3 * SIZE * SIZE]))?;

@@ -30,7 +30,7 @@ fn sessions_open_and_drop_beside_a_run_on_webgpu() {
             path,
             GraphOptimizationLevel::Level1,
             &[Provider::WebGpu],
-            None,
+            Default::default(),
             |_| Ok(()),
         )
     };

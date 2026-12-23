@@ -419,6 +419,8 @@ pub struct Denoiser {
     /// The tier's own file, which a tile the fp16 file's answer was
     /// refused for is run again on.
     own: PathBuf,
+    /// Apply the same cache policy when opening the fp32 fallback.
+    transient: bool,
     /// The session on `own`, opened at the first tile refused at fp16.
     fp32: Option<Loaded>,
     /// Each tile's [`Assessment`], kept while measuring
@@ -557,8 +559,15 @@ impl Denoiser {
     /// provider's answer for it is remembered; use
     /// [`Denoiser::from_store`] for that.
     pub fn load(path: &Path, providers: &[Provider]) -> Result<Self> {
-        Self::load_inner(path, None, providers, None, Tiling::default(), None)
-            .map(|d| d.choose(Tier::Best))
+        Self::load_inner(
+            path,
+            None,
+            providers,
+            Default::default(),
+            Tiling::default(),
+            None,
+        )
+        .map(|d| d.choose(Tier::Best))
     }
 
     /// [`Denoiser::load`] for a model file the user named by path (the
@@ -580,7 +589,7 @@ impl Denoiser {
     /// chosen, and on Core ML the session takes that tiling's tile
     /// only. For a caller measuring one tiling against another.
     pub fn load_tiled(path: &Path, providers: &[Provider], tiling: Tiling) -> Result<Self> {
-        Self::load_inner(path, None, providers, None, tiling, None)
+        Self::load_inner(path, None, providers, Default::default(), tiling, None)
     }
 
     /// What the network in the file at `path` takes, read off a session
@@ -592,7 +601,7 @@ impl Denoiser {
             None,
             GraphOptimizationLevel::Level1,
             &[Provider::Cpu],
-            None,
+            Default::default(),
             &[],
             |_| Ok(()),
         )?;
@@ -607,7 +616,7 @@ impl Denoiser {
         path: &Path,
         core_ml: Option<&Path>,
         providers: &[Provider],
-        remember: Option<runtime::Remembered<'_>>,
+        cache: runtime::SessionCache<'_>,
         tiling: Tiling,
         takes: Option<Takes>,
     ) -> Result<Self> {
@@ -624,7 +633,7 @@ impl Denoiser {
             core_ml,
             GraphOptimizationLevel::Level3,
             providers,
-            remember,
+            cache,
             &[("h", side as i64), ("w", side as i64)],
             |s| warm(s, side, whole),
         )?;
@@ -638,7 +647,7 @@ impl Denoiser {
         }
         let fixed = (loaded.provider == Provider::CoreMl).then_some(side);
         let fp16 = core_ml.is_some() && loaded.provider == Provider::CoreMl;
-        let on_card = runtime::OnCard::of(remember, loaded.provider, providers);
+        let on_card = runtime::OnCard::of(cache, loaded.provider, providers);
         let version = loaded
             .session
             .metadata()
@@ -653,6 +662,7 @@ impl Denoiser {
             tiling,
             fp16,
             own: path.to_path_buf(),
+            transient: cache.transient,
             fp32: None,
             measured: None,
             on_card,
@@ -682,7 +692,7 @@ impl Denoiser {
                 None,
                 GraphOptimizationLevel::Level3,
                 &providers,
-                None,
+                runtime::SessionCache::unregistered(self.transient),
                 &[("h", side as i64), ("w", side as i64)],
                 |s| warm(s, side, true),
             )?;
@@ -786,16 +796,11 @@ impl Denoiser {
             log::info!("fp16 was refused earlier this session: Core ML opens the tier's fp32 file");
         }
         let (core_ml, hash) = core_ml_choice(store, model, providers);
-        let remember = runtime::Remembered {
-            store_root: store.root(),
-            model: model.id,
-            hash: &hash,
-        };
         Self::load_inner(
             &store.path(model, &model.files[0]),
             core_ml.as_deref(),
             providers,
-            Some(remember),
+            runtime::SessionCache::for_model(store, model.id, &hash),
             Tiling::default(),
             Some(Takes::of(model)),
         )

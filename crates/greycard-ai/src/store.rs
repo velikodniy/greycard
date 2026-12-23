@@ -66,6 +66,7 @@ pub struct Store {
     /// The folder is the user's choice ([`choose_user_folder`]): it
     /// must be there to be fetched into, never made.
     chosen: bool,
+    pub(crate) transient_sessions: bool,
 }
 
 /// The folder the user chose for the store, over the cache's: none
@@ -213,7 +214,10 @@ impl Store {
     /// None.
     pub fn user_in(folder: Option<PathBuf>) -> Result<Self> {
         match folder {
-            Some(root) => Ok(Self { root, chosen: true }),
+            Some(root) => Ok(Self {
+                chosen: true,
+                ..Self::at(root)
+            }),
             None => Self::default_user(),
         }
     }
@@ -482,7 +486,15 @@ impl Store {
         Self {
             root: root.into(),
             chosen: false,
+            transient_sessions: false,
         }
+    }
+
+    /// Load installed models and consult existing provider decisions, but
+    /// keep new session results and compiled graphs out of shared caches.
+    pub fn with_transient_sessions(mut self) -> Self {
+        self.transient_sessions = true;
+        self
     }
 
     pub fn root(&self) -> &Path {

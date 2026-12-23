@@ -296,16 +296,11 @@ impl Sam3 {
         }
         let providers = &offered(providers);
         let level = GraphOptimizationLevel::Level3;
-        let remembered = |file: usize| runtime::Remembered {
-            store_root: store.root(),
-            model: SAM3.id,
-            hash: SAM3.files[file].sha256,
-        };
         let encoder = runtime::open(
             &store.path(&SAM3, &SAM3.files[0]),
             level,
             providers,
-            Some(remembered(0)),
+            runtime::SessionCache::for_model(store, SAM3.id, SAM3.files[0].sha256),
             |s| {
                 let input = Tensor::from_array(([3usize, SIDE, SIDE], vec![0u8; 3 * SIDE * SIDE]))?;
                 s.run(ort::inputs!["image" => input])?;
@@ -316,7 +311,7 @@ impl Sam3 {
             &store.path(&SAM3, &SAM3.files[1]),
             level,
             providers,
-            Some(remembered(1)),
+            runtime::SessionCache::for_model(store, SAM3.id, SAM3.files[1].sha256),
             |s| {
                 let maps = MAPS
                     .iter()

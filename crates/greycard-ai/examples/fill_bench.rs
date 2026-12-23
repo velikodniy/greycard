@@ -65,7 +65,7 @@ fn main() {
         std::path::Path::new(path),
         GraphOptimizationLevel::Level3,
         &[chosen],
-        None,
+        Default::default(),
         |_| Ok(()),
     )
     .expect("session")
