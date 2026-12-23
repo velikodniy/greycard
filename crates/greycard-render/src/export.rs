@@ -1816,6 +1816,19 @@ pub fn write_seen(
     origin: &Origin,
     seen: impl FnOnce(&[u8]),
 ) -> Result<()> {
+    let bytes = encode(rendered, settings, source, origin)?;
+    std::fs::write(path, &bytes).with_context(|| format!("writing {}", path.display()))?;
+    seen(&bytes);
+    Ok(())
+}
+
+/// The complete file [`write`] would write, including its profile and tags.
+pub fn encode(
+    rendered: &Rendered,
+    settings: &Settings,
+    source: Option<&RawMetadata>,
+    origin: &Origin,
+) -> Result<Vec<u8>> {
     use image::codecs::{
         jpeg::{JpegEncoder, PixelDensity},
         png::PngEncoder,
@@ -1963,9 +1976,7 @@ pub fn write_seen(
     if !matches!(tags, Tags::Nothing) && matches!(settings.format, Format::Jpeg | Format::Png) {
         bytes = exif::with_packet(bytes, |limit| packet(limit).unwrap_or_default());
     }
-    std::fs::write(path, &bytes).with_context(|| format!("writing {}", path.display()))?;
-    seen(&bytes);
-    Ok(())
+    Ok(bytes)
 }
 
 /// The longest side a WebP export may have: libwebp's
