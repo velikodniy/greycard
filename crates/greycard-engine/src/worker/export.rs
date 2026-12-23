@@ -213,7 +213,7 @@ pub(super) fn seeded(edit: &Edit, seed: bool, input: Option<&Input>) -> Edit {
 }
 
 /// A frame of a set that is not the open file: opened, walked through
-/// its stage list for the export ([`walk_export`]), and finished for
+/// its stage list for the export ([`export_open`]), and finished for
 /// `path`, the open file's base and learned pair left as they were for
 /// the next develop. The edit it is written under, the file to write,
 /// and what of the edit was left out. With `gpu`, its device stages run
@@ -232,27 +232,18 @@ pub(super) fn export_other(
     let (input, metadata) = timed_open(&frame.source).map_err(|e| format!("{e:#}"))?;
     let edit = seeded(&frame.edit, frame.seed_blend, Some(&input));
     ai.forget(Some(frame.source.clone()));
-    let lens_words = lens_left_out(&input, &edit, lenses);
-    let lens = lens_named(&input, &edit, lenses);
-    let developed = crate::memory::pixels(&input.walked().facts(frame.turn % 4));
     // A set frame is no develop of the window's: its fills are said
     // under the generation no develop has.
     let mut models = WorkerModels::new(ai, cache, deliver, 0).with_stop(stop.clone());
-    let (rendered, mut left_out) = walk_export(
-        input,
+    let (unwritten, left_out) = export_open(
         &edit,
         frame.turn % 4,
+        Some(&input),
+        None,
         &mut models,
         lenses,
         gpu,
-        settings,
-    )?;
-    left_out.extend(lens_words);
-    unless_stopped(stop)?;
-    let unwritten = Unwritten {
-        rendered,
-        edit: edit.clone(),
-        written: Written {
+        Written {
             settings: settings.clone(),
             path: path.to_path_buf(),
             source: Some(frame.source.clone()),
@@ -260,41 +251,8 @@ pub(super) fn export_other(
             time_shift: frame.time_shift,
             said: (*frame.said).clone(),
         },
-        lens,
-        developed,
-    };
-    Ok((edit, unwritten, left_out))
-}
-
-/// `input` walked under `edit` at `turn` through its stage list for
-/// the export, from nothing kept, with `models`'s models and on `gpu`
-/// where the plan puts a stage there, and finished under the sheet's
-/// `settings` with its border and mark: the file's pixels. Beside
-/// them, what of the edit was left out, in [`left_out_of`]'s words and
-/// then [`learned_masks`]'.
-pub(super) fn walk_export(
-    input: Input,
-    edit: &Edit,
-    turn: u8,
-    models: &mut WorkerModels<'_>,
-    lenses: Option<&greycard_lens::Database>,
-    gpu: &mut Option<greycard_gpu::Context>,
-    settings: &greycard_render::export::Settings,
-) -> Result<(greycard_render::export::Rendered, Vec<String>), String> {
-    let mut kept = crate::walk::Kept::new();
-    let (image, finish, left_out) = walk_for_export(
-        input.walked(),
-        edit,
-        turn,
-        models,
-        lenses,
-        settings,
-        &mut kept,
-        gpu,
     )?;
-    drop(kept);
-    let rendered = timed_finish(&image, edit, &finish, settings)?;
-    Ok((rendered, left_out))
+    Ok((edit, unwritten, left_out))
 }
 
 /// [`crate::finish::finish_file`], its time in the log.

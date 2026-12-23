@@ -1035,17 +1035,7 @@ fn an_export_walks_from_the_window_s_cpu_points_and_leaves_them() {
         ..Default::default()
     };
     let mut ai = Ai::new();
-    let deliver: Deliver = Arc::new(|_| {});
-    let (fresh, _) = super::export::walk_export(
-        Input::Raw(frame.clone()),
-        &Edit::default(),
-        0,
-        &mut WorkerModels::new(&mut ai, None, &deliver, 0),
-        None,
-        &mut None,
-        &settings,
-    )
-    .unwrap();
+    let (fresh, _) = export_held(&frame, &Edit::default(), None, &mut ai, &settings);
     let mut base = None;
     develop_once(&frame, &mut base, &mut None);
     let developed = base
@@ -2380,10 +2370,11 @@ fn an_export_s_device_error_leaves_the_session_its_device() {
     let deliver: Deliver = Arc::new(|_| {});
     let export = |gpu: &mut Option<greycard_gpu::Context>| {
         let mut ai = Ai::new();
-        super::export::walk_export(
-            Input::Raw(frame.clone()),
+        super::export::render_open(
             &Edit::default(),
             0,
+            &Input::Raw(frame.clone()),
+            None,
             &mut WorkerModels::new(&mut ai, None, &deliver, 0),
             None,
             gpu,
@@ -5981,11 +5972,12 @@ fn develop_and_walk(
     )
     .unwrap();
     let mut ai = Ai::for_test(greycard_ai::Store::at(&empty), Vec::new());
-    let walked = super::export::walk_export(
-        input.clone(),
+    let walked = super::export::render_open(
         edit,
         turn,
-        &mut super::base::WorkerModels::new(&mut ai, None, &deliver, 0),
+        input,
+        None,
+        &mut WorkerModels::new(&mut ai, None, &deliver, 0),
         None,
         &mut None,
         &settings,
@@ -7799,10 +7791,11 @@ fn an_export_fails_its_item_on_a_card_short_of_a_fill() {
     }));
     let deliver: Deliver = Arc::new(|_| {});
     let settings = greycard_render::export::Settings::default();
-    let why = super::export::walk_export(
-        input.clone(),
+    let why = super::export::render_open(
         &edit,
         0,
+        &input,
+        None,
         &mut WorkerModels::new(&mut ai, None, &deliver, 0),
         None,
         &mut None,
@@ -7819,10 +7812,11 @@ fn an_export_fails_its_item_on_a_card_short_of_a_fill() {
         wait: std::time::Duration::ZERO,
         ..crate::ai::Patience::of(3)
     }));
-    super::export::walk_export(
-        input,
+    super::export::render_open(
         &edit,
         0,
+        &input,
+        None,
         &mut WorkerModels::new(&mut ai, None, &deliver, 0),
         None,
         &mut None,

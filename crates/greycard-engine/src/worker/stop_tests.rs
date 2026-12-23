@@ -433,10 +433,11 @@ fn an_export_s_walk_stops_on_its_set_s_cancel() {
     let stop = greycard_core::stop::Stop::new();
     stop.stop();
     let mut models = WorkerModels::new(&mut ai, None, &deliver, 0).with_stop(stop);
-    let why = super::export::walk_export(
-        input,
+    let why = super::export::render_open(
         &Edit::default(),
         0,
+        &input,
+        None,
         &mut models,
         None,
         &mut None,
