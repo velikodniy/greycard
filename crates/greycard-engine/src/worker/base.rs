@@ -94,6 +94,18 @@ pub(super) struct FrameKept {
     /// the frame makes its pictures from that develop when it is of the
     /// edit saved, and says nothing kept when it went without.
     pub developed_as: Option<(Edit, u8)>,
+    /// The last develop's picture where it ended at a film's whole
+    /// print: the half floats sent to the window, which a save's
+    /// pictures are made of (`keep::developed_picture`). The developed
+    /// picture kept before the film is the scene it had yet to print,
+    /// and on a device there is no texture of the print. The window
+    /// lets its copy go once the picture is up, so this is a picture
+    /// of the frame's size held here alone, eight bytes a pixel,
+    /// charged to the open frame by the memory policy
+    /// (`memory::Cost::printed`); let go as the next develop starts (a
+    /// fill round's at its end, when it replaces it), on the shelf, and
+    /// with the frame. None with no film acting.
+    pub printed: Option<Arc<greycard_render::halves::Halves>>,
     pub left_out: Vec<String>,
     /// The last develop left fills for the worker to make after it: its
     /// picture is not yet the edit's.
@@ -139,6 +151,7 @@ impl FrameKept {
             on_gpu: false,
             mask_picture: None,
             developed_as: None,
+            printed: None,
             left_out: Vec::new(),
             filling: false,
         }
@@ -167,6 +180,7 @@ impl FrameKept {
                 picture: k.picture.clone(),
             }),
             developed_as: None,
+            printed: None,
             left_out: Vec::new(),
             filling: false,
         }
@@ -180,8 +194,11 @@ impl FrameKept {
             .map_or_else(|| self.image.clone(), |p| p.image.clone())
     }
 
-    /// The bytes of the guide plane and the refined masks' picture,
-    /// unless that is the one the walk's own count has.
+    /// The bytes of the guide plane, the refined masks' picture unless
+    /// that is the one the walk's own count has, and a film's print
+    /// ([`FrameKept::printed`]): none on the shelf, which lets it go,
+    /// and the open frame's counted by the memory policy's figures
+    /// (`memory::Cost::printed`).
     fn beside_bytes(&self) -> u64 {
         let picture = self
             .mask_picture
@@ -193,7 +210,10 @@ impl FrameKept {
                     .is_some_and(|p| Arc::ptr_eq(p, &k.picture))
             })
             .map_or(0, |k| k.picture.bytes());
-        (self.guide.data.len() * std::mem::size_of::<f32>()) as u64 + picture
+        let printed = self.printed.as_ref().map_or(0, |p| {
+            (p.pixels.len() * std::mem::size_of::<half::f16>()) as u64
+        });
+        (self.guide.data.len() * std::mem::size_of::<f32>()) as u64 + picture + printed
     }
 
     /// The frame's facts at `turn`.
@@ -232,13 +252,14 @@ impl FrameKept {
         edit: &Edit,
     ) -> Option<Arc<greycard_render::detail::DetailPlanes>> {
         let wants = edit.detail_wants();
+        let headroom = greycard_edit::baseline::shown(self.facts.headroom());
         self.kept.planes_for(
             &wants,
-            edit.detail.options().filter(|_| wants.haze),
-            &edit
-                .sharpen
-                .settings()
-                .at_headroom(greycard_edit::baseline::shown(self.facts.headroom())),
+            edit.detail
+                .options()
+                .filter(|_| wants.haze)
+                .map(|o| o.at_headroom(headroom)),
+            &edit.sharpen.settings().at_headroom(headroom),
         )
     }
 
@@ -351,6 +372,11 @@ fn no_learned(e: NoDenoiser, model: &'static greycard_ai::Model) -> NoLearned {
 /// noted in the words the window and the export say it in.
 pub(super) struct WorkerModels<'a> {
     ai: &'a mut Ai,
+    /// The worker's other models, where they are not lent to `ai`: what
+    /// a film's print may need let go too.
+    others: Vec<&'a mut Ai>,
+    /// The bytes the open frame holds while the walk is of another.
+    open_beside: u64,
     cache: Option<&'a greycard_ai::DenoiseCache>,
     deliver: &'a Deliver,
     /// The job's generation, which its fills are said under.
@@ -395,9 +421,25 @@ pub(super) struct WorkerModels<'a> {
     pub film_quick: Option<(usize, usize)>,
     /// The walk printed the film at [`WorkerModels::film_quick`].
     pub film_printed_quick: bool,
+    /// A unified machine's memory and what its system could give, for a
+    /// test of a film's print ahead.
+    #[cfg(test)]
+    machine_by_test: Option<(u64, Option<u64>)>,
 }
 
 impl<'a> WorkerModels<'a> {
+    /// With the worker's other models at hand, not lent.
+    pub(super) fn with_others(mut self, others: Vec<&'a mut Ai>) -> Self {
+        self.others = others;
+        self
+    }
+
+    /// With the open frame, of so many bytes, held beside the walk's.
+    pub(super) fn with_open_beside(mut self, bytes: u64) -> Self {
+        self.open_beside = bytes;
+        self
+    }
+
     pub(super) fn new(
         ai: &'a mut Ai,
         cache: Option<&'a greycard_ai::DenoiseCache>,
@@ -406,6 +448,8 @@ impl<'a> WorkerModels<'a> {
     ) -> Self {
         Self {
             ai,
+            others: Vec::new(),
+            open_beside: 0,
             cache,
             deliver,
             generation,
@@ -424,6 +468,8 @@ impl<'a> WorkerModels<'a> {
             stop: greycard_core::stop::Stop::new(),
             film_quick: None,
             film_printed_quick: false,
+            #[cfg(test)]
+            machine_by_test: None,
         }
     }
 
@@ -707,6 +753,19 @@ impl crate::walk::Models for WorkerModels<'_> {
     fn film_on_cpu(&mut self) -> Option<(usize, usize)> {
         self.film_printed_quick |= self.film_quick.is_some();
         self.film_quick
+    }
+
+    fn film_ahead(&mut self, pixels: u64, need: u64) {
+        let machine = super::unified::Here::of(None)
+            .fitted_ram()
+            .map(|ram| (ram, super::unified::available_now(None)));
+        #[cfg(test)]
+        let machine = self.machine_by_test.or(machine);
+        let Some(machine) = machine else {
+            return;
+        };
+        self.ai
+            .give_back_for_film(&mut self.others, machine, (pixels, self.open_beside), need);
     }
 
     // Only for a fill still to come: one failed or refused is said so,
@@ -1326,5 +1385,29 @@ mod step_tests {
             Some(("denoiser cached".into(), 0.5))
         );
         assert_eq!(learned_step(&LearnedReport::Kept), None);
+    }
+
+    /// A set's frame printed under a film has the window's models let go
+    /// of what a removal left, as they ran it and not the set's own; and
+    /// where the machine is not unified nothing goes.
+    #[test]
+    fn a_sets_film_print_lets_go_what_the_windows_models_hold() {
+        use crate::walk::Models;
+        let store = || greycard_ai::Store::at("no-store");
+        let whole = greycard_gpu::Context::film_print_bytes(8736, 11648);
+        let deliver: Deliver = std::sync::Arc::new(|_| {});
+        for unified in [false, true] {
+            let mut window = Ai::for_test(store(), vec![greycard_ai::Provider::WebGpu]);
+            window.freed_by_test = 1 << 30;
+            window.set_removes_ran_by_test(true);
+            let mut set = Ai::for_test(store(), vec![greycard_ai::Provider::WebGpu]);
+            let mut models =
+                WorkerModels::new(&mut set, None, &deliver, 0).with_others(vec![&mut window]);
+            models.machine_by_test = unified.then_some((24 << 30, None));
+            models.film_ahead(8736 * 11648, whole);
+            drop(models);
+            assert_eq!(window.removes_ran(), !unified);
+            assert_eq!(window.holds_other_webgpu_sessions(), !unified);
+        }
     }
 }

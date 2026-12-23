@@ -991,6 +991,13 @@ pub(super) fn run(
         {
             let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let mut round = Round::settle();
+                // Lent as for a round of fills: a film's print may need what
+                // their sessions keep ([`Ai::give_back_for_film`]).
+                ai.lend_others(unified::lend_others([
+                    &mut masks_ai,
+                    &mut people_ai,
+                    &mut set_ai,
+                ]));
                 let (outcome, _) = develop_round(
                     f,
                     &due.edit,
@@ -1006,6 +1013,11 @@ pub(super) fn run(
                 );
                 ShownTexture::of(&due.edit, due.turn, &outcome, base.as_ref())
             }));
+            // After a panic too.
+            unified::take_others(
+                ai.take_others(),
+                [&mut masks_ai, &mut people_ai, &mut set_ai],
+            );
             match made {
                 Ok(Some(s)) => shown = Some(s),
                 Ok(None) => {}
@@ -1321,7 +1333,13 @@ pub(super) fn run(
                                 // Its fills are said under the generation
                                 // no develop has, as a set frame's are.
                                 &mut WorkerModels::new(&mut ai, cache.as_ref(), &deliver, 0)
-                                    .with_stop(set.stop().clone()),
+                                    .with_stop(set.stop().clone())
+                                    .with_others(
+                                        [&mut masks_ai, &mut people_ai, &mut set_ai]
+                                            .into_iter()
+                                            .filter_map(Option::as_mut)
+                                            .collect(),
+                                    ),
                                 lenses.as_deref(),
                                 &mut gpu,
                                 Written {
@@ -1345,6 +1363,13 @@ pub(super) fn run(
                             let written = export_other(
                                 &frame,
                                 other,
+                                (
+                                    std::iter::once(&mut ai)
+                                        .chain(masks_ai.as_mut())
+                                        .chain(people_ai.as_mut())
+                                        .collect(),
+                                    unified::open_bytes(base.as_ref(), gpu.as_ref()),
+                                ),
                                 cache.as_ref(),
                                 lenses.as_deref(),
                                 &mut gpu,
@@ -1924,6 +1949,11 @@ pub(super) fn run(
                             lenses.as_deref(),
                             gpu.is_some(),
                         );
+                        ai.lend_others(unified::lend_others([
+                            &mut masks_ai,
+                            &mut people_ai,
+                            &mut set_ai,
+                        ]));
                         let (mut outcome, _) = develop_round(
                             opened,
                             &edit,
@@ -1936,6 +1966,10 @@ pub(super) fn run(
                             &deliver,
                             &mut round,
                             &superseded,
+                        );
+                        unified::take_others(
+                            ai.take_others(),
+                            [&mut masks_ai, &mut people_ai, &mut set_ai],
                         );
                         ai.set_card_release(None);
                         // Nothing of it is delivered: the window shows
@@ -2070,6 +2104,11 @@ pub(super) fn run(
                         lenses.as_deref(),
                         gpu.is_some(),
                     );
+                    ai.lend_others(unified::lend_others([
+                        &mut masks_ai,
+                        &mut people_ai,
+                        &mut set_ai,
+                    ]));
                     let (mut outcome, _) = develop_round(
                         f,
                         &edit,
@@ -2082,6 +2121,10 @@ pub(super) fn run(
                         &deliver,
                         &mut round,
                         &superseded,
+                    );
+                    unified::take_others(
+                        ai.take_others(),
+                        [&mut masks_ai, &mut people_ai, &mut set_ai],
                     );
                     ai.set_card_release(None);
                     // Nothing of it is delivered, and the newer request
@@ -2168,6 +2211,11 @@ pub(super) fn run(
                             quick: None,
                             held_for_save: settle_for_save,
                         };
+                        ai.lend_others(unified::lend_others([
+                            &mut masks_ai,
+                            &mut people_ai,
+                            &mut set_ai,
+                        ]));
                         let (outcome, _) = develop_round(
                             f,
                             &due.edit,
@@ -2180,6 +2228,10 @@ pub(super) fn run(
                             &deliver,
                             &mut round,
                             &zooming,
+                        );
+                        unified::take_others(
+                            ai.take_others(),
+                            [&mut masks_ai, &mut people_ai, &mut set_ai],
                         );
                         if matches!(outcome, Outcome::Failed { .. }) && round.gave_way {
                             whole_due = Some(due);
@@ -2246,6 +2298,11 @@ pub(super) fn run(
                     };
                     #[cfg(not(test))]
                     let fails = false;
+                    ai.lend_others(unified::lend_others([
+                        &mut masks_ai,
+                        &mut people_ai,
+                        &mut set_ai,
+                    ]));
                     let (outcome, _) = if fails {
                         (
                             Outcome::Failed {
@@ -2269,6 +2326,10 @@ pub(super) fn run(
                             hold,
                         )
                     };
+                    unified::take_others(
+                        ai.take_others(),
+                        [&mut masks_ai, &mut people_ai, &mut set_ai],
+                    );
                     // Given way: to a newer develop, which takes its
                     // place, or to a view that needs more iterations,
                     // which the settle's next go sharpens first.
@@ -2309,6 +2370,11 @@ pub(super) fn run(
                     not_held(of.as_ref(), opened_path.as_deref());
                 } else if let Some(f) = &input {
                     ai.clear_shorts();
+                    ai.lend_others(unified::lend_others([
+                        &mut masks_ai,
+                        &mut people_ai,
+                        &mut set_ai,
+                    ]));
                     let outcome = develop_aside(
                         f,
                         &edit,
@@ -2319,6 +2385,10 @@ pub(super) fn run(
                         (cache.as_ref(), lenses.as_deref()),
                         &mut gpu,
                         &deliver,
+                    );
+                    unified::take_others(
+                        ai.take_others(),
+                        [&mut masks_ai, &mut people_ai, &mut set_ai],
                     );
                     deliver(outcome);
                 }
@@ -2629,6 +2699,13 @@ pub(super) fn run(
                 // it is empty or gives way; a card the editor needs
                 // gives it back with the rest (§421, `drop_sessions`).
                 ai.keep_depth(true);
+                // The window's row for these: this frame and those
+                // behind it.
+                let behind = lock.lock().expect("worker queue").masks_for.len();
+                deliver(Outcome::MasksWaiting {
+                    frames: behind + 1,
+                    held: false,
+                });
                 let made = masks_for(&frame, ai, lenses.as_deref(), &waiting);
                 // Given way to the editor: let go too, the user's work
                 // may want the card for longer than the queue waits.
@@ -2659,7 +2736,15 @@ pub(super) fn run(
                             .push_front(frame);
                     }
                 }
-                if lock.lock().expect("worker queue").masks_for.is_empty() {
+                // Those left wait on the editor when this one gave way
+                // or a frame was opened meanwhile: the loop takes none
+                // up until it is closed.
+                let left = lock.lock().expect("worker queue").masks_for.len();
+                deliver(Outcome::MasksWaiting {
+                    frames: left,
+                    held: left > 0 && (made == MasksMade::GaveWay || edited.any_open()),
+                });
+                if left == 0 {
                     masks_ai = None;
                 }
             }

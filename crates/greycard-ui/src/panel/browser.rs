@@ -2802,6 +2802,9 @@ fn follow_paths(st: &mut State, was: &Path, to: &Path) {
                 badge_timer: _,
                 tags: _,
                 hold: _,
+                // By cell with each one's key, which a frame moved no
+                // longer matches (`reopen_compare`).
+                left: _,
                 placeholder: _,
                 prefetch: _,
                 lightbox: _,
@@ -3000,6 +3003,8 @@ fn follow_paths(st: &mut State, was: &Path, to: &Path) {
                 choosing: _,
                 part_pending: _,
                 landscape_pending: _,
+                people_asked: _,
+                landscape_asked: _,
                 landscape_offer: _,
                 part_asks: _,
                 part_dismissed: _,

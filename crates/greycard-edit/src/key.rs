@@ -109,7 +109,10 @@ pub const DEVELOP_RECIPE: u32 = 9;
 /// engine's recipes (0x8017 and 0x8018), as at 3: Dehaze is past the
 /// masks' tap. 16: the Negative's channels normalized between their
 /// own points, and its specks taken out, by `negative-convert-1`.
-pub const PROCESS_KEYED: u32 = 16;
+/// 17: Clarity's and Structure's shadow fade and luminance floor at a
+/// merge's exposed scale, by the engine's recipes (0x8019 and 0x801a),
+/// as at 8: the Detail section is past the masks' tap.
+pub const PROCESS_KEYED: u32 = 17;
 
 /// The processes re-keyed by [`greycard_core::decode::DNG_DECODE`]
 /// rather than a recipe, each with the version raised for it: the
@@ -299,7 +302,16 @@ pub const LENS_BLUR: &str = "lens-blur-1";
 /// (its files pinned by hash in that crate's store): raised for any
 /// change to either that moves a pixel. Taken in only while the film
 /// acts ([`crate::Film::acts`]), so no key written before it moves.
-pub const FILM: &str = "film-1";
+///
+/// 2: per-stock DIR-coupler presets (`presets/couplers.toml`) and
+/// Langmuir saturation, 2026-12-21.
+///
+/// 3: those for the color slides added beside the base pack alone;
+/// every other stock back on `film-1`'s gammas, 2026-12-21.
+///
+/// 4: Shadows and Whites over the print act where the scene has its
+/// shadows and its middle (`FilmPrint` in `finish.rs`), 2026-12-21.
+pub const FILM: &str = "film-4";
 /// What an acting lens blur's key takes in, in order.
 pub const LENS_BLUR_STAGES: &[&str] = &[LENS_BLUR, DEPTH_VERSION];
 

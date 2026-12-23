@@ -719,6 +719,11 @@ enum Fetch {
     /// Every model this machine runs, at once, asked once unprompted
     /// (`panel::models::offer_once`).
     Every,
+    /// Intel's OpenVINO provider, for the learned denoiser on this
+    /// machine's NPU, offered after a develop that ran the denoiser
+    /// (`panel::assets::offer_npu_once`): declined, the denoiser stays
+    /// where it ran, and it is not offered again this session.
+    Npu(&'static greycard_ai::Runtime),
 }
 
 /// A change to one frame's sidecar, by its number in the list, made
@@ -940,6 +945,7 @@ impl State {
                 badge_timer: slint::Timer::default(),
                 tags: tags::History::default(),
                 hold: None,
+                left: None,
                 placeholder: None,
                 // Previews come back to the UI thread as the worker's do.
                 prefetch: {
@@ -1123,6 +1129,8 @@ impl State {
                 choosing: None,
                 part_pending: None,
                 landscape_pending: None,
+                people_asked: false,
+                landscape_asked: false,
                 landscape_offer: None,
                 part_asks: HashMap::new(),
                 part_dismissed: Default::default(),

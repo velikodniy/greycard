@@ -118,8 +118,13 @@ use crate::worker::ThumbCache;
 /// `DEVELOP_RECIPE`: Dehaze is past the masks' tap, so no mask's raster
 /// moves.
 ///
+/// 0x8019: local contrast shifts Clarity's and Structure's shadow fade
+/// and luminance floor by a merge's headroom (process 17), 2026-12-21.
+/// Here and not in `DEVELOP_RECIPE`: the Detail section is past the
+/// masks' tap.
+///
 /// On a Mac it also carries [`FP16_CHECKED_MAC`].
-pub const EDITED_RECIPE: u16 = 0x8017 | FP16_CHECKED_MAC;
+pub const EDITED_RECIPE: u16 = 0x8019 | FP16_CHECKED_MAC;
 
 /// What a Mac's [`EDITED_RECIPE`] carries beside the low bits: the
 /// learned denoiser's fp16 file, which ran on Core ML only, answered
@@ -138,8 +143,8 @@ pub const FP16_CHECKED_MAC: u16 = if cfg!(target_os = "macos") { 0x4000 } else {
 /// [`EDITED_RECIPE`]'s, but made from the binned mosaic with no capture
 /// sharpen and no denoise. The open frame's develop makes the edit's
 /// pictures under [`EDITED_RECIPE`] when the frame is opened, and they
-/// take these ones' place. 0x8018 with [`EDITED_RECIPE`]'s 0x8017.
-pub const REDUCED_RECIPE: u16 = 0x8018;
+/// take these ones' place. 0x801a with [`EDITED_RECIPE`]'s 0x8019.
+pub const REDUCED_RECIPE: u16 = 0x801a;
 
 /// The process the edit's recipes were last raised for, and the recipe:
 /// a new process (`greycard_edit::PROCESS`) that changes the finish
@@ -151,14 +156,14 @@ pub const REDUCED_RECIPE: u16 = 0x8018;
 /// (`greycard_edit::key::PROCESS_BY_NEGATIVE_MEASURE`) or conversion
 /// (`greycard_edit::key::PROCESS_BY_NEGATIVE_CONVERT`), leaves both.
 #[cfg(test)]
-const RECIPE_FOR_PROCESS: (u32, u16) = (15, 0x8017);
+const RECIPE_FOR_PROCESS: (u32, u16) = (17, 0x8019);
 
 /// The values the two recipes held before, never used again: a picture
 /// kept under one is never asked for.
 #[cfg(test)]
-const RETIRED_RECIPES: [u16; 22] = [
+const RETIRED_RECIPES: [u16; 24] = [
     0x8001, 0x8002, 0x8003, 0x8004, 0x8005, 0x8006, 0x8007, 0x8008, 0x8009, 0x800a, 0x800b, 0x800c,
-    0x800d, 0x800e, 0x800f, 0x8010, 0x8011, 0x8012, 0x8013, 0x8014, 0x8015, 0x8016,
+    0x800d, 0x800e, 0x800f, 0x8010, 0x8011, 0x8012, 0x8013, 0x8014, 0x8015, 0x8016, 0x8017, 0x8018,
 ];
 
 /// Both recipes of the edit's pictures, in the order they are looked
@@ -2049,6 +2054,44 @@ pub enum Developed {
     Full(Arc<WorkingImage>),
     /// Already reduced, read back from the viewport's texture.
     Reduced(WorkingImage),
+    /// The half floats sent to the window, at full size: a film's
+    /// print (`FrameKept::printed`), reduced here as a texture read
+    /// back is.
+    Halves(Arc<greycard_render::halves::Halves>),
+}
+
+impl Developed {
+    /// The picture's size, before any reduction made here.
+    pub fn size(&self) -> (u32, u32) {
+        match self {
+            Developed::Full(image) => (image.width as u32, image.height as u32),
+            Developed::Reduced(image) => (image.width as u32, image.height as u32),
+            Developed::Halves(halves) => (halves.width, halves.height),
+        }
+    }
+}
+
+/// `halves` box-averaged by `factor` each way, its alpha dropped: what
+/// [`read_back_reduced_on_cpu`] makes of a texture holding them, and
+/// refused as it refuses a factor that leaves nothing.
+pub fn reduce_halves_by(
+    halves: &greycard_render::halves::Halves,
+    factor: usize,
+) -> Result<WorkingImage, String> {
+    let factor = factor.max(1);
+    let (width, height) = (halves.width as usize, halves.height as usize);
+    let (w, h) = (width / factor, height / factor);
+    if w == 0 || h == 0 {
+        return Err(format!("a {width}x{height} picture reduced by {factor}"));
+    }
+    let mut data = Vec::with_capacity(w * h * 3);
+    let rows = &halves.pixels[..h * factor * width * 4];
+    reduce_halves(bytemuck::cast_slice(rows), width, factor, &mut data);
+    Ok(WorkingImage {
+        width: w,
+        height: h,
+        data,
+    })
 }
 
 /// One keeping: the frame, its content hash and key, the picture and
@@ -2082,6 +2125,16 @@ pub fn keep(edited: &Edited, job: Keeping, done: impl FnOnce(Key)) {
         }
         Developed::Full(full) => &**full,
         Developed::Reduced(r) => r,
+        Developed::Halves(halves) => match reduce_halves_by(halves, job.factor) {
+            Ok(r) => {
+                reduced = r;
+                &reduced
+            }
+            Err(e) => {
+                tracing::warn!("the edit's pictures of {}: not made: {e}", job.frame.said());
+                return;
+            }
+        },
     };
     let (rw, rh) = (image.width, image.height);
     let reducing = started.elapsed().as_secs_f64();

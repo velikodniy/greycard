@@ -32,10 +32,13 @@ use greycard_film::exposure::{self, GreyMatch};
 use greycard_film::frame::pixel_um;
 use greycard_film::spatial::Rect;
 use greycard_film::{
-    EXTRA_PROFILES, Film, Image, LensFilter, Model, ModelCache, Params, Path, SPEKTRAFILM,
-    SpatialParams, Store,
+    COUPLERS, EXTRA_PROFILES, Film, Image, LensFilter, Model, ModelCache, Params, Path,
+    SPEKTRAFILM, SpatialParams, Store,
 };
+use greycard_render::finish::FilmPrint;
 
+/// Mid grey, linear.
+const MID_GREY: f64 = 0.18;
 /// The format the passes' microns are laid on: a 35 mm frame's long
 /// edge, millimeters.
 pub const FORMAT_MM: f64 = 35.0;
@@ -162,13 +165,18 @@ fn read_pack() -> Option<Arc<Pack>> {
             return None;
         }
     };
-    if !store.have(&SPEKTRAFILM) {
-        tracing::info!("film: no pack in {}", store.root().display());
+    if !store.have(&SPEKTRAFILM) || !store.have(&COUPLERS) {
+        tracing::info!(
+            "film: base pack or couplers missing in {}",
+            store.root().display()
+        );
         return None;
     }
-    // The black and white profiles join it when they are here whole
-    // (`Store::load_with`); without them it is the pack as before.
-    match store.load_with(&SPEKTRAFILM, EXTRA_PROFILES) {
+    // `COUPLERS` is required with `SPEKTRAFILM` so every machine with
+    // film renders the slides added beside it identically; optional
+    // profile packs join when present whole
+    // (`Store::load_with_couplers`).
+    match store.load_with_couplers(&SPEKTRAFILM, &COUPLERS, EXTRA_PROFILES) {
         Ok(p) => {
             tracing::info!(
                 "film: pack {} ({}) read in {:.2} s: {} films, {} papers",
@@ -743,6 +751,22 @@ fn printed_on(stage: &FilmStage) -> String {
     }
 }
 
+/// What the finish reads of `stage`'s film ([`FilmPrint`]): the stops it
+/// was exposed at, and where its print has each neutral grey, on the
+/// `model` it is printed by, its spatial passes, which leave a flat
+/// field as it is, left out.
+fn read_print(model: &Model, stage: &FilmStage) -> FilmPrint {
+    let luma = stage_params(stage).output.to_xyz()[1];
+    let greys = FilmPrint::GREYS.map(|stops| {
+        // As the scene has it before the film's exposure.
+        let grey = MID_GREY * 2f64.powf(f64::from(stops - stage.scene_stops));
+        let o = model.render([grey; 3], PATH);
+        let y = luma[0] * o[0] + luma[1] * o[1] + luma[2] * o[2];
+        (y.max(1e-6) / MID_GREY).log2() as f32
+    });
+    FilmPrint::of(stage.scene_stops, greys)
+}
+
 /// The film with its passes for a frame `w` by `h` under `stage`.
 fn film_for(pack: &Arc<Pack>, stage: &FilmStage, w: usize, h: usize) -> Result<Film, String> {
     let p = stage_params(stage);
@@ -808,7 +832,8 @@ pub fn quick(w: usize, h: usize, zoom: f32) -> Option<(usize, usize)> {
 
 /// What [`apply`] hands back: the print, or the walk's give-way.
 pub enum Applied {
-    Printed(WorkingImage),
+    /// The print, and what the finish reads of its film.
+    Printed(WorkingImage, FilmPrint),
     GaveWay,
 }
 
@@ -928,7 +953,7 @@ pub fn apply_with(
         },
         started.elapsed().as_secs_f64()
     );
-    Ok(Applied::Printed(out))
+    Ok(Applied::Printed(out, read_print(film.model(), stage)))
 }
 
 /// The decline of a print of `pixels` for the card's room: said as it
@@ -1014,6 +1039,16 @@ fn megapixels(w: usize, h: usize) -> f64 {
     (w * h) as f64 / 1e6
 }
 
+/// The size [`apply_on_device`] prints a `w` by `h` picture at under
+/// `stage`: a quick print's where it names one smaller than the picture,
+/// else the picture's own.
+pub(crate) fn device_size(stage: &FilmStage, (w, h): (usize, usize)) -> (usize, usize) {
+    stage
+        .size
+        .filter(|&(qw, qh)| qw > 0 && qh > 0 && qw < w && qh < h)
+        .unwrap_or((w, h))
+}
+
 /// [`apply`] on a device: the same print of the same picture under
 /// the same stage, greycard-gpu's twin of the CPU's render (within its
 /// tests' tolerance: the per-pixel model's f32 against f64, and a
@@ -1038,10 +1073,8 @@ pub fn apply_on_device(
     // as the whole frame's print is, before anything is made for it.
     ctx.film_fits(w, h)?;
     let pack = pack().ok_or_else(|| Error::Unsupported("no film data".into()))?;
-    let at = stage
-        .size
-        .filter(|&(qw, qh)| qw > 0 && qh > 0 && qw < w && qh < h);
-    let (pw, ph) = at.unwrap_or((w, h));
+    let (pw, ph) = device_size(stage, (w, h));
+    let at = ((pw, ph) != (w, h)).then_some((pw, ph));
     #[cfg(test)]
     tests::note_print(tests::Print::AskedOfDevice, (pw, ph));
     let film = film_for(&pack, stage, pw, ph).map_err(Error::Unsupported)?;
@@ -1059,7 +1092,7 @@ pub fn apply_on_device(
     let small = at.map(|size| shrink(image, size));
     let passes = ctx.film_passes(&film)?;
     let uploaded = ctx.upload(small.as_ref().unwrap_or(image))?;
-    let printed = match ctx.film_print_until(&uploaded, &passes, give_way) {
+    let printed = match ctx.film_print_until(uploaded, &passes, give_way) {
         Ok(p) => p,
         Err(Error::GaveWay) => {
             tracing::debug!(
@@ -1098,7 +1131,7 @@ pub fn apply_on_device(
         },
         started.elapsed().as_secs_f64()
     );
-    Ok(Applied::Printed(out))
+    Ok(Applied::Printed(out, read_print(film.model(), stage)))
 }
 
 /// `image` taken down to `(w, h)`: each pixel the mean of the source's

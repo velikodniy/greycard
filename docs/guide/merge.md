@@ -24,7 +24,7 @@ brightest frame and the highlights of the darkest.
 - It opens looking as the middle exposure did, with that frame's edit
   (its exposure left at zero), and the highlights the middle frame
   lost are there to bring down with **Highlights** or the exposure.
-  **Highlights** at −100 brings the brightest of them just under
+  **Highlights** at −2 EV brings the brightest of them just under
   white.
 - A frame that moved between shots, by a hand's shift, turn, or
   lean-in, is put back in place, and the log says how far. When one
@@ -49,7 +49,7 @@ stitched into one wide frame.
 
 - Select the frames, two or more, of one camera, one size, and one
   focal length, in the order you shot them, and choose **Merge to
-  Panorama** on the frame menu. The status line says each frame as it
+  panorama** on the frame menu. The status line says each frame as it
   is read, then as it is blended in.
 - The frames' lens is corrected first, from its profile, as the
   develop would correct it, and the develop does not correct the

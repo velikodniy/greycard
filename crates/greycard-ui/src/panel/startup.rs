@@ -1610,6 +1610,10 @@ pub(crate) fn main() -> Result<std::process::ExitCode> {
                         });
                     }
                     ask_for(st, &app, wants);
+                    // Those asked for and not yet answered, in their
+                    // rows and on the status line: after the asks, so a
+                    // shape just added says so on this frame.
+                    crate::panel::mask::show_pending(st, &app, &edit);
                     // A screenshot waits for the masks asked for.
                     // A snapshot waits for the develop; one of the
                     // grid waits for the pictures the grid shows, or
@@ -1996,7 +2000,7 @@ pub(crate) fn main() -> Result<std::process::ExitCode> {
                     }
                 }
                 slint::RenderingState::RenderingTeardown => {
-                    state.borrow_mut().develop.renderer = None;
+                    rendering_torn_down(&mut state.borrow_mut());
                 }
                 _ => {}
             })
@@ -2220,10 +2224,23 @@ pub(crate) fn main() -> Result<std::process::ExitCode> {
     // the driver (on Windows its TLS callback at process detach, Dawn,
     // D3D12 and the shader compiler with it), the crash
     // `greycard_ai::runtime::leave` is about, and the quit ends by
-    // `_exit` too.
-    if !worker.finished() || greycard_ai::runtime::loaded() {
+    // `_exit` too. On Windows every quit ends this way: with no model
+    // opened, the return's drop of the window, its renderer, and their
+    // devices, and the C library's exit after, died in Intel's Vulkan
+    // driver on the window's thread (issue 844), and nothing a return
+    // does past this point is ours to keep but the carried sets'
+    // writes, waited for here as their drop waits.
+    if ends_at_once(
+        worker.finished(),
+        greycard_ai::runtime::loaded(),
+        cfg!(windows),
+    ) {
         if let Err(e) = &ran {
             eprintln!("Error: {e:?}");
+        }
+        let carrier = state.borrow().views.collections.carrier.clone();
+        if let Some(carrier) = carrier {
+            carrier.leave();
         }
         let index = state.borrow().views.index_path.clone();
         if let Some(index) = index {
@@ -2237,6 +2254,20 @@ pub(crate) fn main() -> Result<std::process::ExitCode> {
     } else {
         std::process::ExitCode::SUCCESS
     })
+}
+
+/// The window's rendering is torn down: every renderer of ours goes
+/// now, while wgpu's own thread storage is there for its drop.
+pub(crate) fn rendering_torn_down(st: &mut State) {
+    crate::panel::beside::let_renderer_go(st);
+    st.develop.renderer = None;
+}
+
+/// Whether the window's quit ends by `headless::leave` rather than by
+/// returning: a worker still in a job, a model opened, or Windows,
+/// whose return died in the GPU's driver with neither (issue 844).
+fn ends_at_once(worker_finished: bool, model_loaded: bool, windows: bool) -> bool {
+    !worker_finished || model_loaded || windows
 }
 
 /// Slint asks winit for a transparent window on every platform, so
@@ -2864,7 +2895,10 @@ fn merged(
         hide_strip,
         hide_grid_strip,
         sidebars,
+        bars,
         library_right_set,
+        tab_kept_strip,
+        tab_kept_grid_strip,
         export_last_folder: _,
         export_profiles: _,
         scope: _,
@@ -2962,7 +2996,10 @@ fn merged(
         settings.hide_strip = hide_strip;
         settings.hide_grid_strip = hide_grid_strip;
         settings.sidebars = sidebars;
+        settings.bars = bars;
         settings.library_right_set = library_right_set;
+        settings.tab_kept_strip = tab_kept_strip;
+        settings.tab_kept_grid_strip = tab_kept_grid_strip;
     }
     settings
 }
@@ -3188,6 +3225,7 @@ fn interface_rgb(rgb: [f32; 3]) -> [f32; 3] {
 /// is put back from the file by the caller.
 pub(crate) fn remember(app: &App) -> settings::Settings {
     let strips = crate::panes::strips(app);
+    let tab_strips = crate::panes::tab_kept_strips(app);
     settings::Settings {
         shared: settings::Shared {
             export: read_sheet(app),
@@ -3276,6 +3314,9 @@ pub(crate) fn remember(app: &App) -> settings::Settings {
         hide_strip: strips.view,
         hide_grid_strip: strips.grid,
         sidebars: crate::panes::folds(app),
+        bars: crate::panes::bars(app),
+        tab_kept_strip: tab_strips.view,
+        tab_kept_grid_strip: tab_strips.grid,
         library_right_set: Some(app.get_library_right_set()),
         // The sizes stand while their panes are away, the lightbox's
         // or the keys'.
@@ -3756,6 +3797,26 @@ fn variant_build_said() -> crate::render::VariantBuild {
 
 #[cfg(test)]
 mod tests {
+    /// The quit returns only off Windows, its worker finished and no
+    /// model opened; every other case ends at once (issue 844).
+    #[test]
+    fn quit_ends_at_once_on_windows_and_after_a_model_or_a_job() {
+        use super::ends_at_once;
+        for worker_finished in [false, true] {
+            for model_loaded in [false, true] {
+                for windows in [false, true] {
+                    assert_eq!(
+                        ends_at_once(worker_finished, model_loaded, windows),
+                        !(worker_finished && !model_loaded && !windows),
+                        "finished {worker_finished}, model {model_loaded}, windows {windows}"
+                    );
+                }
+            }
+        }
+        assert!(!ends_at_once(true, false, false));
+        assert!(ends_at_once(true, false, true));
+    }
+
     /// `GREYCARD_SHADER_VARIANTS`: unset and unknown leave the window's
     /// choice, each value names its build, whatever its case.
     #[test]
@@ -3818,7 +3879,7 @@ mod tests {
             "a picture"
         );
         assert!(
-            look_shown(fitted, None, Source::Film).is_none(),
+            look_shown(fitted, None, Source::Film(Default::default())).is_none(),
             "a film's print"
         );
     }

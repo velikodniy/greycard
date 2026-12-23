@@ -552,6 +552,13 @@ pub trait Models {
         None
     }
 
+    /// The device is about to print the film of a picture of `pixels`,
+    /// holding `need` bytes at its peak: a chance to let go of model
+    /// sessions the print would not fit beside. On unified memory the
+    /// device has no free figure for the print to ask
+    /// ([`crate::ai::op_room`]).
+    fn film_ahead(&mut self, _pixels: u64, _need: u64) {}
+
     /// The retouch is about to ask for its fills, over `picture`: a
     /// chance to count what is ahead before the first is asked.
     fn fills_ahead(&mut self, _retouch: &Retouch, _picture: &WorkingImage) {}
@@ -932,8 +939,9 @@ impl KeptPlanes {
         level_scale: f32,
     ) -> bool {
         same_picture(&self.steps, to)
+            && self.level_scale == level_scale
             && self.wants.covers(wants)
-            && (!wants.haze || (self.haze_after == haze_after && self.level_scale == level_scale))
+            && (!wants.haze || self.haze_after == haze_after)
     }
 }
 
@@ -1425,10 +1433,9 @@ impl Kept {
                 self.planes
                     .as_ref()
                     .filter(|k| {
-                        k.wants.covers(&bands)
-                            && (!wants.haze
-                                || (k.haze_after == haze_after
-                                    && k.level_scale == sharpen.level_scale))
+                        k.level_scale == sharpen.level_scale
+                            && k.wants.covers(&bands)
+                            && (!wants.haze || k.haze_after == haze_after)
                     })
                     .map(|k| k.planes.clone())?,
             )
@@ -2476,8 +2483,9 @@ fn attempt(
                         beside,
                     } => {
                         let to = steps.steps[..i].to_vec();
-                        let kept_planes =
-                            kept.planes.as_ref().filter(|k| same_picture(&k.steps, &to));
+                        let kept_planes = kept.planes.as_ref().filter(|k| {
+                            same_picture(&k.steps, &to) && k.level_scale == *level_scale
+                        });
                         match kept_planes {
                             Some(k) if k.serves(&to, wants, *haze_after, *level_scale) => {
                                 st.taps.planes = Some(k.planes.clone());
@@ -2556,6 +2564,16 @@ fn attempt(
                     )
                 );
                 let size = buf_size(&st.buf);
+                if let Stage::Film(film) = stage
+                    && let Buf::Working(picture) = &st.buf
+                {
+                    let (w, h) = (picture.width, picture.height);
+                    let (pw, ph) = crate::film::device_size(film, (w, h));
+                    models.film_ahead(
+                        (w * h) as u64,
+                        greycard_gpu::Context::film_print_bytes(pw, ph),
+                    );
+                }
                 let (timed, placed, started) = (seconds.len(), places.len(), Instant::now());
                 let run = device_run(
                     steps,
@@ -3593,9 +3611,9 @@ fn cpu_op(
             };
             let stage = quick.as_ref().unwrap_or(stage);
             match crate::film::apply(image, stage, &give_way).map_err(failed)? {
-                crate::film::Applied::Printed(print) => {
+                crate::film::Applied::Printed(print, read) => {
                     st.buf = Buf::Working(Arc::new(print));
-                    st.meta.source = Source::Film;
+                    st.meta.source = Source::Film(read);
                 }
                 crate::film::Applied::GaveWay => {
                     return Err(Retry::Stop(Stopped::GaveWay("film")));
@@ -3891,9 +3909,9 @@ fn device_run(
             };
             let give_way = || hold.give_way_inside(asked);
             match crate::film::apply_on_device(ctx, input, stage, &give_way)? {
-                crate::film::Applied::Printed(print) => {
+                crate::film::Applied::Printed(print, read) => {
                     st.buf = Buf::Working(Arc::new(print));
-                    st.meta.source = Source::Film;
+                    st.meta.source = Source::Film(read);
                 }
                 crate::film::Applied::GaveWay => return Err(greycard_gpu::Error::GaveWay),
             }
@@ -6061,14 +6079,19 @@ mod tests {
                 _ => None,
             })
             .expect("the film is a step");
-        let crate::film::Applied::Printed(print) =
+        let crate::film::Applied::Printed(print, read) =
             crate::film::apply((*picture(&before)).clone(), &stage, &|| false).unwrap()
         else {
             panic!("gave way unasked")
         };
         assert_eq!(picture(&after).data, print.data);
-        assert_eq!(after.meta.source, Source::Film);
+        assert_eq!(read, crate::film::tests::print_with(&pack, &stage));
+        assert_ne!(read, Default::default());
+        assert_eq!(after.meta.source, Source::Film(read));
         assert!(before.meta.source.is_scene());
+        // The regions the finish's shifts read stay the scene's.
+        let guide = before.taps.guide.clone().expect("a guide plane");
+        assert_eq!(after.taps.guide.as_ref(), Some(&guide));
 
         let Some(mut gpu) = device() else {
             return;
@@ -6087,7 +6110,7 @@ mod tests {
         )
         .expect("the viewport walks");
         assert!(matches!(walked.buf, Buf::Working(_)));
-        assert_eq!(walked.meta.source, Source::Film);
+        assert_eq!(walked.meta.source, Source::Film(read));
         let mut warmer = on.clone();
         warmer.film.exposure = 0.5;
         let again = stages::stages(&warmer, &Purpose::Viewport, &input.facts(0), None);
@@ -6099,6 +6122,21 @@ mod tests {
         let aplan = plan(&again, &Purpose::Viewport, true);
         assert!(kept.picture(Keep::Developed).is_some());
         assert!(kept.starts_past(&again, &aplan, developed - 1));
+        let walked = walk(
+            &again,
+            &aplan,
+            &input,
+            &mut kept,
+            &mut NoModels,
+            &mut gpu,
+            &NoHold,
+        )
+        .expect("the film's move walks");
+        assert_eq!(walked.from, Some(Keep::Developed));
+        assert!(
+            walked.taps.guide.is_some(),
+            "the guide comes with the kept point"
+        );
     }
 
     /// The film runs on a device where the walk has one: the export's
@@ -6141,10 +6179,12 @@ mod tests {
         )
         .expect("the export walks");
         assert_eq!(walked.places[at], Place::Gpu);
-        assert_eq!(walked.meta.source, Source::Film);
         let Step::Op(Stage::Film(stage)) = &steps.steps[at] else {
             unreachable!()
         };
+        let read = crate::film::tests::print_with(&pack, stage);
+        assert_ne!(read, Default::default());
+        assert_eq!(walked.meta.source, Source::Film(read));
         let mut plain = on.clone();
         plain.film.enabled = false;
         let developed = walk_cpu(&plain, &purpose, &input, 0, &mut Kept::new());
@@ -6286,6 +6326,78 @@ mod tests {
         assert!(picture(&short).data == picture(&reference).data);
         assert_eq!(gpu.as_ref().unwrap().memory_failures(), 0);
         assert_eq!(roomy.places[at], Place::Gpu, "the next frame's on the card");
+    }
+
+    /// The models are told of a print on the device before it, with the
+    /// picture's pixels and what the print holds, and of none on the CPU.
+    #[test]
+    fn the_models_are_told_before_the_device_prints_a_film() {
+        struct Told(Vec<(u64, u64)>);
+        impl Models for Told {
+            fn can_denoise(&mut self, m: &'static greycard_ai::Model) -> Result<(), NoLearned> {
+                NoModels.can_denoise(m)
+            }
+            fn denoise(
+                &mut self,
+                m: &'static greycard_ai::Model,
+                f: &RawFrame,
+                p: &Prepared,
+            ) -> Result<Vec<f32>, NoLearned> {
+                NoModels.denoise(m, f, p)
+            }
+            fn film_ahead(&mut self, pixels: u64, need: u64) {
+                self.0.push((pixels, need));
+            }
+            fn fill(
+                &mut self,
+                _: &Patch,
+                _: &Region,
+                _: &WorkingImage,
+            ) -> Option<crate::ai::FillValues> {
+                None
+            }
+            fn could_fill_more(&mut self, _: &Retouch, _: &WorkingImage) -> bool {
+                false
+            }
+            fn rasters(
+                &mut self,
+                how: Masks,
+                base: &Arc<WorkingImage>,
+                patched: Option<Patched<'_>>,
+                meta: &Meta,
+            ) -> Rasters {
+                NoModels.rasters(how, base, patched, meta)
+            }
+        }
+        let e = film_edit();
+        let Some(mut gpu) = device() else {
+            return;
+        };
+        let input = Input::Raw(frame());
+        let (steps, at, alone) = film_alone(&e, &input);
+        for place in [Place::Gpu, Place::Cpu] {
+            let mut plan = alone.clone();
+            plan[at] = place;
+            let mut told = Told(Vec::new());
+            let walked = walk(
+                &steps,
+                &plan,
+                &input,
+                &mut Kept::new(),
+                &mut told,
+                &mut gpu,
+                &NoHold,
+            )
+            .expect("the export walks");
+            assert_eq!(walked.places[at], place);
+            let print = picture(&walked);
+            let need = greycard_gpu::Context::film_print_bytes(print.width, print.height);
+            let expected = match place {
+                Place::Gpu => vec![((print.width * print.height) as u64, need)],
+                Place::Cpu => Vec::new(),
+            };
+            assert_eq!(told.0, expected, "{place:?}");
+        }
     }
 
     /// A hold that loses the device part way through the film's print:

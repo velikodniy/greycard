@@ -1624,7 +1624,7 @@ fn a_sky_comes_from_its_button_and_takes_picks() {
         assert!(st.develop.placing.is_none());
     }
     assert_eq!(app.get_component_kind(), "Sky");
-    assert_eq!(app.get_status(), "finding the sky");
+    assert_eq!(app.get_status(), "finding the sky...");
 
     app.invoke_add_shape("Sky".into(), "Add".into());
     assert_eq!(app.get_placing(), "Sky");
@@ -2866,6 +2866,24 @@ fn the_wheel_on_a_linears_middle_handle_bends_it_with_the_slider() {
     wheel(&app, middle, (0.0, 60.0), true);
     near(0.12);
     wheel(&app, middle, (60.0, 0.0), true);
+    near(0.14);
+    // With Alt held too, which steps the frames over the picture.
+    let steps = Rc::new(Cell::new(0));
+    let counted = steps.clone();
+    app.on_step(move |by, _| counted.set(counted.get() + by));
+    let alt: slint::SharedString = slint::platform::Key::Alt.into();
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::KeyPressed { text: alt.clone() });
+    wheel(&app, middle, (0.0, 60.0), false);
+    near(0.24);
+    wheel(&app, middle, (0.0, -60.0), false);
+    near(0.14);
+    assert_eq!(steps.get(), 0, "Alt over the handle steps no frame");
+    let beside = shown_at(&app, &state, base, 0.25, 0.7);
+    wheel(&app, beside, (0.0, -60.0), false);
+    assert_eq!(steps.get(), 1, "and beside it does");
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::KeyReleased { text: alt });
     near(0.14);
     wheel(&app, middle, (0.0, -15.0), false);
     wheel(&app, middle, (0.0, -15.0), false);
@@ -7443,4 +7461,58 @@ fn a_turn_handle_draws_the_rotate_cursor() {
     assert_eq!(drawn(), 1, "over a turn handle");
     hover(at(*greycard_edit::mask::handles::RADIAL_ENDS.start()));
     assert_eq!(drawn(), 0, "not over an axis end");
+}
+
+/// A shape waits on its model while its mask is asked for and not
+/// answered: not once it failed, not for a quiet ask, and not for
+/// another shape asked at its place.
+#[test]
+fn a_shape_is_pending_while_its_mask_is_asked_and_unanswered() {
+    let app = window(1);
+    let (state, _worker) = crate::testing::state_for(&app, Vec::new());
+    let mut st = state.borrow_mut();
+    let subject = Shape::Subject {};
+    let sky = Shape::Sky { picks: Vec::new() };
+    assert!(!pending(&st, (1, 0), &subject), "not asked");
+    assert!(!finding(&st));
+    st.develop.asked.insert((1, 0), subject.clone());
+    assert!(pending(&st, (1, 0), &subject));
+    assert!(finding(&st));
+    assert!(!pending(&st, (1, 1), &subject), "another place");
+    assert!(!pending(&st, (1, 0), &sky), "another shape there");
+    // Failed: its row's warning says so, not the ring.
+    st.develop
+        .masks_failed
+        .insert((1, 0), (subject.clone(), None));
+    assert!(!pending(&st, (1, 0), &subject));
+    assert!(!finding(&st));
+    st.develop.masks_failed.clear();
+    // A quiet ask shows nothing.
+    st.develop.quiet.insert((1, 0));
+    assert!(!pending(&st, (1, 0), &subject));
+    assert!(!finding(&st));
+    st.develop.quiet.clear();
+    assert!(pending(&st, (1, 0), &subject));
+}
+
+/// Every Depth shape waits while the frame's one map is asked for,
+/// whichever shape asked and whatever its own window.
+#[test]
+fn every_depth_shape_is_pending_while_the_map_is_asked() {
+    let app = window(1);
+    let (state, _worker) = crate::testing::state_for(&app, Vec::new());
+    let mut st = state.borrow_mut();
+    let far = Shape::Depth {
+        near: 0.6,
+        far: 1.0,
+        near_feather: 0.1,
+        far_feather: 0.0,
+    };
+    assert!(!pending(&st, (2, 0), &far));
+    st.develop.asked.insert((1, 0), Shape::DEPTH);
+    assert!(pending(&st, (1, 0), &Shape::DEPTH));
+    assert!(pending(&st, (2, 0), &far), "asked by another shape");
+    assert!(!pending(&st, (2, 1), &Shape::Subject {}), "not a Depth");
+    st.develop.masks_failed.insert((1, 0), (Shape::DEPTH, None));
+    assert!(!pending(&st, (2, 0), &far), "the map failed");
 }

@@ -126,12 +126,11 @@ git clone https://github.com/jessolmstead/greycard.git
 cd greycard
 ```
 
-Git is needed for the build too, not just the clone: three
-dependencies are pinned to git revisions until releases carry what
-they add. rawler's carries a white-level fix, the Nikon High
-Efficiency decoder below, and a fix of ours to that decoder's black
-level; femtovg's carries a rendering fix; Slint's carries a fix to
-the window's size under a scale of its own.
+Git is needed for the build too, not just the clone: rawler
+is pinned to a git revision until a release carries what it adds,
+camera and lens fixes and the Nikon High Efficiency decoder below;
+`Cargo.toml` lists them. Slint's femtovg renderer is a patched copy in
+`vendor/`.
 
 ## 4. Build
 
@@ -257,7 +256,7 @@ depend on, are in [architecture.md](architecture.md).
 `greycard develop` is the bare develop for other editors: flags into
 the engine, a linear DNG or TIFF out. `greycard export` is the
 editor's export with no window: each frame under its saved edit, with
-the export sheet and presets the editor keeps.
+the Export menu and presets the editor keeps.
 
 Or from the workspace, which is what you want while changing things:
 

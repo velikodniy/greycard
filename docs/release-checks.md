@@ -7,10 +7,11 @@ Fifteen minutes a machine, most of it waiting.
 
 ## On each machine
 
-In a checkout of the repository, on the commit to be tagged:
+In a checkout of the repository, on the commit to be tagged, the tip
+of the release's branch (`release-0.15` for 0.15.0):
 
 ```
-git fetch origin && git checkout origin/master
+git fetch origin && git checkout origin/release-0.15
 ```
 
 ### 1. The GPU against the CPU
@@ -47,6 +48,11 @@ raws:
       window: same color, same brightness.
 - [ ] The Library scrolls and its thumbnails fill in.
 - [ ] Quit, start again: the edit is as it was left.
+- [ ] On Windows, start it, open nothing, and close the window: no
+      crash report, and the log ends cleanly (issue 844).
+- [ ] In Library's Loupe, Alt with the wheel and Alt with a mouse's
+      side buttons step the frames, and on Windows the menu bar does
+      not take the keys after Alt is let go (§1007).
 
 ### 3. The log
 
