@@ -553,3 +553,62 @@ For this release the editor still exports the same way, as
 `greycard-ui FRAME --export OUT` with the flags above; that form goes
 in a later release. With it, a flag that needs a window, such as
 `--snapshot`, stops the run with the reason.
+
+## From a vision assistant
+
+`greycard mcp` runs locally over standard input and output, without
+the editor. Use an MCP host that passes image results to a vision
+model. A typical host configuration is:
+
+```json
+{"mcpServers":{"greycard":{"command":"greycard","args":["mcp"]}}}
+```
+
+If the host doesn't inherit your `PATH`, give the absolute path to
+the executable instead of `greycard`. Use a trusted host: it can name
+any local photo the process can read and send the preview to its
+model. It can write a new image in any existing folder the process
+can write to. Relative paths start where the host started greycard.
+
+Greycard sends the assistant instructions for using the tools when
+the host connects. If your host offers MCP prompts, choose one:
+
+- `edit_photo` asks the assistant to improve one photo and compare
+  the result with the starting picture.
+- `compare_edits` asks for two alternatives and shows what each
+  gains and loses in the same parts of the picture.
+
+Give either prompt a local `path` and, if you like, a `goal` such
+as “Keep the evening light warm but show more of the face.” Each
+prompt returns text for the assistant. It doesn't open the photo
+or run a tool. Both ask for previews and the settings to reuse,
+not an export.
+
+Some hosts don't show prompts or pass on the instructions. You can
+ask directly: “Preview `frame.dng`, then try a brighter edit. Show
+me both and tell me what changed. Don't write a file.” When you
+choose an edit, ask for a new file by name.
+
+For example, these are the tool calls for a preview, a brighter
+edit, and a separate request to export it:
+
+```
+preview_photo({"path":"frame.dng"})
+preview_photo({"path":"frame.dng","edits":{"exposure":0.6,"highlights":-0.4,"clarity":0.15}})
+export_photo({"path":"frame.dng","edits":{"exposure":0.6,"highlights":-0.4,"clarity":0.15},"output":"finished.jpg"})
+```
+
+Each call reads the Original's saved edit again, or starts at the
+frame defaults if there is none. Settings are absolute: to add
+0.2 EV to an exposure of 0.5 EV, set `exposure` to 0.7. Resend
+the complete `edits` from the chosen call, not the `controls`
+from the result. Changes saved on disk between calls count.
+`list_presets({})` gives the keys for `edits.preset`. The preset goes
+on before the sliders. A crop is relative to the visible picture
+after the preset and straightening.
+
+The preview is a JPEG, up to 1024 pixels on the long side by default.
+The export keeps the framed size unless you set `long_edge`. Both use
+sRGB and omit source metadata. Check `warnings` for anything left out,
+such as a mask whose model isn't installed. An export never replaces a
+file, changes a sidecar, or adds a history entry.
