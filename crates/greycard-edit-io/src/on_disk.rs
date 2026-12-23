@@ -69,7 +69,7 @@ thread_local! {
 pub enum Trouble {
     /// No `.gcd` beside the frame.
     Missing,
-    /// There is one, and it could not be read: the error.
+    /// The sidecar could not be located or read: the error.
     Unreadable(String),
 }
 

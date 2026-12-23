@@ -864,8 +864,9 @@ impl Sidecar {
     /// The sidecar `raw` has, if there is one, wherever it is, a line
     /// nobody developed started at `start` (§724): the reader's, which
     /// holds the frame and the settings ([`Self::set_start`]).
+    /// A failed lookup is not proof that the frame has no saved edit.
     pub fn load(raw: &Path, start: &Edit) -> Result<Option<Self>> {
-        let Some(path) = Self::find(raw) else {
+        let Some(path) = Self::look(raw)? else {
             return Ok(None);
         };
         Self::read(&path, start).map(Some)
