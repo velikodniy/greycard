@@ -69,19 +69,32 @@ pub fn preset_fitted(
 /// made. The film, a raw's alone too, likewise.
 pub fn curve_fitted(preset: &Preset, file: &Path) -> Preset {
     let mut out = preset.clone();
+    fit_curve(&mut out, file);
+    out
+}
+
+fn fit_curve(out: &mut Preset, file: &Path) {
     if greycard_core::picture::is_picture_path(file) {
         out.sections
             .retain(|s| !matches!(s, Section::DisplayCurve | Section::Film));
     }
-    out
 }
 
 /// `preset` as it reaches `file`: [`curve_fitted`], and its white
 /// balance as the frame's kind takes one ([`white_fitted`]), a raw's
-/// As shot read from the file only when an offset lands on it.
-pub fn frame_fitted(preset: &Preset, file: &Path, camera: &camera::Camera) -> Preset {
-    let preset = curve_fitted(preset, file);
-    white_fitted(&preset, file, || as_shot_at(file, camera))
+/// As shot read only for an offset and through the camera profile that
+/// will be in effect after applying the preset to `target`.
+pub fn frame_fitted(preset: &Preset, file: &Path, target: &greycard_edit::Edit) -> Preset {
+    let mut out = white_fitted(preset, file, || {
+        let camera = if preset.sections.contains(&Section::Camera) {
+            &preset.edit.camera
+        } else {
+            &target.camera
+        };
+        as_shot_at(file, camera)
+    });
+    fit_curve(&mut out, file);
+    out
 }
 
 /// `preset` with its white balance as `file` takes it: an offset onto a
@@ -178,12 +191,7 @@ pub fn preset_at_start(
     let Some(mut line) = sidecar.line_mut(version) else {
         return false;
     };
-    let camera = if preset.sections.contains(&Section::Camera) {
-        preset.edit.camera.clone()
-    } else {
-        line.current().camera.clone()
-    };
-    let preset = &frame_fitted(preset, file, &camera);
+    let preset = &frame_fitted(preset, file, line.current());
     let applied = preset.applied(line.current());
     if applied == *line.current() {
         return false;
