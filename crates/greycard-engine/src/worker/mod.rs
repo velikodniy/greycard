@@ -129,6 +129,8 @@ impl Developed {
     }
 }
 
+pub use greycard_render::export::Format;
+
 /// The picture the viewport uploads, the render crate's.
 pub use greycard_render::halves::Halves;
 
@@ -1280,6 +1282,80 @@ struct InHand<'a> {
     gpu: Option<&'a greycard_gpu::Context>,
     /// The lens database the frame's list reads.
     lenses: Option<&'a greycard_lens::Database>,
+}
+
+/// One decoded raw or picture, ready to develop under a transient edit.
+pub struct Photo<'a> {
+    path: &'a std::path::Path,
+    turn: u8,
+    input: Input,
+}
+
+/// The finished file and any parts of the edit the develop could not apply.
+pub struct EncodedPhoto {
+    pub width: u32,
+    pub height: u32,
+    pub bytes: Vec<u8>,
+    pub left_out: Vec<String>,
+}
+
+impl<'a> Photo<'a> {
+    pub fn open(path: &'a std::path::Path, turn: u8) -> anyhow::Result<Self> {
+        // A transient decode has no editor row. `timed_open` would keep the
+        // path in the editor's camera-frame cache for the life of the process.
+        let (input, _) = decode::open(path)?;
+        Ok(Self {
+            path,
+            turn: turn % 4,
+            input,
+        })
+    }
+
+    pub fn facts(&self) -> crate::stages::Facts {
+        self.input.walked().facts(self.turn)
+    }
+
+    /// The full CPU export in sRGB, without source metadata or file publication.
+    pub fn encode(
+        self,
+        edit: &Edit,
+        format: Format,
+        long_edge: Option<u32>,
+    ) -> anyhow::Result<EncodedPhoto> {
+        use greycard_render::export;
+
+        let settings = export::Settings {
+            format,
+            long_edge,
+            metadata: export::Metadata::None,
+            ..Default::default()
+        };
+        // Release the decode and models before allocating the encoded file.
+        let (rendered, left_out) = {
+            let Self { path, turn, input } = self;
+            let mut ai = Ai::transient(path, input.walked());
+            let lenses = ai.lens_database();
+            let deliver: Deliver = Arc::new(|_| {});
+            let mut models = WorkerModels::new(&mut ai, None, &deliver, 0);
+            self::export::render_open(
+                edit,
+                turn,
+                &input,
+                None,
+                &mut models,
+                lenses.as_deref(),
+                &mut None,
+                &settings,
+            )
+            .map_err(anyhow::Error::msg)?
+        };
+        Ok(EncodedPhoto {
+            width: rendered.width,
+            height: rendered.height,
+            bytes: export::encode(&rendered, &settings, None, &Default::default())?,
+            left_out,
+        })
+    }
 }
 
 /// A frame developed once on the CPU, as an export of a frame that is

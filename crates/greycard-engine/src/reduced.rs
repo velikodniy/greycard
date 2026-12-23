@@ -75,9 +75,9 @@ use greycard_edit::Edit;
 
 use crate::ai::{Ai, FillReader};
 use crate::edited_pictures::{Edited, Picture, Shows};
-use crate::stages::{Purpose, Stage, Step, stages};
+use crate::stages::{Facts, Purpose, Stage, Step, Steps, stages};
 use crate::version_key::Key;
-use crate::walk::{Buf, Input, Kept, Models, NoHold, NoModels, plan, walk};
+use crate::walk::{Buf, Input, Kept, Models, NoHold, NoModels, Walked, plan, walk};
 
 /// How many reduced develops the pool runs at once: one while a frame
 /// is open in the editor, whose develop is what the user is waiting on
@@ -239,11 +239,20 @@ pub struct Developed {
 /// The learned masks' rasters by adjustment id and component.
 pub type Rasters = greycard_render::finish::Learned;
 
-/// The frame at `path` opened for a walk: a raw decoded whole, or a
-/// picture file with its image taken out of its record.
-fn open(path: &Path) -> anyhow::Result<Input> {
+/// Open a frame for the editor, recording a raw's camera frame for thumbnail keys.
+pub(crate) fn open_for_editor(path: &Path) -> Result<Input, Why> {
+    // A read that failed may go another time; a decode that failed
+    // fails again on the same bytes.
+    let failure = |error| {
+        let e = anyhow::Error::new(error);
+        if e.chain().any(|c| c.is::<std::io::Error>()) {
+            Why::Unread(format!("{e:#}"))
+        } else {
+            Why::Failed(format!("{e:#}"))
+        }
+    };
     if greycard_core::picture::is_picture_path(path) {
-        let mut picture = greycard_core::picture::decode_picture_path(path)?;
+        let mut picture = greycard_core::picture::decode_picture_path(path).map_err(failure)?;
         let image = std::mem::replace(&mut picture.image, WorkingImage::new(0, 0));
         return Ok(Input::Picture {
             image: Arc::new(image),
@@ -253,9 +262,7 @@ fn open(path: &Path) -> anyhow::Result<Input> {
     // Read whole, never mapped: the thumbnails' pool develops every
     // edited frame of a folder, a share's among them, and a mapped file
     // whose volume goes away is a SIGBUS.
-    let frame = greycard_core::decode::decode_path_unmapped(path)?;
-    // The decode's camera frame is the last word for the keys
-    // (`edited_pictures::note_decoded`).
+    let frame = greycard_core::decode::decode_path_unmapped(path).map_err(failure)?;
     crate::edited_pictures::note_decoded(path, frame.shot.camera_frame);
     Ok(Input::Raw(Arc::new(frame)))
 }
@@ -282,7 +289,7 @@ pub fn develop_reading(
     (fills, depth): (Option<&FillReader>, Option<&crate::stages::DepthRef>),
     hold: &dyn crate::walk::Hold,
 ) -> Result<Developed, Why> {
-    walk_reduced(
+    develop_path(
         path,
         edit,
         turn,
@@ -409,38 +416,50 @@ pub fn develop_as(
     lenses: Option<&greycard_lens::Database>,
     purpose: &Purpose,
 ) -> Result<Developed, Why> {
-    walk_reduced(path, edit, turn, lenses, purpose, (None, None), &NoHold)
+    develop_path(path, edit, turn, lenses, purpose, (None, None), &NoHold)
 }
 
-/// [`develop_as`], the fills read through `fills`, and `depth` given to
-/// a stage that reads it (none draws without it).
+/// Keep the model's picture shared: an unturned, unbinned picture can
+/// still be the very buffer the full develop is reading.
+pub(crate) fn model_view(
+    input: &Input,
+    edit: &Edit,
+    turn: u8,
+    lenses: Option<&greycard_lens::Database>,
+) -> Result<(Arc<WorkingImage>, greycard_render::finish::Source), Why> {
+    let (_, _, walked) = walk_reduced(
+        input,
+        edit,
+        turn,
+        lenses,
+        &Purpose::ModelsSee,
+        (None, None),
+        &NoHold,
+    )?;
+    Ok((working_image(walked.buf), walked.meta.source))
+}
+
+fn working_image(buf: Buf) -> Arc<WorkingImage> {
+    let Buf::Working(image) = buf else {
+        unreachable!("a walk on the CPU ends at a picture in memory")
+    };
+    image
+}
+
+/// Walk the decoded frame with no kept stages from a previous develop.
 fn walk_reduced(
-    path: &Path,
+    input: &Input,
     edit: &Edit,
     turn: u8,
     lenses: Option<&greycard_lens::Database>,
     purpose: &Purpose,
     (fills, depth): (Option<&FillReader>, Option<&crate::stages::DepthRef>),
     hold: &dyn crate::walk::Hold,
-) -> Result<Developed, Why> {
+) -> Result<(Facts, Steps, Walked), Why> {
     debug_assert!(
         purpose.is_reduced(),
         "the reduced develop walks Reduced or ModelsSee, whose fills are read or left out"
     );
-    let started = Instant::now();
-    let input = open(path).map_err(|e| {
-        // A read that failed may go another time; a decode that failed
-        // fails again on the same bytes.
-        let read = e
-            .chain()
-            .any(|c| c.downcast_ref::<std::io::Error>().is_some());
-        if read {
-            Why::Unread(format!("{e:#}"))
-        } else {
-            Why::Failed(format!("{e:#}"))
-        }
-    })?;
-    let decode = started.elapsed().as_secs_f64();
     let facts = input.facts(turn);
     let mut steps = stages(edit, purpose, &facts, lenses);
     steps.given_depth(depth);
@@ -451,7 +470,7 @@ fn walk_reduced(
     let walked = walk(
         &steps,
         &plan,
-        &input,
+        input,
         &mut Kept::new(),
         &mut ReadFills(fills),
         &mut None,
@@ -466,6 +485,24 @@ fn walk_reduced(
         // frame alone.
         return Err(Why::OnOpen(walked.without));
     }
+    Ok((facts, steps, walked))
+}
+
+/// [`develop_as`], with kept fills and depth for the stages that read them.
+fn develop_path(
+    path: &Path,
+    edit: &Edit,
+    turn: u8,
+    lenses: Option<&greycard_lens::Database>,
+    purpose: &Purpose,
+    readers: (Option<&FillReader>, Option<&crate::stages::DepthRef>),
+    hold: &dyn crate::walk::Hold,
+) -> Result<Developed, Why> {
+    let started = Instant::now();
+    let input = open_for_editor(path)?;
+    let decode = started.elapsed().as_secs_f64();
+    let (facts, steps, mut walked) =
+        walk_reduced(&input, edit, turn, lenses, purpose, readers, hold)?;
     // The develop to the binned picture, and the rest after it, for
     // the log line.
     let to_base = steps
@@ -492,11 +529,8 @@ fn walk_reduced(
     let white = walked.meta.white_shift();
     // Let go of every other hold on the picture, so it is not copied.
     drop(input);
-    let mut walked = walked;
     walked.taps.masks = None;
-    let Buf::Working(image) = walked.buf else {
-        unreachable!("a walk on the CPU ends at a picture in memory")
-    };
+    let image = working_image(walked.buf);
     Ok(Developed {
         image: Arc::try_unwrap(image).unwrap_or_else(|a| (*a).clone()),
         full: walked.meta.full,
@@ -1664,7 +1698,7 @@ mod tests {
             Err(Why::OnOpen(_))
         ));
         // The full develop makes the fill and keeps it.
-        let input = open(&path).unwrap();
+        let input = open_for_editor(&path).unwrap();
         let purpose = Purpose::Export(Box::default());
         let steps = stages(&edit, &purpose, &input.facts(0), None);
         let plan = plan(&steps, &purpose, false);

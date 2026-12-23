@@ -87,6 +87,9 @@ pub struct Ai {
     masks_root: Option<PathBuf>,
     /// The open file, for the disk cache's key.
     file: Option<PathBuf>,
+    /// A transient photo shares its decode with the depth model. The
+    /// editor opens each model input by path instead.
+    depth_input: Option<crate::walk::Input>,
     providers: Vec<Provider>,
     subject: Option<Subject>,
     sam: Option<Sam>,
@@ -310,9 +313,11 @@ pub struct Ai {
     /// The retouched picture's kept work while the base's is in the
     /// fields, and the other way round while a shape is made again.
     other_side: Side,
-    /// Whether made rasters and fills are kept on disk (`cached_path`,
-    /// `fill_path`); never for a test that runs the models.
+    /// Whether to use the disk cache at all; disabled by tests that
+    /// run models without reading or writing shared rasters or fills.
     disk: bool,
+    /// Whether to leave editor and disk caches unchanged and skip debug dumps.
+    transient: bool,
     /// Whether a denoiser tier's file for Core ML is fetched in the
     /// background when the store lacks it ([`fetch_core_ml_quietly`]);
     /// never in a test build.
@@ -506,6 +511,32 @@ pub struct Made {
 }
 
 impl Ai {
+    /// Use installed models and existing caches without publishing
+    /// new results, pruning caches, writing debug dumps or fetching models.
+    fn read_only() -> Self {
+        let mut ai = Self::new();
+        ai.transient = true;
+        ai.quiet_fetch = false;
+        ai.follows_user = false;
+        ai.store = ai.store.map(Store::with_transient_sessions);
+        ai
+    }
+
+    /// One open photo, shared by the export and any cold depth requests.
+    pub(crate) fn transient(file: &Path, input: crate::walk::Input) -> Self {
+        let mut ai = Self::read_only();
+        ai.file = Some(file.to_path_buf());
+        ai.depth_input = Some(input);
+        ai
+    }
+
+    fn dump_dir(&self) -> Option<PathBuf> {
+        if self.transient {
+            return None;
+        }
+        std::env::var_os("GREYCARD_AI_DUMP").map(PathBuf::from)
+    }
+
     // Not `Default`: it reads the model store, which a default should
     // not go to disk for.
     #[allow(clippy::new_without_default)]
@@ -519,6 +550,7 @@ impl Ai {
                 .ok()
                 .and_then(|s| Some(s.root().parent()?.join("masks"))),
             file: None,
+            depth_input: None,
             providers: Vec::new(),
             subject: None,
             sam: None,
@@ -587,6 +619,7 @@ impl Ai {
             other_side: Side::default(),
             awaiting_fp16: None,
             disk: true,
+            transient: false,
             // Never in a test build, whichever constructor it uses.
             quiet_fetch: !cfg!(any(test, feature = "testing")),
             subject_matte: None,
@@ -718,7 +751,11 @@ impl Ai {
     #[cfg(test)]
     pub(crate) fn set_store_by_test(&mut self, store: Store) {
         self.masks_root = store.root().parent().map(|p| p.join("masks"));
-        self.store = Some(store);
+        self.store = Some(if self.transient {
+            store.with_transient_sessions()
+        } else {
+            store
+        });
         self.follows_user = false;
     }
 
@@ -727,7 +764,7 @@ impl Ai {
         self.store.as_ref()
     }
 
-    /// The open file, which the frame's depth picture is read from.
+    /// The open file, used to identify the frame's depth and learned masks.
     pub fn open_file(&self) -> Option<&Path> {
         self.file.as_deref()
     }
@@ -735,6 +772,7 @@ impl Ai {
     /// Another file: nothing made so far applies.
     pub fn forget(&mut self, file: Option<PathBuf>) {
         self.file = file;
+        self.depth_input = None;
         self.cache.clear();
         self.retouched.clear();
         self.given.clear();

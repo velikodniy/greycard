@@ -25,7 +25,7 @@
 //!
 //! **The run.** Asked for the card's room first as every learned mask
 //! is ([`MaskModel::Depth`]), and only once the model and the runtime
-//! are known to be here, before the frame is decoded. The window's map
+//! are known to be here, before making the model's picture. The window's map
 //! loads the model, runs it once, and lets it go (1.3 GB on the card).
 //! An export set, and the thumbnails' masks made frame after frame,
 //! keep the session for their frames (a load a frame, and a Core ML
@@ -309,8 +309,8 @@ impl Ai {
             .is_some_and(|(k, u)| *k != Self::depth_key(file, edit, turn) || *u != under)
     }
 
-    /// Whether the model can run here, asked before the frame is
-    /// decoded: its file in the store and the runtime to run it.
+    /// Whether the model can run here, asked before making its picture:
+    /// its file in the store and the runtime to run it.
     fn depth_runs_here(&self) -> Result<(), String> {
         #[cfg(any(test, feature = "testing"))]
         if self.depth_by_test.is_some() {
@@ -393,7 +393,9 @@ impl Ai {
         // floats: the Depth mask's as before.
         let data = map_of(&raw, &picture, width, height)?;
         let key = Self::depth_key(file, edit, turn);
-        if let Some(path) = self.depth_path(file, key, turn, (width, height), under) {
+        if !self.transient
+            && let Some(path) = self.depth_path(file, key, turn, (width, height), under)
+        {
             write_raster16(&path, height, &data);
         }
         let map = Arc::new(Raster16::from_data(aspect, width, data));
@@ -433,6 +435,9 @@ impl Ai {
     /// The answer held in memory, of the frame at `file` at `turn`,
     /// written to its slot, once.
     fn write_answer(&mut self, file: &Path, turn: u8) {
+        if self.transient {
+            return;
+        }
         let Some(((key, raw, _), written)) = &self.depth_answer else {
             return;
         };
@@ -621,22 +626,30 @@ impl Ai {
     fn depth_picture(&mut self, file: &Path, edit: &Edit, turn: u8) -> Result<Rgb8, String> {
         let plain = depth_edit(edit);
         let lenses = self.lens_database();
-        let developed = crate::reduced::develop_as(
-            file,
-            &plain,
-            turn,
-            lenses.as_deref(),
-            &crate::stages::Purpose::ModelsSee,
-        )
+        let view = |input: &crate::walk::Input| {
+            crate::reduced::model_view(input, &plain, turn, lenses.as_deref())
+        };
+        let (image, kind) = if self.transient {
+            self.depth_input
+                .as_ref()
+                .filter(|_| self.open_file() == Some(file))
+                .ok_or_else(|| crate::reduced::Why::Failed("no matching open photo".into()))
+                .and_then(view)
+        } else {
+            crate::reduced::open_for_editor(file).and_then(|input| view(&input))
+        }
         .map_err(|why| format!("the frame's picture for its depth: {why}"))?;
-        Ok(preview(&developed.image, &plain, developed.kind))
+        Ok(preview(&image, &plain, kind))
     }
 
-    /// The lens database the depth picture is corrected with: the one
-    /// the map's key names ([`crate::edited_pictures::lens_database`]),
-    /// loaded again when that moves (a fetch since the last map).
-    fn lens_database(&mut self) -> Option<Arc<greycard_lens::Database>> {
-        let named = crate::edited_pictures::lens_database();
+    /// A transient render and its depth model share one snapshot, including
+    /// a missing database. A long-lived worker checks for updates between maps.
+    pub(crate) fn lens_database(&mut self) -> Option<Arc<greycard_lens::Database>> {
+        let named = if self.transient {
+            None
+        } else {
+            crate::edited_pictures::lens_database()
+        };
         if self.depth_lenses.as_ref().is_none_or(|(n, _)| *n != named) {
             let db = greycard_lens::Store::user()
                 .ok()

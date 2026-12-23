@@ -36,6 +36,14 @@ fn ai_on(dir: &Path) -> Ai {
     ai
 }
 
+fn transient_on(dir: &Path, file: &Path) -> Ai {
+    let input = crate::reduced::open_for_editor(file).unwrap();
+    let mut ai = Ai::transient(file, input);
+    ai.set_store_by_test(Store::at(dir.join("models")));
+    ai.depth_by_test = Some(from_luma);
+    ai
+}
+
 fn picture(w: usize, h: usize) -> WorkingImage {
     let mut image = WorkingImage::new(w, h);
     let c = WorkingImage::CHANNELS;
@@ -376,6 +384,20 @@ fn a_map_is_made_again_under_its_fills() {
     assert_ne!(plain.map.data(), under.map.data(), "the fill laid in");
     ai.depth_map(&file, size, &edit, 0, Some(fills)).unwrap();
     assert_eq!(ai.depth_runs(), 2, "read again");
+
+    // The transient render has its own cold cache. The mask sees the
+    // fill, but lens blur must still see the original pixels.
+    let answer = ai.develop_depth_cached(&file, &edit, 0).unwrap();
+    let mut transient = transient_on(&dir.join("cold"), &file);
+    std::fs::remove_file(&file).unwrap();
+    let filled = transient
+        .depth_map(&file, size, &edit, 0, Some(fills))
+        .unwrap();
+    assert_eq!(filled.map.data(), under.map.data());
+    assert!(transient.develop_depth_cached(&file, &edit, 0).is_none());
+    let unfilled = transient.develop_depth(&file, &edit, 0).unwrap();
+    assert_eq!(*unfilled.map, *answer.map);
+    assert_eq!(written(&dir.join("cold")), (0, 0));
     crate::testing::remove_dir_retry(&dir);
 }
 
@@ -585,6 +607,37 @@ fn written(dir: &Path) -> (usize, usize) {
     let answers = names.iter().filter(|n| n.ends_with(".answer.png")).count();
     let maps = names.iter().filter(|n| n.ends_with(".png")).count() - answers;
     (maps, answers)
+}
+
+#[test]
+fn transient_depth_reads_hits_and_keeps_misses_in_memory() {
+    let (dir, file, size) = frame("transient-depth");
+    let edit = Edit::default();
+    let mut normal = ai_on(&dir);
+    let original = normal.depth_map(&file, size, &edit, 0, None).unwrap();
+    let answer = normal.develop_depth_cached(&file, &edit, 0).unwrap();
+
+    let mut ai = transient_on(&dir, &file);
+    let hit = ai.depth_map(&file, size, &edit, 0, None).unwrap();
+    assert_eq!(hit.map.data(), original.map.data());
+    let hit = ai.develop_depth_cached(&file, &edit, 0).unwrap();
+    assert_eq!(*hit.map, *answer.map);
+    assert_eq!(ai.depth_runs(), 0);
+
+    let made = ai.depth_map(&file, size, &edit, 2, None).unwrap();
+    assert!(made.map.data().iter().any(|&v| v > 30000));
+    let answer = ai.develop_depth_cached(&file, &edit, 2).unwrap();
+    assert_eq!(*ai.develop_depth(&file, &edit, 2).unwrap().map, *answer.map);
+    assert_eq!(ai.depth_runs(), 1);
+    assert_eq!(written(&dir), (1, 1), "only the original map and answer");
+
+    let other = dir.join("other.dng");
+    std::fs::copy(&file, &other).unwrap();
+    assert!(ai.depth_map(&other, size, &edit, 0, None).is_err());
+    ai.forget(Some(file.clone()));
+    assert!(ai.depth_map(&file, size, &edit, 2, None).is_err());
+    assert_eq!(ai.depth_runs(), 1, "no stale input or fallback decode");
+    assert_eq!(written(&dir), (1, 1));
 }
 
 /// A Depth mask's run writes its map alone: the answer it held in

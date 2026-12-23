@@ -1421,8 +1421,7 @@ impl Ai {
                 (made, 1.0)
             }
         };
-        if let Some(dir) = std::env::var_os("GREYCARD_AI_DUMP") {
-            let dir = std::path::PathBuf::from(dir);
+        if let Some(dir) = self.dump_dir() {
             let png = |name: &str, img: &Rgbf| {
                 let data: Vec<u8> = img
                     .data

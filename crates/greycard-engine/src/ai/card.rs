@@ -1672,6 +1672,7 @@ impl Ai {
             store_seen: _,
             masks_root: _,
             file: _,
+            depth_input: _,
             providers: _,
             depth: _,
             depth_answer: _,
@@ -1738,6 +1739,7 @@ impl Ai {
             salt: _,
             other_side: _,
             disk: _,
+            transient: _,
             quiet_fetch: _,
             subject_matte: _,
             #[cfg(any(test, feature = "testing"))]
@@ -1828,6 +1830,7 @@ impl Ai {
             store_seen: _,
             masks_root: _,
             file: _,
+            depth_input: _,
             providers: _,
             depth: _,
             depth_answer: _,
@@ -1894,6 +1897,7 @@ impl Ai {
             salt: _,
             other_side: _,
             disk: _,
+            transient: _,
             quiet_fetch: _,
             subject_matte: _,
             #[cfg(any(test, feature = "testing"))]

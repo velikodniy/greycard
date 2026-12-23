@@ -3875,6 +3875,18 @@ fn a_base_taken_back_on_the_gpu_is_uploaded_again_and_develops_as_a_fresh_one() 
     assert!(back.data == fresh_picture.data);
 }
 
+#[test]
+fn a_transient_photo_does_not_register_a_camera_frame() {
+    let dir = crate::testing::scratch_dir("transient-photo");
+    let path = dir.join("transient.dng");
+    crate::testing::linear_dng(&path, 96, 64, "Test", "Cam");
+    let photo = Photo::open(&path, 1).unwrap();
+    assert_eq!(photo.facts().full(), (64, 96));
+    drop(photo);
+    assert_eq!(crate::edited_pictures::camera_state(&path), None);
+    crate::testing::remove_dir_retry(&dir);
+}
+
 /// A scratch folder with linear DNGs of our own named `names`, each
 /// `width` by `height`: raws the worker decodes from the disk.
 fn dngs(
