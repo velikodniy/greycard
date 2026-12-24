@@ -73,7 +73,7 @@ fn ai_on(dir: &std::path::Path, model: bool) -> Ai {
 }
 
 fn open_on(dir: &std::path::Path, photo: &Photo<'_>) -> Ai {
-    let mut ai = Ai::for_open(photo.path, photo.input.walked());
+    let mut ai = Ai::for_open(photo.path, photo.input.walked(), None);
     ai.set_store_by_test(greycard_ai::Store::at(dir.join("models")));
     ai.depth_by_test = Some(stand_in);
     ai

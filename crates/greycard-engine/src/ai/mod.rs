@@ -511,12 +511,17 @@ pub struct Made {
 impl Ai {
     /// One open photo, shared by the export and any cold depth requests,
     /// without fetching models in the background.
-    pub(crate) fn for_open(file: &Path, input: crate::walk::Input) -> Self {
+    pub(crate) fn for_open(
+        file: &Path,
+        input: crate::walk::Input,
+        lenses: Option<Arc<greycard_lens::Database>>,
+    ) -> Self {
         let mut ai = Self::new();
         ai.quiet_fetch = false;
         ai.follows_user = false;
         ai.file = Some(file.to_path_buf());
         ai.depth_input = Some(input);
+        ai.depth_lenses = Some((crate::edited_pictures::lens_database(), lenses));
         ai
     }
 

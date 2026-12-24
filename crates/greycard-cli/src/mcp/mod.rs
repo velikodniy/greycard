@@ -8,12 +8,14 @@ pub(crate) use stdio::run;
 
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use anyhow::{Context, Result, bail, ensure};
 use base64::prelude::*;
 use edits::Edits;
+use greycard_core::stop::Stop;
 use greycard_engine::worker::Format;
+use greycard_lens::Database;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock};
 use rmcp::schemars::{self, JsonSchema};
@@ -57,6 +59,28 @@ struct ExportPhoto {
 
 struct Server {
     develop: Arc<Semaphore>,
+    lenses: Arc<OnceLock<Option<Arc<Database>>>>,
+}
+
+impl Server {
+    fn new(develop: Arc<Semaphore>) -> Self {
+        Self {
+            develop,
+            lenses: Arc::new(OnceLock::new()),
+        }
+    }
+}
+
+struct CancelOnDrop {
+    stop: Stop,
+    watcher: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for CancelOnDrop {
+    fn drop(&mut self) {
+        self.stop.stop();
+        self.watcher.abort();
+    }
 }
 
 #[tool_router]
@@ -128,16 +152,39 @@ impl Server {
         else {
             return error(anyhow::anyhow!("request cancelled"));
         };
+        let stop = Stop::new();
+        let watcher = tokio::spawn({
+            let ct = ct.clone();
+            let stop = stop.clone();
+            async move {
+                ct.cancelled().await;
+                stop.stop();
+            }
+        });
+        let _cancel = CancelOnDrop {
+            stop: stop.clone(),
+            watcher,
+        };
+        let lenses = self.lenses.clone();
         blocking(move || {
             // A cancelled request can drop its future while the CPU is still rendering.
             // Keep the permit here until the develop and its buffers are gone.
             let _permit = permit?;
+            let lenses = lenses
+                .get_or_init(|| {
+                    greycard_lens::Store::user()
+                        .ok()
+                        .and_then(|s| s.load())
+                        .map(|(db, _)| Arc::new(db))
+                })
+                .clone();
             render(
                 &path,
                 &edits.unwrap_or_default(),
                 output.as_deref(),
                 long_edge,
-                || ct.is_cancelled(),
+                lenses,
+                &stop,
             )
         })
         .await
@@ -182,12 +229,12 @@ fn destination(output: &Path) -> Result<(Format, &Path)> {
     Ok((format, parent))
 }
 
-fn publish(output: &Path, parent: &Path, bytes: &[u8], cancelled: impl Fn() -> bool) -> Result<()> {
+fn publish(output: &Path, parent: &Path, bytes: &[u8], stop: &Stop) -> Result<()> {
     let mut temp = tempfile::NamedTempFile::new_in(parent)
         .with_context(|| format!("creating a temporary file in {}", parent.display()))?;
     temp.write_all(bytes)
         .with_context(|| format!("writing output {}", output.display()))?;
-    ensure!(!cancelled(), "export cancelled");
+    ensure!(!stop.is_stopped(), "export cancelled");
     // Preflight catches obvious collisions before decode. Only this operation decides
     // who gets the name if another writer arrives during the develop.
     if let Err(e) = temp.persist_noclobber(output) {
@@ -204,9 +251,10 @@ fn render(
     edits: &Edits,
     output: Option<&Path>,
     long_edge: Option<u32>,
-    cancelled: impl Fn() -> bool,
+    lenses: Option<Arc<Database>>,
+    stop: &Stop,
 ) -> Result<CallToolResult> {
-    ensure!(!cancelled(), "request cancelled");
+    ensure!(!stop.is_stopped(), "request cancelled");
     let (format, long_edge, file) = if let Some(output) = output {
         ensure!(
             long_edge.is_none_or(|edge| edge >= 16),
@@ -222,10 +270,10 @@ fn render(
         );
         (Format::Jpeg, Some(edge), None)
     };
-    let (bytes, mut summary) = edits::develop(path, edits, format, long_edge, &cancelled)?;
-    ensure!(!cancelled(), "request cancelled");
+    let (bytes, mut summary) = edits::develop(path, edits, format, long_edge, lenses, stop)?;
+    ensure!(!stop.is_stopped(), "request cancelled");
     if let Some((output, parent)) = file {
-        publish(output, parent, &bytes, cancelled)?;
+        publish(output, parent, &bytes, stop)?;
         summary["output"] = json!(output);
         Ok(CallToolResult::structured(summary))
     } else {
@@ -248,7 +296,7 @@ mod tests {
         let output = dir.path().join("photo.jpg");
         let (_, parent) = destination(&output).unwrap();
         std::fs::write(&output, b"other writer").unwrap();
-        let error = publish(&output, parent, b"our file", || false).unwrap_err();
+        let error = publish(&output, parent, b"our file", &Stop::new()).unwrap_err();
         assert_eq!(
             error.to_string(),
             format!("output already exists: {}", output.display())
@@ -262,7 +310,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let output = dir.path().join("photo.jpg");
         let (_, parent) = destination(&output).unwrap();
-        let error = publish(&output, parent, b"our file", || true).unwrap_err();
+        let stop = Stop::new();
+        stop.stop();
+        let error = publish(&output, parent, b"our file", &stop).unwrap_err();
         assert!(error.to_string().contains("cancelled"));
         assert_eq!(dir.path().read_dir().unwrap().count(), 0);
     }

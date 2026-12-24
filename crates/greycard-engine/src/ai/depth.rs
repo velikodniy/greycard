@@ -640,7 +640,7 @@ impl Ai {
     /// The lens database the depth picture is corrected with: the one
     /// the map's key names ([`crate::edited_pictures::lens_database`]),
     /// loaded again when that moves (a fetch since the last map).
-    pub(crate) fn lens_database(&mut self) -> Option<Arc<greycard_lens::Database>> {
+    fn lens_database(&mut self) -> Option<Arc<greycard_lens::Database>> {
         let named = crate::edited_pictures::lens_database();
         if self.depth_lenses.as_ref().is_none_or(|(n, _)| *n != named) {
             let db = greycard_lens::Store::user()

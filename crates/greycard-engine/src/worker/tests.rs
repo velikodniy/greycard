@@ -3882,7 +3882,13 @@ fn a_transient_photo_does_not_register_a_camera_frame() {
     crate::testing::linear_dng(&path, 96, 64, "Test", "Cam");
     let photo = Photo::open(&path, 1).unwrap();
     assert_eq!(photo.facts().full(), (64, 96));
-    drop(photo);
+    let stop = greycard_core::stop::Stop::new();
+    stop.stop();
+    let error = photo
+        .encode(&Edit::default(), Format::Jpeg, None, None, &stop)
+        .err()
+        .expect("stopped encode should cancel");
+    assert!(error.to_string().contains("cancelled"), "{error}");
     assert_eq!(crate::edited_pictures::camera_state(&path), None);
     crate::testing::remove_dir_retry(&dir);
 }

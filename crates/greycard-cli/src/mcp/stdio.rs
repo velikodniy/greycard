@@ -19,9 +19,7 @@ pub(crate) fn run() -> Result<()> {
         .enable_all()
         .build()?;
     let develop = Arc::new(Semaphore::new(1));
-    let result = runtime.block_on(serve_stdio(Server {
-        develop: develop.clone(),
-    }));
+    let result = runtime.block_on(serve_stdio(Server::new(develop.clone())));
 
     // A cancelled handler can leave a blocking develop running. Wait for its file and
     // buffers to be released and hold the permit so no more develops can start.

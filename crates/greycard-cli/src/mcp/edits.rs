@@ -1,8 +1,10 @@
 //! Translate the tool's absolute controls, never a partial sidecar, onto one edit.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use anyhow::{Context, Result, bail, ensure};
+use greycard_core::stop::Stop;
 use greycard_edit::geometry::{Aspect, Crop, MAX_ANGLE, MIN_CROP};
 use greycard_edit::preset::Store;
 use greycard_edit::white::{TEMPERATURE_RANGE, TINT_RANGE, picture_offset_range};
@@ -11,6 +13,7 @@ use greycard_edit_io::on_disk::{self, Lift, Trouble, frame_shape};
 use greycard_engine::settings::Shared;
 use greycard_engine::stages::{Facts, InputKind};
 use greycard_engine::worker::{Format, Photo};
+use greycard_lens::Database;
 use rmcp::schemars::{self, JsonSchema};
 use serde::Deserialize;
 use serde::de::{self, Error as _, IntoDeserializer, value::MapAccessDeserializer};
@@ -396,7 +399,8 @@ pub(super) fn develop(
     edits: &Edits,
     format: Format,
     long_edge: Option<u32>,
-    cancelled: impl Fn() -> bool,
+    lenses: Option<Arc<Database>>,
+    stop: &Stop,
 ) -> Result<(Vec<u8>, Value)> {
     ensure!(!path.as_os_str().is_empty(), "path must not be empty");
     let metadata = path
@@ -465,9 +469,9 @@ pub(super) fn develop(
         InputKind::Raw { .. } => ("raw", None),
     };
     drop(facts);
-    ensure!(!cancelled(), "request cancelled");
+    ensure!(!stop.is_stopped(), "request cancelled");
     let encoded = photo
-        .encode(&edit, format, long_edge)
+        .encode(&edit, format, long_edge, lenses, stop)
         .with_context(|| format!("rendering {} as {}", path.display(), format.name()))?;
     let mut summary = json!({
         "kind": kind,

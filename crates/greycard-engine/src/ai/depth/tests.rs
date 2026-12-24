@@ -38,7 +38,7 @@ fn ai_on(dir: &Path) -> Ai {
 
 fn open_on(dir: &Path, file: &Path) -> Ai {
     let input = crate::reduced::open_for_editor(file).unwrap();
-    let mut ai = Ai::for_open(file, input);
+    let mut ai = Ai::for_open(file, input, None);
     ai.set_store_by_test(Store::at(dir.join("models")));
     ai.depth_by_test = Some(from_luma);
     ai

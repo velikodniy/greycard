@@ -1330,9 +1330,12 @@ impl<'a> Photo<'a> {
         edit: &Edit,
         format: Format,
         long_edge: Option<u32>,
+        lenses: Option<Arc<greycard_lens::Database>>,
+        stop: &greycard_core::stop::Stop,
     ) -> anyhow::Result<EncodedPhoto> {
         use greycard_render::export;
 
+        anyhow::ensure!(!stop.is_stopped(), "request cancelled");
         let settings = export::Settings {
             format,
             long_edge,
@@ -1342,10 +1345,9 @@ impl<'a> Photo<'a> {
         // Release the decode and models before allocating the encoded file.
         let (rendered, left_out) = {
             let Self { path, turn, input } = self;
-            let mut ai = Ai::for_open(path, input.walked());
-            let lenses = ai.lens_database();
+            let mut ai = Ai::for_open(path, input.walked(), lenses.clone());
             let deliver: Deliver = Arc::new(|_| {});
-            let mut models = WorkerModels::new(&mut ai, None, &deliver, 0);
+            let mut models = WorkerModels::new(&mut ai, None, &deliver, 0).with_stop(stop.clone());
             self::export::render_open(
                 edit,
                 turn,
@@ -1356,8 +1358,15 @@ impl<'a> Photo<'a> {
                 &mut None,
                 &settings,
             )
-            .map_err(anyhow::Error::msg)?
+            .map_err(|why| {
+                if stop.is_stopped() || why == self::export::STOPPED {
+                    anyhow::anyhow!("request cancelled")
+                } else {
+                    anyhow::Error::msg(why)
+                }
+            })?
         };
+        anyhow::ensure!(!stop.is_stopped(), "request cancelled");
         Ok(EncodedPhoto {
             width: rendered.width,
             height: rendered.height,
