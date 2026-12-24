@@ -279,7 +279,7 @@ fn prompts_return_user_requests_without_opening_a_photo() {
         assert!(!required("goal"));
         for brief in [
             json!({"path":path}),
-            json!({"path":path,"goal":"Keep the blue hour."}),
+            json!({"path":path,"goal":"Keep the blue hour.\nPreserve the silhouette."}),
         ] {
             let result = host.request("prompts/get", json!({"name":name,"arguments":brief}));
             let [message] = result["messages"].as_array().unwrap().as_slice() else {
@@ -309,8 +309,6 @@ fn bad_prompt_arguments_are_protocol_errors_and_leave_the_host_connected() {
         json!({"name":"unknown","arguments":{"path":"frame.dng"}}),
         json!({"name":"edit_photo"}),
         json!({"name":"edit_photo","arguments":{"path":"  "}}),
-        json!({"name":"edit_photo","arguments":{"path":"frame\n.dng"}}),
-        json!({"name":"compare_edits","arguments":{"path":"frame.dng","goal":"a\u{2028}b"}}),
         json!({"name":"compare_edits","arguments":{"path":"frame.dng","goal":5}}),
         json!({"name":"compare_edits","arguments":{"path":"frame.dng","output":"new.jpg"}}),
     ] {
@@ -341,11 +339,14 @@ fn a_vision_host_sees_each_recipe_from_the_same_start() {
         ["export_photo", "list_presets", "preview_photo"]
     );
     for (name, tool) in tools {
+        assert!(tool["title"].as_str().is_some_and(|t| !t.is_empty()));
         assert_eq!(tool["annotations"]["readOnlyHint"], name != "export_photo");
+        assert_eq!(tool["annotations"]["openWorldHint"], false);
         if name == "export_photo" {
             assert_eq!(tool["annotations"]["destructiveHint"], false);
         }
         assert_eq!(tool["inputSchema"]["additionalProperties"], false);
+        assert_eq!(tool["outputSchema"]["type"], "object");
     }
     let presets = host.success("list_presets", json!({}));
     assert_eq!(presets["structuredContent"], json!({"presets":[]}));
