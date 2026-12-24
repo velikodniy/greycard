@@ -31,20 +31,6 @@ pub(crate) fn run() -> Result<()> {
 }
 
 async fn serve_stdio(server: Server) -> Result<()> {
-    #[cfg(target_os = "linux")]
-    {
-        use tokio::net::unix::pipe::OpenOptions;
-
-        // Like the SDK's stdio_pipes, reopen FIFOs so nonblocking mode is private
-        // to this transport. Its fallback would hold the global stdout lock.
-        let options = OpenOptions::new();
-        if let Ok(input) = options.open_receiver("/proc/self/fd/0")
-            && let Ok(output) = options.open_sender("/proc/self/fd/1")
-        {
-            return serve(server, input, output).await;
-        }
-    }
-
     // A blocked write must not hold the global stdout lock: the model runtime's
     // exit path flushes stdout after this command returns.
     let output = clone_stdout().context("MCP opening stdout")?;
@@ -81,8 +67,8 @@ async fn serve(
     input: impl AsyncRead + Send + Unpin + 'static,
     output: impl AsyncWrite + Send + Unpin + 'static,
 ) -> Result<()> {
-    // The SDK treats read failures as EOF and logs failed response writes. Report
-    // the first pipe failure to the command, including during the handshake.
+    // The SDK treats read failures as EOF and logs failed response writes without
+    // terminating. Report the first pipe failure, including during the handshake.
     let (failures, mut errors) = mpsc::channel(1);
     let reader = Pipe {
         inner: input,
@@ -155,5 +141,41 @@ impl<T: AsyncWrite + Unpin> AsyncWrite for Pipe<T> {
         Pin::new(&mut self.inner)
             .poll_shutdown(cx)
             .map_err(|e| self.report("closing stdout", e))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct FailingReader;
+
+    impl AsyncRead for FailingReader {
+        fn poll_read(
+            self: Pin<&mut Self>,
+            _: &mut Context<'_>,
+            _: &mut ReadBuf<'_>,
+        ) -> Poll<io::Result<()>> {
+            Poll::Ready(Err(io::Error::new(
+                io::ErrorKind::IsADirectory,
+                "directory",
+            )))
+        }
+    }
+
+    #[test]
+    fn a_read_error_is_reported_as_a_pipe_failure() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let error = runtime
+            .block_on(serve(
+                Server::new(Arc::new(Semaphore::new(1))),
+                FailingReader,
+                tokio::io::sink(),
+            ))
+            .unwrap_err();
+        assert!(error.to_string().contains("MCP reading stdin"), "{error}");
     }
 }

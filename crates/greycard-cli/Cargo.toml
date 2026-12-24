@@ -39,7 +39,7 @@ serde.workspace = true
 serde_json.workspace = true
 base64 = "0.23"
 tempfile = "3"
-tokio = { version = "1", features = ["fs", "io-std", "macros", "net", "rt", "sync"] }
+tokio = { version = "1", features = ["fs", "io-std", "macros", "rt", "sync"] }
 rmcp = { version = "3.16", default-features = false, features = ["macros", "server", "transport-io"] }
 
 [dev-dependencies]
