@@ -586,7 +586,7 @@ fn develop_learned(
     let model = model.map(|m| greycard_ai::for_mosaic(m, xtrans));
     // A registered tier goes through the store, so a provider's
     // answer for it is read from and written to the record
-    // (`runtime::SessionCache`); a bare path (an arbitrary model file
+    // (`runtime::Remembered`); a bare path (an arbitrary model file
     // named on the command line) has no store entry to key that on.
     // In a test, the off-card check is a test's: no user's store, ONNX
     // Runtime, or adapter asked for it.

@@ -592,50 +592,6 @@ fn prints_compare_with_a_floor_and_exact_empties() {
     ));
 }
 
-#[test]
-fn transient_fills_read_without_overwriting_or_evicting() {
-    let dir = crate::testing::scratch_dir("transient-fills");
-    let store = Store::at(dir.join("models"));
-    let file = dir.join("frame.CR3");
-    let size = (64, 64);
-    let image = WorkingImage::new(size.0, size.1);
-    let patch = patch_at(1, 0.25, 0);
-    let region = patch.region(size.0, size.1).unwrap();
-    let dims = (region.width, region.height);
-    let mut normal = Ai::for_test_on_disk(store.clone());
-    normal.forget(Some(file.clone()));
-    let (window, _) = normal.window_of(&patch, &region, &image);
-    let count = dims.0 * dims.1 * 3;
-    let made = (Engine::Lama, false);
-    let original = normal.keep_fill(&patch, &region, &image, window, made, vec![0.25; count]);
-    let path = &slot_files(&normal.fill_path(&patch, &region, size, window).unwrap())[0];
-    let bytes = std::fs::read(path).unwrap();
-    let root = path.parent().unwrap();
-    let stale = sweep_test_fill(root, "stale-0.fill", FILL_VERSION - 1);
-    let earlier = earlier_fill_slots(root, &file, &patch, &region, size, window);
-    let obsolete = &slot_files(&earlier[0])[0];
-    std::fs::write(obsolete, b"an earlier decode's fill").unwrap();
-
-    let mut ai = Ai::read_only();
-    ai.set_store_by_test(store);
-    ai.forget(Some(file));
-    assert!(ai.fill_kept(&patch, &region, &image));
-    assert_eq!(ai.fill(&patch, &region, &image).unwrap().0, original);
-
-    // A computed replacement is usable in this session, not by a
-    // subsequent reader of the same cache slot.
-    let new = ai.keep_fill(&patch, &region, &image, window, made, vec![0.75; count]);
-    assert_ne!(new, original);
-    assert_eq!(ai.fill(&patch, &region, &image).unwrap().0, new);
-    assert_eq!(std::fs::read(path).unwrap(), bytes);
-    assert_eq!(
-        std::fs::read(obsolete).unwrap(),
-        b"an earlier decode's fill"
-    );
-    assert!(stale.is_file());
-    assert_eq!(std::fs::read_dir(root).unwrap().count(), 3);
-}
-
 /// The sweep lets go of a fill of ours at an older version and of
 /// nothing else: not a fill at this version or a newer build's, not
 /// a mask's raster beside them, not a `.fill` of anyone else's.

@@ -1342,7 +1342,7 @@ impl<'a> Photo<'a> {
         // Release the decode and models before allocating the encoded file.
         let (rendered, left_out) = {
             let Self { path, turn, input } = self;
-            let mut ai = Ai::transient(path, input.walked());
+            let mut ai = Ai::for_open(path, input.walked());
             let lenses = ai.lens_database();
             let deliver: Deliver = Arc::new(|_| {});
             let mut models = WorkerModels::new(&mut ai, None, &deliver, 0);

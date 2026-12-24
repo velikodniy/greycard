@@ -1739,7 +1739,6 @@ impl Ai {
             salt: _,
             other_side: _,
             disk: _,
-            transient: _,
             quiet_fetch: _,
             subject_matte: _,
             #[cfg(any(test, feature = "testing"))]
@@ -1897,7 +1896,6 @@ impl Ai {
             salt: _,
             other_side: _,
             disk: _,
-            transient: _,
             quiet_fetch: _,
             subject_matte: _,
             #[cfg(any(test, feature = "testing"))]

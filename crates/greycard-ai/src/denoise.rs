@@ -438,8 +438,6 @@ pub struct Denoiser {
     /// The tier's own file, which a tile the fp16 file's answer was
     /// refused for is run again on.
     own: PathBuf,
-    /// The fallback sessions inherit the original cache policy.
-    transient: bool,
     /// The providers it was loaded from without the NPU, which every
     /// tile runs on once the NPU is let go of
     /// ([`Denoiser::leave_npu`]).
@@ -637,7 +635,9 @@ impl Denoiser {
     /// provider's answer for it is remembered; use
     /// [`Denoiser::from_store`] for that.
     pub fn load(path: &Path, providers: &[Provider]) -> Result<Self> {
-        Self::load_tiled(path, providers, session_tiling(providers)).map(|d| d.choose(Tier::Best))
+        let tiling = session_tiling(providers);
+        Self::load_inner(path, None, providers, None, tiling, None, Tier::Best)
+            .map(|d| d.choose(Tier::Best))
     }
 
     /// [`Denoiser::load`] for a model file the user named by path (the
@@ -660,15 +660,7 @@ impl Denoiser {
     /// tiling's tile only. For a caller measuring one tiling against
     /// another.
     pub fn load_tiled(path: &Path, providers: &[Provider], tiling: Tiling) -> Result<Self> {
-        Self::load_inner(
-            path,
-            None,
-            providers,
-            Default::default(),
-            tiling,
-            None,
-            Tier::Best,
-        )
+        Self::load_inner(path, None, providers, None, tiling, None, Tier::Best)
     }
 
     /// What the network in the file at `path` takes, read off a session
@@ -681,7 +673,7 @@ impl Denoiser {
             None,
             GraphOptimizationLevel::Level1,
             &[Provider::Cpu],
-            Default::default(),
+            None,
             &[],
             |_| Ok(()),
         )?;
@@ -697,7 +689,7 @@ impl Denoiser {
         path: &Path,
         core_ml: Option<&Path>,
         providers: &[Provider],
-        cache: runtime::SessionCache<'_>,
+        remember: Option<runtime::Remembered<'_>>,
         tiling: Tiling,
         takes: Option<Takes>,
         tier: Tier,
@@ -744,7 +736,7 @@ impl Denoiser {
             core_ml,
             GraphOptimizationLevel::Level3,
             providers,
-            cache,
+            remember,
             &[("h", side as i64), ("w", side as i64)],
             |s, p| warm(s, own(p).input_side(input), fixed_on_offer),
             |p| {
@@ -770,9 +762,9 @@ impl Denoiser {
         // NPU, which no card holds: `denoisers_off_here` is asked with
         // the list the NPU was put in front of.
         let rest = crate::npu::without(providers);
-        let on_card = runtime::OnCard::of(cache, loaded.provider, &rest);
+        let on_card = runtime::OnCard::of(remember, loaded.provider, &rest);
         let rest_on_card = if loaded.provider == Provider::Npu {
-            runtime::OnCard::of(cache, Provider::WebGpu, &rest)
+            runtime::OnCard::of(remember, Provider::WebGpu, &rest)
         } else {
             None
         };
@@ -791,7 +783,6 @@ impl Denoiser {
             tier,
             fp16,
             own: path.to_path_buf(),
-            transient: cache.transient,
             rest,
             npu_offered: npu,
             rest_on_card,
@@ -830,7 +821,7 @@ impl Denoiser {
                 None,
                 GraphOptimizationLevel::Level3,
                 &providers,
-                runtime::SessionCache::unregistered(self.transient),
+                None,
                 &[("h", side as i64), ("w", side as i64)],
                 |s| warm(s, side, whole),
             )?;
@@ -896,7 +887,7 @@ impl Denoiser {
             None,
             GraphOptimizationLevel::Level3,
             &self.rest,
-            runtime::SessionCache::unregistered(self.transient),
+            None,
             &[],
             |s| warm(s, 0, false),
         )?;
@@ -1004,11 +995,16 @@ impl Denoiser {
         }
         let providers = &providers;
         let (core_ml, hash) = core_ml_choice(store, model, providers);
+        let remember = runtime::Remembered {
+            store_root: store.root(),
+            model: model.id,
+            hash: &hash,
+        };
         Self::load_inner(
             &store.path(model, &model.files[0]),
             core_ml.as_deref(),
             providers,
-            runtime::SessionCache::for_model(store, model.id, &hash),
+            Some(remember),
             session_tiling(providers),
             Some(Takes::of(model)),
             Tier::of(model),

@@ -59,7 +59,11 @@ impl Sam {
             &store.path(&SAM, &SAM.files[0]),
             level,
             providers,
-            runtime::SessionCache::for_model(store, SAM.id, SAM.files[0].sha256),
+            Some(runtime::Remembered {
+                store_root: store.root(),
+                model: SAM.id,
+                hash: SAM.files[0].sha256,
+            }),
             |s| {
                 let zeros =
                     Tensor::from_array(([1usize, 3, SIZE, SIZE], vec![0.0f32; 3 * SIZE * SIZE]))?;
@@ -71,7 +75,11 @@ impl Sam {
             &store.path(&SAM, &SAM.files[2]),
             level,
             providers,
-            runtime::SessionCache::for_model(store, SAM.id, SAM.files[2].sha256),
+            Some(runtime::Remembered {
+                store_root: store.root(),
+                model: SAM.id,
+                hash: SAM.files[2].sha256,
+            }),
             |s| {
                 let feed = decoder_inputs(
                     &Embedding {

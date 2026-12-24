@@ -393,9 +393,7 @@ impl Ai {
         // floats: the Depth mask's as before.
         let data = map_of(&raw, &picture, width, height)?;
         let key = Self::depth_key(file, edit, turn);
-        if !self.transient
-            && let Some(path) = self.depth_path(file, key, turn, (width, height), under)
-        {
+        if let Some(path) = self.depth_path(file, key, turn, (width, height), under) {
             write_raster16(&path, height, &data);
         }
         let map = Arc::new(Raster16::from_data(aspect, width, data));
@@ -435,9 +433,6 @@ impl Ai {
     /// The answer held in memory, of the frame at `file` at `turn`,
     /// written to its slot, once.
     fn write_answer(&mut self, file: &Path, turn: u8) {
-        if self.transient {
-            return;
-        }
         let Some(((key, raw, _), written)) = &self.depth_answer else {
             return;
         };
@@ -629,12 +624,12 @@ impl Ai {
         let view = |input: &crate::walk::Input| {
             crate::reduced::model_view(input, &plain, turn, lenses.as_deref())
         };
-        let (image, kind) = if self.transient {
-            self.depth_input
-                .as_ref()
-                .filter(|_| self.open_file() == Some(file))
-                .ok_or_else(|| crate::reduced::Why::Failed("no matching open photo".into()))
-                .and_then(view)
+        let (image, kind) = if let Some(input) = self
+            .depth_input
+            .as_ref()
+            .filter(|_| self.open_file() == Some(file))
+        {
+            view(input)
         } else {
             crate::reduced::open_for_editor(file).and_then(|input| view(&input))
         }
@@ -642,14 +637,11 @@ impl Ai {
         Ok(preview(&image, &plain, kind))
     }
 
-    /// A transient render and its depth model share one snapshot, including
-    /// a missing database. A long-lived worker checks for updates between maps.
+    /// The lens database the depth picture is corrected with: the one
+    /// the map's key names ([`crate::edited_pictures::lens_database`]),
+    /// loaded again when that moves (a fetch since the last map).
     pub(crate) fn lens_database(&mut self) -> Option<Arc<greycard_lens::Database>> {
-        let named = if self.transient {
-            None
-        } else {
-            crate::edited_pictures::lens_database()
-        };
+        let named = crate::edited_pictures::lens_database();
         if self.depth_lenses.as_ref().is_none_or(|(n, _)| *n != named) {
             let db = greycard_lens::Store::user()
                 .ok()

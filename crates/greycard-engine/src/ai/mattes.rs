@@ -117,7 +117,7 @@ impl Ai {
         let provider = subject.provider();
         let radius = (rgb.width / 256).max(2);
         let refined = refine(&mask, luma, rgb.width, rgb.height, radius, 1e-3);
-        dump(self, rgb, &mask, &refined);
+        dump(rgb, &mask, &refined);
         let base = refined.resampled(raster.0, raster.1).to_u8();
         self.subject_matte = Some((stamp, base.clone(), provider));
         Ok((base, provider))
@@ -167,9 +167,7 @@ impl Ai {
                         why: format!("Subject did not run ({e})"),
                         failed: true,
                     })?;
-                if let Some(path) =
-                    self.writable_raster_path(&Shape::Subject {}, Some(model), turn, RASTER_WIDTH)
-                {
+                if let Some(path) = self.cached_path(&Shape::Subject {}, Some(model), turn) {
                     write_raster(&path, raster.1, &base);
                 }
                 base

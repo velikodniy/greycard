@@ -1700,7 +1700,7 @@ fn open_graph(path: &std::path::Path, provider: Provider) -> Result<Gated> {
         path,
         GraphOptimizationLevel::Level3,
         &[provider],
-        Default::default(),
+        None,
         |_| Ok(()),
     )?;
     Ok(loaded.session)

@@ -458,11 +458,16 @@ impl Fill {
         }
         let providers = &offered(providers);
         let path = store.path(&FILL, &FILL.files[0]);
+        let remember = runtime::Remembered {
+            store_root: store.root(),
+            model: FILL.id,
+            hash: FILL.files[0].sha256,
+        };
         let loaded = runtime::open(
             &path,
             GraphOptimizationLevel::Level3,
             providers,
-            runtime::SessionCache::for_model(store, FILL.id, FILL.files[0].sha256),
+            Some(remember),
             |s| {
                 let image =
                     Tensor::from_array(([1usize, 3, WARM, WARM], vec![0.5f32; 3 * WARM * WARM]))?;

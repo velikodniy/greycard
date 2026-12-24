@@ -72,8 +72,8 @@ fn ai_on(dir: &std::path::Path, model: bool) -> Ai {
     ai
 }
 
-fn transient_on(dir: &std::path::Path, photo: &Photo<'_>) -> Ai {
-    let mut ai = Ai::transient(photo.path, photo.input.walked());
+fn open_on(dir: &std::path::Path, photo: &Photo<'_>) -> Ai {
+    let mut ai = Ai::for_open(photo.path, photo.input.walked());
     ai.set_store_by_test(greycard_ai::Store::at(dir.join("models")));
     ai.depth_by_test = Some(stand_in);
     ai
@@ -798,12 +798,12 @@ fn an_export_without_the_depth_model_goes_without_the_lens_blur() {
     plain_ai.forget(Some(paths[0].clone()));
     let (plain, ..) = export(&mut plain_ai, &edit(false));
     // A cold depth request must use the open raw, not reopen the file.
-    let mut transient = transient_on(&dir, &photo);
+    let mut open_ai = open_on(&dir.join("open"), &photo);
     let moved = dir.join("moved.dng");
     std::fs::rename(&paths[0], &moved).unwrap();
-    let (preview, _, omitted) = export(&mut transient, &on);
+    let (preview, _, omitted) = export(&mut open_ai, &on);
     assert!(omitted.is_empty(), "{omitted:?}");
-    assert_eq!(transient.depth_runs(), 1);
+    assert_eq!(open_ai.depth_runs(), 1);
     assert_eq!(crate::edited_pictures::camera_state(&paths[0]), None);
     std::fs::rename(&moved, &paths[0]).unwrap();
     let mut ai = ai_on(&dir, true);
@@ -834,8 +834,8 @@ fn an_export_without_the_depth_model_goes_without_the_lens_blur() {
 }
 
 #[test]
-fn a_transient_depth_mask_uses_the_picture_opened_for_this_request() {
-    let dir = crate::testing::scratch_dir("transient-depth-picture");
+fn an_open_photo_depth_mask_uses_its_in_memory_picture() {
+    let dir = crate::testing::scratch_dir("open-depth-picture");
     let path = dir.join("frame.png");
     let mut picture = image::RgbImage::from_fn(96, 64, |x, y| {
         image::Rgb([(x * 2) as u8, (y * 3) as u8, 32])
@@ -850,17 +850,16 @@ fn a_transient_depth_mask_uses_the_picture_opened_for_this_request() {
     let first = Photo::open(&path, turn).unwrap();
     image::imageops::flip_horizontal_in_place(&mut picture);
     picture.save(&path).unwrap();
-    let current = transient_on(&dir, &first)
+    let current = open_on(&dir.join("first"), &first)
         .depth_map(&path, size, &edit, turn, None)
         .unwrap();
     assert_eq!(current.map.data(), reference.map.data());
 
     let next = Photo::open(&path, turn).unwrap();
-    let changed = transient_on(&dir, &next)
+    let changed = open_on(&dir.join("next"), &next)
         .depth_map(&path, size, &edit, turn, None)
         .unwrap();
     assert_ne!(changed.map.data(), reference.map.data());
-    assert!(!dir.join("masks").exists());
 }
 
 /// The reduced develop with no map cached draws without the lens blur,

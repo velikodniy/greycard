@@ -128,19 +128,6 @@ impl Ai {
         self.cached_path_at(shape, model, turn, RASTER_WIDTH)
     }
 
-    pub(super) fn writable_raster_path(
-        &self,
-        shape: &Shape,
-        model: Option<&'static Model>,
-        turn: u8,
-        width: usize,
-    ) -> Option<PathBuf> {
-        if self.transient {
-            return None;
-        }
-        self.cached_path_at(shape, model, turn, width)
-    }
-
     /// [`Ai::cached_path`] for a raster `width` texels wide
     /// (`brush::raster_width`): a raster of another width than
     /// `RASTER_WIDTH`, a Sky's on a frame past the rule, has a slot of
@@ -487,7 +474,7 @@ impl Ai {
                 let blank = vec![0u8; made.raster.width * made.raster.height];
                 self.salt = Some(print);
                 self.print = base.print;
-                let slot = self.writable_raster_path(shape, model, turn, made.raster.width);
+                let slot = self.cached_path_at(shape, model, turn, made.raster.width);
                 self.salt = None;
                 if let Some(path) = &slot {
                     write_raster(path, made.raster.height, &blank);
@@ -763,7 +750,7 @@ impl Ai {
         let width = raster_width(shape, frame);
         let aspect = frame.1 as f32 / frame.0.max(1) as f32;
         let height = raster_height(width, aspect);
-        let write_to = self.writable_raster_path(shape, model, turn, width);
+        let cached = self.cached_path_at(shape, model, turn, width);
         // A Background reads the Subject matte, the model run once
         // for whichever of the two asks for it first; a hit here
         // needs no store and loads nothing. The provider that made
@@ -775,7 +762,7 @@ impl Ai {
             && *s == stamp
         {
             let data = background_or_not(shape, base);
-            if let Some(path) = &write_to {
+            if let Some(path) = &cached {
                 write_raster(path, height, &data);
             }
             let raster = Arc::new(Raster::from_data(aspect, width, data));
@@ -824,7 +811,7 @@ impl Ai {
             // A Whole person whose Subject failed to run is kept only
             // here, its disk key being the one with Subject's edge.
             if part.is_none() {
-                if let Some(path) = &write_to
+                if let Some(path) = &cached
                     && !edgeless.as_ref().is_some_and(|e| e.failed)
                 {
                     write_raster(path, height, raster.data());
@@ -880,7 +867,7 @@ impl Ai {
             if let Some(report) = &mut self.last_sky {
                 report.raster = t.elapsed().as_secs_f64();
             }
-            if let Some(path) = &write_to {
+            if let Some(path) = &cached {
                 write_raster(path, height, &data);
             }
             let raster = Arc::new(Raster::from_data(aspect, width, data));
@@ -902,7 +889,7 @@ impl Ai {
                 Some(m) => m.to_u8(),
                 None => vec![0u8; width * height],
             };
-            if let Some(path) = &write_to {
+            if let Some(path) = &cached {
                 write_raster(path, height, &data);
             }
             let raster = Arc::new(Raster::from_data(aspect, width, data));
@@ -923,7 +910,7 @@ impl Ai {
                 .ok_or("no Subject model to load")?;
             let (base, provider) = self.subject_base(stamp, (width, height), chosen, &store)?;
             let data = background_or_not(shape, &base);
-            if let Some(path) = &write_to {
+            if let Some(path) = &cached {
                 write_raster(path, height, &data);
             }
             let raster = Arc::new(Raster::from_data(aspect, width, data));
@@ -984,9 +971,9 @@ impl Ai {
         // Snapped to the preview's edges, then to the raster's size.
         let radius = (rgb.width / 256).max(2);
         let refined = refine(&mask, luma, rgb.width, rgb.height, radius, 1e-3);
-        dump(self, rgb, &mask, &refined);
+        dump(rgb, &mask, &refined);
         let data = refined.resampled(width, height).to_u8();
-        if let Some(path) = &write_to {
+        if let Some(path) = &cached {
             write_raster(path, height, &data);
         }
         let raster = Arc::new(Raster::from_data(aspect, width, data));
@@ -1115,10 +1102,11 @@ fn display(
 
 /// With `GREYCARD_AI_DUMP` set to a directory, what the model saw and
 /// what it said, as PNGs, for looking at.
-pub(super) fn dump(ai: &Ai, rgb: &Rgb8, mask: &greycard_ai::Mask, refined: &greycard_ai::Mask) {
-    let Some(dir) = ai.dump_dir() else {
+pub(super) fn dump(rgb: &Rgb8, mask: &greycard_ai::Mask, refined: &greycard_ai::Mask) {
+    let Some(dir) = std::env::var_os("GREYCARD_AI_DUMP") else {
         return;
     };
+    let dir = std::path::PathBuf::from(dir);
     let save = |name: &str, w: usize, h: usize, data: Vec<u8>, color: image::ExtendedColorType| {
         let path = dir.join(name);
         let file = match std::fs::File::create(&path) {

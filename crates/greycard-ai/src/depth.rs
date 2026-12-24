@@ -457,13 +457,18 @@ impl Depth {
             providers.contains(&Provider::CoreMl),
             |both| runtime::remembered_failure(store.root(), both, Provider::CoreMl, providers),
         );
+        let remember = runtime::Remembered {
+            store_root: store.root(),
+            model: DEPTH.id,
+            hash: &hash,
+        };
         let (w, h) = size;
         let loaded = runtime::open_fixed(
             &store.path(&DEPTH, &DEPTH.files[0]),
             core_ml.as_deref(),
             GraphOptimizationLevel::Level3,
             providers,
-            runtime::SessionCache::for_model(store, DEPTH.id, &hash),
+            Some(remember),
             &[("height", h as i64), ("width", w as i64)],
             |s| {
                 let zeros = Tensor::from_array(([1usize, 3, h, w], vec![0.0f32; 3 * h * w]))?;

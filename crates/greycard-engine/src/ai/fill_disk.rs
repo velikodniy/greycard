@@ -19,12 +19,10 @@ impl Ai {
         let Some(path) = self.fill_path(patch, region, size, window) else {
             return false;
         };
-        if !self.transient {
-            if let Some(root) = path.parent() {
-                sweep_stale_fills(root);
-            }
-            self.let_go_of_earlier(patch, region, size, window);
+        if let Some(root) = path.parent() {
+            sweep_stale_fills(root);
         }
+        self.let_go_of_earlier(patch, region, size, window);
         let dims = (region.width, region.height);
         let read = read_slot(&path, size, window, dims, |stored| {
             prints_agree(stored, print, PRINT_TOLERANCE, Compare::Every)
@@ -131,9 +129,7 @@ impl Ai {
             .collect();
         let size = (image.width, image.height);
         let print = window_print(image, region, window);
-        if !self.transient
-            && let Some(path) = self.fill_path(patch, region, size, window)
-        {
+        if let Some(path) = self.fill_path(patch, region, size, window) {
             self.let_go_of_earlier(patch, region, size, window);
             write_slot(
                 &path,
