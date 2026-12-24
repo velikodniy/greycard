@@ -2768,6 +2768,24 @@ mod tests {
         assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1);
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_lookup_errors_unless_the_other_sidecar_is_readable() {
+        let dir = scratch("lookup-loop");
+        let raw = dir.join("IMG_0001.CR3");
+        std::fs::write(&raw, b"raw").unwrap();
+        std::os::unix::fs::symlink(SIDECAR_FOLDER, dir.join(SIDECAR_FOLDER)).unwrap();
+        assert!(Sidecar::load(&raw, &Edit::default()).is_err());
+
+        let mut sidecar = Sidecar::default();
+        let mut edit = Edit::default();
+        edit.light.exposure = 0.75;
+        assert!(sidecar.record(edit));
+        std::fs::write(Sidecar::path_for(&raw), sidecar.to_json()).unwrap();
+        let loaded = Sidecar::load(&raw, &Edit::default()).unwrap().unwrap();
+        assert_eq!(loaded.current().light.exposure, 0.75);
+    }
+
     #[test]
     fn a_sidecar_under_the_folder_loads_and_saves() {
         let dir = scratch("folder");

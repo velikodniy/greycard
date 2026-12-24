@@ -1548,6 +1548,45 @@ impl Store {
         Some(format!("{}/{file}", self.group_of(path)?))
     }
 
+    /// The preset at a key returned by [`Store::key_of`]: a `.gcp` file
+    /// in the store's own folder or one non-hidden group folder beneath
+    /// it, never a path outside the store.
+    pub fn load_by_key(&self, key: &str) -> Option<Entry> {
+        let single_component = |s: &str| {
+            if s.is_empty() || s.contains(['/', '\\']) {
+                return false;
+            }
+            let mut comps = Path::new(s).components();
+            matches!(comps.next(), Some(std::path::Component::Normal(_))) && comps.next().is_none()
+        };
+        let path = match key.split_once('/') {
+            Some((group, file)) => {
+                if group.starts_with('.') || !single_component(group) || !single_component(file) {
+                    return None;
+                }
+                let dir = self.group_dir(Some(group));
+                if !dir.symlink_metadata().is_ok_and(|m| m.is_dir()) {
+                    return None;
+                }
+                dir.join(file)
+            }
+            None => {
+                if !single_component(key) {
+                    return None;
+                }
+                self.dir.join(key)
+            }
+        };
+        if path.extension().is_none_or(|x| x != EXTENSION)
+            || self.key_of(&path).as_deref() != Some(key)
+            || !path.is_file()
+        {
+            return None;
+        }
+        let preset = Preset::load(&path).ok()?;
+        Some(Entry { path, preset })
+    }
+
     /// A group of this name already there, case aside, or the name as
     /// a folder can have it ([`group_folder`]); none for a name that is
     /// nothing once made one.
@@ -3458,6 +3497,29 @@ mod tests {
                 (g("film"), "Portra".into()),
             ]
         );
+        assert_eq!(store.load_by_key("alpha.gcp").unwrap().preset.name, "alpha");
+        assert_eq!(
+            store.load_by_key("film/portra.gcp").unwrap().preset.name,
+            "Portra"
+        );
+        let outside = store.dir().parent().unwrap().join("outside.gcp");
+        Preset::from_edit("Outside", &Edit::default(), &[Section::Light])
+            .save_to(&outside)
+            .unwrap();
+        std::fs::write(store.dir().join("notes.txt"), "not a preset").unwrap();
+        for bad in [
+            "",
+            "missing.gcp",
+            "notes.txt",
+            "../outside.gcp",
+            ".hidden/hidden.gcp",
+            "film/deeper/deeper.gcp",
+            "film\\portra.gcp",
+            outside.to_str().unwrap(),
+        ] {
+            assert!(store.load_by_key(bad).is_none(), "{bad}");
+        }
+        let _ = std::fs::remove_file(outside);
         assert_eq!(store.groups(), ["Black and white", "film"]);
         assert_eq!(
             store.group_of(&store.find("ektar").unwrap().path),
