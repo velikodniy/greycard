@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0
 // Changed by greycard on 2026-12-18: no frame drawn on a surface whose last configure failed
 // (`surface_configure_failed`), which frames configure again (`StaleSurface`).
+// Changed by greycard on 2026-12-22: no surface configured past the device's largest texture
+// (`within_limit`).
 
 // cSpell: ignore readback Texel unpadded
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -80,7 +82,23 @@ fn configure(
     device: &wgpu::Device,
     config: &wgpu::SurfaceConfiguration,
 ) {
-    configure_with(|| surface.configure(device, config));
+    let limit = device.limits().max_texture_dimension_2d;
+    let (width, height) = within_limit((config.width, config.height), limit);
+    if (width, height) == (config.width, config.height) {
+        configure_with(|| surface.configure(device, config));
+    } else {
+        let config = wgpu::SurfaceConfiguration { width, height, ..config.clone() };
+        configure_with(|| surface.configure(device, &config));
+    }
+}
+
+/// The size a surface is configured at for a window of `size`: the window's own, each side held to
+/// `limit`, the device's largest texture. A larger one fails validation, which ends the process
+/// (issue 839). Held, the scene is cropped to the surface: DX12 stretches that crop over the window,
+/// and Vulkan may draw nothing until the window is back within the limit.
+#[doc(hidden)]
+pub fn within_limit(size: (u32, u32), limit: u32) -> (u32, u32) {
+    (size.0.min(limit), size.1.min(limit))
 }
 
 /// What a frame does before it acquires a texture.

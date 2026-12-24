@@ -15,7 +15,7 @@
 //! before there was a cut, to the bit, so a brush joined by its mode
 //! as any shape is reads its paint alone.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::mask::{Pos, smoothstep};
 
@@ -72,6 +72,69 @@ pub fn raster_height(width: usize, aspect: f32) -> usize {
 // A row of a raster is a whole number of the GPU copy's row alignment.
 const _: () = assert!(RASTER_WIDTH.is_multiple_of(256) && WIDE_RASTER_WIDTH.is_multiple_of(256));
 
+/// How far from the picture's corner a stroke's point read from a file
+/// may be, in the masks' units (the picture's width): further is held
+/// here. Ten times past what a brush can give, which is far already: a
+/// drag past the horizon of a corrected perspective lands ten thousand
+/// times as far out as the pointer is (`geometry::HORIZON`), and the
+/// smallest zoom puts the pointer hundreds of widths out. Near enough
+/// that nothing worked out from it, in texels and squared, leaves an
+/// `f32`.
+pub const FAR: f32 = 1e8;
+
+/// The largest radius read from a file, in units of the picture's
+/// width: larger is held here. The panel's largest is half a width,
+/// more on a panorama turned on its side by its shape; at a hundred
+/// the brush covers any picture whole.
+pub const MOST_RADIUS: f32 = 100.0;
+
+/// The steps along one line between two points that are walked one by
+/// one. Within it a step always moves the `f32` that counts them; past
+/// it (twice as far for the thinnest brush) adding a step comes to
+/// change nothing, and the walk never ended. A longer line has its
+/// stamps on the picture worked out instead ([`Raster::stamp_far`]).
+const MOST_STEPS: f32 = (1u32 << 23) as f32;
+
+/// The most one stroke may cost, in texels looked at: past it the rest
+/// of the stroke is not painted. It is four thousand stamps of a brush
+/// as wide as the picture, over three hundred crossings of the frame
+/// in one press, and with a small brush millions of crossings.
+const STROKE_WORK: u64 = 1 << 34;
+
+/// `v` as a stroke's setting read from a file: held to `lo` to `hi`,
+/// `none` when it is not a number.
+pub(crate) fn held(v: f32, lo: f32, hi: f32, none: f32) -> f32 {
+    if v.is_nan() { none } else { v.clamp(lo, hi) }
+}
+
+/// A stroke's points as read from a file: each held to [`FAR`], one
+/// that is not a number left out. JSON has no such number, and an
+/// edit's reader refuses one past an `f32` ([`crate::migrate`]), but
+/// for a newer build's edit, which no migration touches.
+pub(crate) fn held_points<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Pos>, D::Error> {
+    let mut points = Vec::<Pos>::deserialize(d)?;
+    let is_held = |p: &Pos| p.iter().all(|v| v.abs() <= FAR);
+    if !points.iter().all(is_held) {
+        log::warn!("a stroke's points are read held to {FAR:e} widths of the picture");
+        points.retain(|p| !p.iter().any(|v| v.is_nan()));
+        for v in points.iter_mut().flatten() {
+            *v = v.clamp(-FAR, FAR);
+        }
+    }
+    Ok(points)
+}
+
+/// A radius as read from a file ([`MOST_RADIUS`]).
+pub(crate) fn held_radius<'de, D: Deserializer<'de>>(d: D) -> Result<f32, D::Error> {
+    Ok(held(f32::deserialize(d)?, 0.0, MOST_RADIUS, 0.0))
+}
+
+/// A share as read from a file: 0 to 1, none of it when it is not a
+/// number.
+pub(crate) fn held_share<'de, D: Deserializer<'de>>(d: D) -> Result<f32, D::Error> {
+    Ok(held(f32::deserialize(d)?, 0.0, 1.0, 0.0))
+}
+
 /// What a stroke does to the mask under it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -118,12 +181,16 @@ impl Op {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Stroke {
+    #[serde(deserialize_with = "held_points")]
     pub points: Vec<Pos>,
     /// The brush's radius, in units of the picture's width.
+    #[serde(deserialize_with = "held_radius")]
     pub radius: f32,
     /// How much of the radius fades, 0 to 1.
+    #[serde(deserialize_with = "held_share")]
     pub feather: f32,
     /// How much the stroke lays down or takes away, 0 to 1.
+    #[serde(deserialize_with = "held_share")]
     pub flow: f32,
     #[serde(deserialize_with = "crate::meta::newer_loose")]
     pub op: Op,
@@ -200,6 +267,10 @@ pub struct Raster {
     done: Vec<Stroke>,
     /// The distance to the next stamp along the stroke under way.
     carry: f32,
+    /// What the stroke under way has cost, and the most one may
+    /// ([`STROKE_WORK`]).
+    spent: u64,
+    most: u64,
     /// Counts every change, for a copy elsewhere to notice.
     pub version: u64,
 }
@@ -233,6 +304,8 @@ impl Raster {
             cut_base: Vec::new(),
             done: Vec::new(),
             carry: 0.0,
+            spent: 0,
+            most: STROKE_WORK,
             version: 0,
         }
     }
@@ -253,6 +326,8 @@ impl Raster {
             data,
             done: Vec::new(),
             carry: 0.0,
+            spent: 0,
+            most: STROKE_WORK,
             version: 1,
         }
     }
@@ -316,6 +391,7 @@ impl Raster {
             }
             self.cover.fill(0);
             self.carry = 0.0;
+            self.spent = 0;
             if !strokes[n - 1].points.is_empty() {
                 self.stamp_from(&strokes[n - 1], 0);
             }
@@ -334,6 +410,7 @@ impl Raster {
             self.cut_base.clear();
             self.done.clear();
             self.carry = 0.0;
+            self.spent = 0;
             self.version += 1;
         }
         let n = self.done.len();
@@ -351,6 +428,7 @@ impl Raster {
             self.cut_base.copy_from_slice(&self.cut);
             self.cover.fill(0);
             self.carry = 0.0;
+            self.spent = 0;
             if !stroke.points.is_empty() {
                 self.stamp_from(stroke, 0);
                 changed = true;
@@ -364,7 +442,10 @@ impl Raster {
     }
 
     /// Stamp the stroke's points from index `from`, along its line at
-    /// a sixth of the radius, carrying the spacing across the points.
+    /// a sixth of the radius, carrying the spacing across the points,
+    /// until the stroke has cost all it may ([`STROKE_WORK`]): counted
+    /// from its first point, so a stroke painted as it was drawn and
+    /// one painted at once stop at the same stamp.
     fn stamp_from(&mut self, stroke: &Stroke, from: usize) {
         // The first cut makes the plane; only a Subtract adds to it.
         if stroke.op == Op::Subtract && self.cut.is_empty() {
@@ -384,13 +465,66 @@ impl Raster {
             let (a, b) = (px(p[j - 1]), px(p[j]));
             let (dx, dy) = (b.0 - a.0, b.1 - a.1);
             let len = (dx * dx + dy * dy).sqrt();
+            let steps = len / spacing;
+            if steps.is_nan() || steps > MOST_STEPS {
+                self.stamp_far(a, b, radius, spacing, stroke);
+                continue;
+            }
             let mut t = self.carry;
             while t <= len {
+                if self.spent > self.most {
+                    return;
+                }
                 self.stamp((a.0 + dx * t / len, a.1 + dy * t / len), radius, stroke);
                 t += spacing;
             }
             self.carry = t - len;
         }
+    }
+
+    /// The line from `a` to `b` (texels) stamped where it nears the
+    /// raster, for one too long to walk ([`MOST_STEPS`]): the same
+    /// stamps, each placed by its number along the line rather than by
+    /// adding to the last, and those that reach no texel passed over.
+    /// Its ends are held to [`FAR`] here too, for a stroke no file held,
+    /// and a line whose ends are not numbers has no stamps.
+    fn stamp_far(&mut self, a: (f32, f32), b: (f32, f32), radius: f32, spacing: f32, s: &Stroke) {
+        let far = f64::from(FAR) * self.width as f64;
+        let wide = |p: (f32, f32)| [p.0, p.1].map(|v| f64::from(v).clamp(-far, far));
+        let (a, b) = (wide(a), wide(b));
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let len = d[0].hypot(d[1]);
+        if len.is_nan() {
+            return;
+        }
+        // The stretch of it within a radius and a texel of the raster.
+        let reach = f64::from(radius) + 1.0;
+        let (mut from, mut to) = (0.0, len);
+        for (k, side) in [self.width, self.height].into_iter().enumerate() {
+            let step = d[k] / len;
+            let (lo, hi) = (-reach - a[k], side as f64 + reach - a[k]);
+            if step != 0.0 {
+                from = f64::max(from, (lo / step).min(hi / step));
+                to = f64::min(to, (lo / step).max(hi / step));
+            } else if lo > 0.0 || hi < 0.0 {
+                to = -1.0;
+            }
+        }
+        let (carry, spacing) = (f64::from(self.carry), f64::from(spacing));
+        // The stamps are numbered from the carry; the first past the
+        // end is the next line's.
+        let mut n = ((from - carry) / spacing).ceil().max(0.0) as u64;
+        while carry + n as f64 * spacing <= to {
+            if self.spent > self.most {
+                return;
+            }
+            let t = (carry + n as f64 * spacing) / len;
+            let c = ((a[0] + d[0] * t) as f32, (a[1] + d[1] * t) as f32);
+            self.stamp(c, radius, s);
+            n += 1;
+        }
+        let past = ((len - carry) / spacing).floor().max(-1.0) + 1.0;
+        self.carry = (carry + past * spacing - len) as f32;
     }
 
     /// One disc of the brush at `c` (texels): the stroke's coverage is
@@ -409,6 +543,12 @@ impl Raster {
         let y0 = ((c.1 - radius).floor().max(0.0)) as usize;
         let x1 = ((c.0 + radius).ceil().max(0.0) as usize).min(self.width);
         let y1 = ((c.1 + radius).ceil().max(0.0) as usize).min(self.height);
+        let texels = x1.saturating_sub(x0) as u64 * y1.saturating_sub(y0) as u64;
+        let was = self.spent;
+        self.spent += 1 + texels;
+        if was <= self.most && self.spent > self.most {
+            log::warn!("a brush stroke is painted no further: it has cost {was} texels");
+        }
         for y in y0..y1 {
             let dy = y as f32 + 0.5 - c.1;
             for x in x0..x1 {
@@ -539,6 +679,9 @@ impl Raster16 {
         top * (1.0 - fy) + bottom * fy
     }
 }
+
+#[cfg(test)]
+mod far_tests;
 
 #[cfg(test)]
 mod tests {

@@ -13,10 +13,10 @@ enum Made {
     Done(crate::queue::Done),
     Write {
         unwritten: Box<super::export::Unwritten>,
-        path: PathBuf,
+        /// Where it goes, as the policy had it before the develop.
+        resolved: greycard_core::output::Resolved,
         /// When the frame was begun, for the seconds it took.
         start: Instant,
-        note: Option<String>,
         left_out: Vec<String>,
         /// A run made less than it asks for, for the card's memory
         /// ([`Ai::take_stepped_down`]): the file gets no fingerprint.
@@ -1255,7 +1255,7 @@ pub(super) fn run(
                 deliver(Outcome::SetFrameStarted {
                     set: set.clone(),
                     index,
-                    name: file_label(resolved.path().unwrap_or(&frame.out)),
+                    name: file_label(resolved.path().unwrap_or(resolved.asked())),
                 });
                 // Short after its tries, the frame is tried once more
                 // with the card given back across the worker's models:
@@ -1291,10 +1291,9 @@ pub(super) fn run(
                         o.take_stepped_down();
                     }
                     let held = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        let note = resolved.note();
                         let Some(path) = resolved.path().map(std::path::Path::to_path_buf) else {
                             return Made::Done(crate::queue::Done::Skipped {
-                                path: frame.out.clone(),
+                                path: resolved.asked().to_path_buf(),
                             });
                         };
                         // A subfolder (from Subfolder or a Name pattern with
@@ -1344,7 +1343,6 @@ pub(super) fn run(
                                 &mut gpu,
                                 Written {
                                     settings: set.settings.clone(),
-                                    path: path.clone(),
                                     source: opened_path.clone(),
                                     metadata: metadata.clone(),
                                     time_shift: frame.time_shift,
@@ -1375,7 +1373,7 @@ pub(super) fn run(
                                 &mut gpu,
                                 &deliver,
                                 &set.settings,
-                                (&path, set.stop()),
+                                set.stop(),
                             );
                             other.lend_parts(&mut ai);
                             written.map(|(edit, unwritten, left_out)| {
@@ -1386,9 +1384,8 @@ pub(super) fn run(
                         match written {
                             Ok((unwritten, left_out)) => Made::Write {
                                 unwritten: Box::new(unwritten),
-                                path,
+                                resolved: resolved.clone(),
                                 start,
-                                note,
                                 left_out,
                                 stepped: ai.take_stepped_down()
                                     | set_ai.as_mut().is_some_and(Ai::take_stepped_down),
@@ -1528,9 +1525,9 @@ pub(super) fn run(
                 set,
                 index,
                 label,
-                source: frame.source,
+                source: frame.source.clone(),
                 edit: rendered,
-                version: frame.version.map(|v| v.id),
+                version: frame.version.as_ref().map(|v| v.id.clone()),
             };
             // The frame is said, and the set after its last, once its
             // file is written: on the writer's thread while the next
@@ -1540,9 +1537,8 @@ pub(super) fn run(
                 Made::Done(done) => writer.settle(owed, done, &deliver),
                 Made::Write {
                     unwritten,
-                    path,
+                    resolved,
                     start,
-                    note,
                     left_out,
                     stepped,
                 } => {
@@ -1574,22 +1570,44 @@ pub(super) fn run(
                     // A file written without something its edit names, or
                     // with a run made less for the card's memory, gets no
                     // fingerprint: no later export can take it for current.
-                    let fingerprint = (left_out.is_empty() && !stepped).then_some(print);
-                    let work: super::writer::Work = Box::new(move || match unwritten.write() {
-                        // What the record will know the file by, hashed as
-                        // it was written.
-                        Ok((bytes, hash)) => crate::queue::Done::Exported {
-                            path,
+                    let fingerprint = (left_out.is_empty() && !stepped).then(|| print.clone());
+                    let set = owed.set.clone();
+                    let work: super::writer::Work = Box::new(move || {
+                        use crate::queue::Done;
+                        let began = Instant::now();
+                        let bytes = match unwritten.encode() {
+                            Ok(bytes) => bytes,
+                            Err(message) => return Done::Failed { message },
+                        };
+                        // Where it went, which another program's file put
+                        // there since may have changed.
+                        let resolved =
+                            match crate::queue::put(&set, &frame, &print, resolved, &bytes) {
+                                Ok(resolved) => resolved,
+                                Err(message) => return Done::Failed { message },
+                            };
+                        let Some(path) = resolved.path() else {
+                            return Done::Skipped {
+                                path: resolved.asked().to_path_buf(),
+                            };
+                        };
+                        tracing::info!(
+                            "encoded and written in {:.2} s",
+                            began.elapsed().as_secs_f64()
+                        );
+                        Done::Exported {
+                            path: path.to_path_buf(),
                             seconds: start.elapsed().as_secs_f64(),
-                            note,
+                            note: resolved.note(),
                             left_out,
+                            // What the record will know the file by: the
+                            // bytes that went to the disk.
                             proof: crate::queue::Proof {
                                 fingerprint,
-                                bytes: Some(bytes),
-                                hash: Some(hash),
+                                bytes: Some(bytes.len() as u64),
+                                hash: Some(blake3::hash(&bytes).to_hex().to_string()),
                             },
-                        },
-                        Err(message) => crate::queue::Done::Failed { message },
+                        }
                     });
                     writer.hand(owed, work, &deliver, beside);
                 }

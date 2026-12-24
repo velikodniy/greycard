@@ -165,6 +165,8 @@ Requests nobody has agreed to yet. A line here is not a promise.
 
 ### Masks, fill, and models
 
+- [ ] Brush shapes beside the round one, an oval and a rectangle, for
+      quick redaction (issue 875)
 - [ ] Show mask as the mask itself in black and white, white where it
       acts, chosen beside the red, for judging an edge (issue 734)
 - [ ] Adding to and taking from an AI mask made obvious: a mask holds
@@ -250,6 +252,9 @@ Requests nobody has agreed to yet. A line here is not a promise.
 
 ### Develop tools and film
 
+- [ ] The presets applied to a frame listed in order, each with a switch
+      that takes it off and leaves the others and the frame's own
+      changes, the last applied winning (issue 893)
 - [ ] Reset in Color grading with one wheel enlarged clears that wheel
       alone, as Lightroom's does (issue 840)
 - [ ] The film data's download says why it failed in English, from the
@@ -518,8 +523,6 @@ Requests nobody has agreed to yet. A line here is not a promise.
 - [ ] A version's tile captioned with the photo's name beside the
       version's own, so it can be told apart in a collection
       (discussion 599)
-- [ ] The camera's style on the Info card, a line under camera and
-      lens (issue 616)
 - [ ] A catalog import's Write, and the index pass after it, stopped
       from the window; a word before a root far larger than the
       catalog is added, since the library lists every picture under
@@ -707,7 +710,9 @@ Requests nobody has agreed to yet. A line here is not a promise.
       (issue 351)
 - [ ] A choice of the name a new XMP sidecar gets, IMG_0001.xmp or
       IMG_0001.ext.xmp as digiKam and darktable write; one already
-      there keeps its name (issue 779)
+      there keeps its name; and forced for a raw-plus-JPEG pair, the
+      short name going to the raw and the long one to the JPEG, for
+      FastRawViewer (issue 779)
 - [ ] A raw's camera JPEG parted into a frame of its own for that pair
       alone, from its +JPEG mark, as unstacking does; and the RAW+JPEG
       switch from the Library, for a folder or all (issue 807)
@@ -718,9 +723,19 @@ Requests nobody has agreed to yet. A line here is not a promise.
       OR between tests of different kinds (discussion 837)
 - [ ] In the filter's text, a "does not contain" test for words (folder,
       name, keyword), beside != for the exact value (discussion 837)
-- [ ] A root offline at launch looked at every few seconds until its
-      drive is back, whatever the network folders' rescan is set to
-      (issue 877)
+- [ ] The focus scores read the photo drive on three threads while a frame is being opened; on a slow drive they should wait for the open (a tester's log: opens up to 12.5 s; that the scores cause it is inferred, issue 889)
+- [ ] A frame in a delete still under way can be opened, and ends in a file-not-found error in the log (issue 889)
+- [ ] An index pass without `--prune` over an unplugged drive marks its frames missing
+- [ ] The rows of a folder that is truly empty are never marked missing, so no prune forgets them
+- [ ] `--prune` with no folder forgets the marked frames of an unplugged drive that is not one of the library's folders
+- [ ] A command-line export with `--filter` stops the whole run on one damaged sidecar
+- [ ] A frame with an unreadable `.xmp` holding a Lightroom develop not yet taken exports undeveloped (as before this work)
+- [ ] No prune forgets the missing files of a server or share gone for good, since its paths answer with an error and not "not there" (a `library forget <folder>` command was the lean, not built)
+- [ ] A prune has no time limit on its looks at the disk, so a hung mount with missing files under it hangs the prune
+- [ ] A row marked missing whose file is there but is no frame here (a HEIF in PQ or HLG) is kept by every prune
+- [ ] The window takes a `.greycard` folder it cannot read for no sidecar
+- [ ] `develop` does not see a hard link to its source; our check waits to go on top of PR 907
+- [ ] Once a damaged list of the library's folders is replaced by a saved one with only some folders put back, a prune protects only those
 
 ### Merge: HDR, panorama, and focus stacks
 
@@ -1467,6 +1482,12 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
 
 ### Masks, fill, and models
 
+- [ ] The card asked before each load (§1027): not run on a real card,
+      Windows, or macOS; the hand tests on the 16 GB card are owed
+      (the note's table says what each load asks); whether the next
+      model reuses the last one's cached buffers is unmeasured; an
+      encoder or UNet short beside a merge is still refused, and a
+      decoder loaded short beside one can still crash as before
 - [ ] A model on the GPU waits while the remove's UNet opens ahead, 9 s
       on an M5, and the wait cannot be canceled when the frame is left;
       a runtime that hangs on a lost device holds the turn for good (§961)
@@ -1505,6 +1526,12 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
 - [ ] An AI mask made again under fills goes stale when a fill is
       remade at another size (512 against 1024), or when a fill that
       does not overlap the shape changes the picture it was found on
+- [ ] Hand test owed on Windows: the window moved between a 200% and a 100% monitor (Win+Shift+Arrow, maximized and not) keeps its size and its maximize; §1030 landed untried there (issue 839)
+- [ ] The command line's learned denoiser asks the card nothing before its load or run, 3.9 to 5.1 GiB: the largest load left unchecked (§1029)
+- [ ] The engine denoiser is loaded and warmed before its room is asked, and Depth asks at its load only, not before later runs (§1029)
+- [ ] A card that does not report its free memory (RADV, Macs, integrated GPUs) is never asked, so a full one can still crash a fill or a mask (§1029)
+- [ ] ONNX Runtime's WebGPU provider corrupts the heap when a buffer fails to allocate, where an error would let our CPU fallback run: report it upstream (§1029)
+- [ ] LaMa's asks are one card's and one driver's figures; with 2.2 to 2.7 GiB free it now takes the CPU where the card used to do (§1029)
 - [ ] A Fast fill losing the device on an integrated Radeon (RADV
       Renoir, 27 GiB unified): lost 4.5 s into the UNet's run, the
       fill left unmade; whether a tiled decoder or a UNet not kept
@@ -1542,10 +1569,10 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
       out of memory under a generative removal that was let begin: the
       check passed with 7.7 GiB free for a need of 7.1, another program
       took memory before the load, and the failed allocation was not
-      survived (seen 2026-12-22 on Linux, WebGPU). Wants room left
-      beyond the need, a check before each model's load, and a refusal
-      that says so; a runtime kept in a process of its own would
-      survive the rest
+      survived (seen 2026-12-22 on Linux, WebGPU). Each load now asks
+      first (§1027), with no room kept beyond the need by the owner's
+      choice; a runtime kept in a process of its own would survive
+      the rest
 
 ### Develop tools and film
 
@@ -1638,6 +1665,16 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
 
 ### Library, sidecars, culling, and search
 
+- [ ] An offline folder looked for until its drive is back, leftovers
+      (issue 877): a launch look that finds a root online after a read
+      marked it offline walks it but leaves its tiles dimmed until the
+      browser is rebuilt (as before the fix; give `take_launch` what
+      `take_built` has); a watcher build trusts a look made before
+      its watches were set, so a drive gone meanwhile is brought back
+      for a moment; a mount folder that stays, empty, when unmounted
+      reads as online; a look that never returns delays noticing a
+      share; the hand-off to the event loop and real mounts on macOS
+      and Windows are untested
 - [ ] A focus bracket's run (§910) is still split by a picture of
       another name beside a shot, and by a camera HEIF or TIFF of
       the same name: only the same-name JPEG is passed over
@@ -1801,19 +1838,9 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
       last retry of a failed save and a followed frame's write
 - [ ] Read 2026-12-22, not reproduced: moving rejects, Move back, moves,
       deletes, and a look's rename wait on a hung share with no limit
-- [ ] Read 2026-12-22, not reproduced: an edit made while a delete runs
-      is not saved when the delete fails
-- [ ] Read 2026-12-22, not reproduced: Move rejects and Move back only
-      log a sidecar that fails to move, and take one of two sidecars
-- [ ] Read 2026-12-22, not reproduced: an import landing on an orphaned
-      sidecar opens with the old edit
 - [ ] Read 2026-12-22, not reproduced: Forget missing drops collection
-      references to frames on an unplugged drive that is not a root, and
-      `library index --tree --prune` deletes an unplugged drive's rows;
-      both want a rule for a drive away against a folder deleted
-- [ ] Read 2026-12-22, not reproduced: one failed stat marks a present
-      frame missing, and forget asks the disk while holding the write
-      lock
+      references to frames on an unplugged drive that is not a root; it
+      wants the prune's rule for a drive away against a folder deleted
 - [ ] Read 2026-12-22, not reproduced: accented names do not match
       across Unicode forms, and a name given in another case can make a
       second row
@@ -1821,6 +1848,17 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
       filtered out meanwhile, Compare opens afresh, steps to the next
       frame, and leaves the selection at that one frame; the zoom is
       still kept in several forms
+- [ ] An XMP owed to a frame, not written because another program held it, is forgotten at the quit
+- [ ] A folder opened through a link while frames move into it shows a moved frame's old edit until reread; the edit is still written
+- [ ] A new photo imported under a name a deleted frame's sidecar still holds opens with that edit and rating when the index is off or the old photo is forgotten; a camera JPEG beside a deleted JPEG's sidecar and the import's backup copy are unchecked; a raw whose bytes changed after indexing comes back from the card with a new name
+- [ ] While another program holds a frame's XMP open, the frame's edit is not saved either: chosen, and waits on a decision before it changes
+- [ ] A quit while another program holds the library's lock leaves a move or delete unwritten; a frame moved out of a folder left empty then keeps its old row, and the next launch adds a second
+- [ ] A saved frame's row that the library's lock keeps out for five seconds is only logged, and waits for the next pass over its folder
+- [ ] A view in a Lightroom catalog that recurses without end never returns from SQLite; waits on a progress handler, a rusqlite feature we do not turn on
+- [ ] A very long keyword in a Lightroom catalog is copied for each image that has it
+- [ ] Collections, stacks, and settings in our own data folder are read with no check for a regular file or a size
+- [ ] A sidecar past 256 MB is written whole with a log warning but is not read back; the largest seen is 5.4 MB
+- [ ] On Windows a link to a named pipe in a sidecar's place is not caught, and a pipe swapped in between the check and the open still holds the read
 
 ### Merge: HDR, panorama, and focus stacks
 
@@ -1893,12 +1931,17 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
       would hold it there whatever is added (issue 498's review)
 - [ ] A keyword holding `;` reads as two in Windows' `XPKeywords`; the
       XMP keeps it whole (issue 498)
-- [ ] Read 2026-12-22, fix in work: Overwrite if changed writes over a
-      file greycard did not make from the export queue and the command
-      line, and one frame of a set can take a name planned for another
-- [ ] Read 2026-12-22, not reproduced: `greycard develop --on-exists
-      overwrite` can write over its own source, which export and merge
-      refuse
+- [ ] An export writes over only what it made, leftovers (§1024): on
+      Windows a held rename is retried for up to 1.8 s without proving
+      our stale copy again; a link that appears at a free name at the
+      last moment is written through; the last-resort rename, on a
+      volume with neither no-replace method, has a gap of two calls
+      and is not logged; nothing run on Windows or macOS, nor on
+      network, FUSE, or exFAT volumes; no test of the hard-link
+      fallback or the 100-try bound
+- [ ] `greycard export` under Overwrite if changed adds a copy at each
+      run that keeps no record (`--no-sidecars`, or a setting in place
+      of the frame's edit); a refusal needs its words agreed (§1024)
 
 ### Speed and memory
 
@@ -1957,10 +2000,6 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
 - [ ] The first open of a frame on a machine with no GPU: the
       demosaic (1.2 s at 45 MP) is most of a fresh base's 1.9 s on
       eight threads (§378, §386); with a GPU it runs there (§591, §606)
-- [ ] An AVX2-and-FMA path for the wavelet chain's taps behind a
-      feature check: about as much again on a desktop, nothing on the
-      Mac; declined twice (§128, §164), and the non-local means has
-      an AVX2 path since §999
 - [ ] `stack.rs`'s warp: rows written the way the lens correction's and
       `register.rs`'s (§963) were, with captured models re-read per
       pixel
@@ -2019,6 +2058,44 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
 
 ### Platforms, packaging, and code health
 
+- [ ] Strokes from a file (§1025): the budget is per stroke, so many
+      costly strokes in one file can still stall the window (masks
+      are painted on its thread, switched-off brushes too); a budget
+      per edit or painting off the thread
+- [ ] Strokes from a file (§1025): a repair's measure costs segments
+      times the picture's area with no budget
+- [ ] No limit on the brushes, snapshots, or versions a file holds;
+      one must never drop a user's work, so mark the file unread on
+      truncation rather than cut at reading
+- [ ] Paths from an opened folder (§1028), for the owner: a
+      `.greycard` folder that is itself a link is still followed (a
+      sender can plant one, a user can have made one; saving beside
+      the raw when it leads out is the option written up); and on
+      Windows a Lightroom catalog's network roots are still looked up
+      (refusing them breaks a first import from a NAS unless the
+      window says why)
+- [ ] Paths from an opened folder (§1028), open gaps: an export
+      folder that is itself a link; a link planted after a run's first
+      save; hints to any folder under the roots; links to servers met
+      while listing; links under `/dev/shm`; our own write of a set
+      over 64 MB, which every machine then ignores; hints that cannot
+      be forgotten after a NAS root is removed; nothing run on Windows
+      or macOS
+- [ ] Read 2026-12-22, not reproduced: no limit on a mask's brush
+      shapes, on snapshots and versions, or on what a Lightroom
+      catalog claims; a `.gcd` read from an
+      endless device, and a JPEG or PNG head of 0xFF bytes, do not
+      end; checking export records takes quadratic time on the
+      window's thread
+- [ ] Read 2026-12-22: what we write into files a user then shares: a
+      carried set holds the host name and the absolute paths of frames
+      in other folders, sidecars hold the host name and export paths,
+      and an export with all metadata holds the whole edit, a person
+      mask's signature and face position included
+- [ ] Read 2026-12-22: the lens database is fetched as a tarball with
+      no pinned hash
+- [ ] Read 2026-12-22, not reproduced: on unified memory, a removal's
+      models stay held after the run
 - [ ] Tests leave their scratch folders in the temp folder: the
       import tests one each a run, and the fill's past-the-cap tests
       28 MB each, which on a tmpfs is memory until the next boot.
@@ -2153,6 +2230,18 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
 
 ### The interface
 
+- [ ] Space's hand in Crop: not tried in the real window or with each
+      system's key repeat; a zoom key rebound to a shifted symbol can
+      miss its release when Shift is let go first
+- [ ] Translations: the drafts marked `# draft` in every catalog wait
+      for a native speaker each; three German wordings wait as
+      suggestions (the article in the counted panorama and focus stack
+      merges, and the sort's Fokus or Schärfe)
+- [ ] Translations: the export's progress and finished lines
+      (`queue::finished_line`, `progress_line`) and the parts' "on the
+      CPU" message still reach the window in English from the engine
+- [ ] Translations: nothing drafted was seen on screen; long labels may
+      not fit
 - [ ] One section open at a time, turned on (issue 669): after a tab
       switch or a restart the section kept is the last in the panel,
       not the last opened, and a tab shown later can fold the one

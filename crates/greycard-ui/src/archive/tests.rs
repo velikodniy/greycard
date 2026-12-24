@@ -1076,6 +1076,35 @@ fn a_newer_xmp_over_there_is_kept_while_the_newer_gcd_goes() {
     greycard_render::testing::remove_dir_retry(&dir);
 }
 
+/// A pipe in a sidecar's place on both sides: the pair is held and
+/// named, a copy of one is refused, and neither waits on it.
+#[cfg(unix)]
+#[test]
+fn a_pipe_in_a_sidecar_s_place_is_held_and_not_waited_on() {
+    let dir = scratch("pipe-pair");
+    let mine = dir.join("mine").join("IMG_0001.CR3");
+    let theirs = dir.join("theirs").join("IMG_0001.CR3");
+    for f in [&mine, &theirs] {
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        let made = std::process::Command::new("mkfifo")
+            .arg(Sidecar::path_for(f))
+            .status();
+        assert!(made.expect("mkfifo runs").success());
+    }
+    let (tx, rx) = mpsc::channel();
+    let to = dir.join("copy.gcd");
+    std::thread::spawn(move || {
+        let (sends, held, join) = compare_sidecars(&mine, &theirs);
+        assert!(sends.is_empty() && join.is_none());
+        let (cancel, bytes) = (AtomicBool::new(false), AtomicU64::new(0));
+        let hooks = quiet_hooks(&cancel, &bytes);
+        let copied = copy_file(&Sidecar::path_for(&mine), &to, false, &hooks, false, false);
+        tx.send((held, copied.is_err())).unwrap();
+    });
+    assert_eq!(rx.recv_timeout(Duration::from_secs(10)), Ok((true, true)));
+    greycard_render::testing::remove_dir_retry(&dir);
+}
+
 /// Back up and Bring back leave a pair alone when either side is a
 /// newer greycard's (§724): held and named, nothing copied or joined.
 #[test]

@@ -44,8 +44,9 @@ pub(crate) struct Sheets {
     /// A delete is out on its thread, with the frames it has planned:
     /// another is refused until it lands, and so is Move rejects, and
     /// no sidecar of those frames is written meanwhile
-    /// (`panel::delete::held`).
-    pub(crate) deleting: Option<std::collections::HashSet<PathBuf>>,
+    /// (`panel::delete::held`); those changed while it ran are written
+    /// when it lands, if the delete left them.
+    pub(crate) deleting: Option<panel::delete::InFlight>,
     /// A move-to-folder job is out on its thread, with the frames it
     /// is moving, any frames edited while it ran, and its cancel/progress
     /// state: another move or delete is refused until it lands, and edits

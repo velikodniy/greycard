@@ -105,12 +105,11 @@ fn unless_stopped(stop: &greycard_core::stop::Stop) -> Result<(), String> {
     Ok(())
 }
 
-/// Where and how an export's file is written: the sheet's `settings`,
-/// at `path`, with the source's EXIF from `metadata`, its capture times
+/// How an export's file is written: the sheet's `settings`,
+/// with the source's EXIF from `metadata`, its capture times
 /// moved by the frame's `time_shift`, and the frame's own words, `said`.
 pub(super) struct Written {
     pub settings: greycard_render::export::Settings,
-    pub path: PathBuf,
     pub source: Option<PathBuf>,
     pub metadata: Option<Arc<greycard_core::decode::RawMetadata>>,
     pub time_shift: i64,
@@ -134,10 +133,10 @@ pub(super) struct Unwritten {
 }
 
 impl Unwritten {
-    /// The file encoded and written: its size and the BLAKE3 of its
-    /// bytes, in hex, hashed as they went to the disk.
-    pub fn write(&self) -> Result<(u64, String), String> {
-        write_rendered(&self.rendered, &self.edit, &self.written, self.lens.clone())
+    /// The file encoded, whole in memory, to be put in place
+    /// ([`crate::queue::put`]).
+    pub fn encode(&self) -> Result<Vec<u8>, String> {
+        encode_rendered(&self.rendered, &self.edit, &self.written, self.lens.clone())
     }
 
     /// The frame's own pixels, as developed: what the develop of a
@@ -213,8 +212,8 @@ pub(super) fn seeded(edit: &Edit, seed: bool, input: Option<&Input>) -> Edit {
 }
 
 /// A frame of a set that is not the open file: opened, walked through
-/// its stage list for the export ([`export_open`]), and finished for
-/// `path`, the open file's base and learned pair left as they were for
+/// its stage list for the export ([`export_open`]), and finished, the open
+/// file's base and learned pair left as they were for
 /// the next develop. The edit it is written under, the file to write,
 /// and what of the edit was left out. With `gpu`, its device stages run
 /// there. `others`, the worker's other models, let go what a film's
@@ -230,7 +229,7 @@ pub(super) fn export_other(
     gpu: &mut Option<greycard_gpu::Context>,
     deliver: &Deliver,
     settings: &greycard_render::export::Settings,
-    (path, stop): (&std::path::Path, &greycard_core::stop::Stop),
+    stop: &greycard_core::stop::Stop,
 ) -> Result<(Edit, Unwritten, Vec<String>), String> {
     let (input, metadata) = timed_open(&frame.source).map_err(|e| format!("{e:#}"))?;
     let edit = seeded(&frame.edit, frame.seed_blend, Some(&input));
@@ -251,7 +250,6 @@ pub(super) fn export_other(
         gpu,
         Written {
             settings: settings.clone(),
-            path: path.to_path_buf(),
             source: Some(frame.source.clone()),
             metadata: Some(Arc::new(metadata)),
             time_shift: frame.time_shift,
@@ -435,14 +433,13 @@ pub(super) fn walk_for_export(
 /// the source's EXIF with its capture times moved by the frame's time
 /// shift and `lens` named where the source names none (and, still
 /// none, named from its lens specification), and its name
-/// and edit as where it came from. Its size and hash, as
-/// [`Unwritten::write`] says.
-fn write_rendered(
+/// and edit as where it came from.
+fn encode_rendered(
     rendered: &greycard_render::export::Rendered,
     edit: &Edit,
     written: &Written,
     lens: Option<greycard_core::exif::LensName>,
-) -> Result<(u64, String), String> {
+) -> Result<Vec<u8>, String> {
     let shifted = written.metadata.as_deref().map(|m| {
         let mut m = greycard_core::exif::with_capture_shifted(m, written.time_shift);
         if let Some(lens) = &lens {
@@ -465,25 +462,14 @@ fn write_rendered(
         said: written.said.clone(),
         focal_length_35mm,
     };
-    let started = Instant::now();
-    let mut proof = (0, String::new());
-    greycard_render::export::write_seen(
+    greycard_render::export::encode(
         rendered,
         // The sheet's words in the file's XMP as the frame was made.
         &written.settings.for_edit(edit),
-        &written.path,
         shifted.as_ref(),
         &origin,
-        |bytes| {
-            proof = (bytes.len() as u64, blake3::hash(bytes).to_hex().to_string());
-        },
     )
-    .map_err(|e| format!("{e:#}"))?;
-    tracing::info!(
-        "encoded and written in {:.2} s",
-        started.elapsed().as_secs_f64()
-    );
-    Ok(proof)
+    .map_err(|e| format!("{e:#}"))
 }
 
 #[cfg(test)]
@@ -513,7 +499,6 @@ mod tests {
                     metadata,
                     ..Settings::default()
                 },
-                path: PathBuf::from("out"),
                 source: None,
                 metadata: None,
                 time_shift: 0,
@@ -576,12 +561,11 @@ mod tests {
             };
             metadata.exif.lens_model = source_lens.map(String::from);
             let path = dir.join(name);
-            write_rendered(
+            let bytes = encode_rendered(
                 &rendered,
                 &Edit::default(),
                 &Written {
                     settings: settings.clone(),
-                    path: path.clone(),
                     source: None,
                     metadata: Some(Arc::new(metadata)),
                     time_shift: 0,
@@ -590,6 +574,7 @@ mod tests {
                 Some(picked.clone()),
             )
             .unwrap();
+            std::fs::write(&path, bytes).unwrap();
             let back = greycard_core::picture::decode_picture_path(&path).unwrap();
             (back.shot.lens_make, back.shot.lens_model)
         };

@@ -205,7 +205,7 @@ pub(crate) fn judge_within(
     most: u64,
     piece: impl FnMut(u64, u64) -> Option<Vec<u8>>,
 ) -> std::result::Result<Held, String> {
-    let held = walk(len, piece, None);
+    let held = walk(len, most, piece, None);
     if held.long_list {
         return Err(format!(
             "its TIFF directories list over {MOST_LISTED} offsets to more; not read"
@@ -277,7 +277,8 @@ const RW2_MAGIC: &[u8] = b"IIU\0";
 /// directory, or a DNG's main image is. Found by the same bounded
 /// walk as [`judge`]; `None` for a file with no TIFF at its head (a
 /// RAF, a CR3), or one where no such image is named whole with some
-/// bytes.
+/// bytes. `None` too for a file [`judge`] refuses for its values: the
+/// walk stops there, its later directories not seen.
 pub(crate) fn raw_data(
     len: u64,
     mut piece: impl FnMut(u64, u64) -> Option<Vec<u8>>,
@@ -287,8 +288,8 @@ pub(crate) fn raw_data(
         return None;
     }
     let mut images = Images::default();
-    walk(len, piece, Some(&mut images));
-    if images.gave_up {
+    let held = walk(len, MOST_VALUES, piece, Some(&mut images));
+    if images.gave_up || held.values > MOST_VALUES {
         return None;
     }
     let total = |pieces: &[(u64, u64)]| {
@@ -354,8 +355,15 @@ fn numbers_of(
 /// What rawler would hold of the file's directories; nothing for a
 /// file with no TIFF at its head and no RAF. With `images`, the images
 /// the chain and its sub-directories name are gathered into it too.
+///
+/// The walk ends once the values but the bulk ones come to more than
+/// `most`, which refuses the file whatever else it holds. A list of
+/// offsets is one of those values, counted before it is read, so the
+/// lists read of a file come to no more than `most` however many
+/// entries name them.
 fn walk(
     len: u64,
+    most: u64,
     mut piece: impl FnMut(u64, u64) -> Option<Vec<u8>>,
     mut images: Option<&mut Images>,
 ) -> Held {
@@ -464,6 +472,9 @@ fn walk(
                     held.bulk = held.bulk.saturating_add(alloc);
                 } else {
                     held.values = held.values.saturating_add(alloc);
+                    if held.values > most {
+                        return held;
+                    }
                 }
             }
             let entry_at = dir.at + 2 + i as u64 * 12;
@@ -774,7 +785,12 @@ pub(crate) mod tests {
         let holds = rawler_holds(&tiff);
         assert!(holds >= 200 * (256 << 10), "{holds}");
         assert!(holds > 150 * tiff.len() as u64, "{holds} of {}", tiff.len());
-        let held = walk(tiff.len() as u64, |at, n| slice(&tiff, at, n), None);
+        let held = walk(
+            tiff.len() as u64,
+            u64::MAX,
+            |at, n| slice(&tiff, at, n),
+            None,
+        );
         assert!(held.values >= 200 * (256 << 10), "{held:?} against {holds}");
         assert!(judge_bytes(&tiff).is_err());
     }
@@ -903,5 +919,38 @@ pub(crate) mod tests {
         tiff[400..412].fill(0);
         tiff[400..402].copy_from_slice(&100u16.to_le_bytes());
         assert!(judge_bytes(&tiff).is_ok());
+    }
+
+    /// A directory of many entries that all name one long list of
+    /// offsets: the walk that judges a file reads no more of it than the
+    /// budget it judges by, and does not read the list whole for each
+    /// entry before it says no.
+    #[test]
+    fn one_list_named_by_many_entries_does_not_outrun_the_budget() {
+        let (list_at, n) = (8192usize, 64u32 << 10);
+        let empty = list_at + n as usize * 4;
+        let mut tiff = a_tiff(1 << 20, &vec![(0x014a, 4, n, list_at as u32); 400]);
+        for at in (list_at..empty).step_by(4) {
+            tiff[at..at + 4].copy_from_slice(&(empty as u32).to_le_bytes());
+        }
+        let mut asked = 0;
+        let judged = judge(tiff.len() as u64, |at, n| {
+            asked += n;
+            slice(&tiff, at, n)
+        });
+        assert!(judged.is_err(), "{judged:?}");
+        assert!(
+            asked <= MOST_VALUES + tiff.len() as u64,
+            "{} MB read of a 1 MB file",
+            asked >> 20
+        );
+        // The walk that looks for the raw data stops there too.
+        let mut asked = 0;
+        let found = raw_data(tiff.len() as u64, |at, n| {
+            asked += n;
+            slice(&tiff, at, n)
+        });
+        assert_eq!(found, None);
+        assert!(asked <= MOST_VALUES + tiff.len() as u64, "{asked}");
     }
 }

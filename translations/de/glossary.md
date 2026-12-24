@@ -1,8 +1,7 @@
 # German (de) glossary for greycard's window
 
-This is the glossary of a draft translation. A native speaker has
-corrected some of its terms; corrections to it and to the catalog are
-welcome.
+A native speaker revised the catalog in December 2026 and corrected
+some of these terms; corrections to both are welcome.
 
 Source of the terms: the German Lightroom Classic (LrC) first, Capture
 One (C1) and darktable (dt) where LrC has none or they differ.
@@ -146,3 +145,21 @@ One (C1) and darktable (dt) where LrC has none or they differ.
 | Settings | Einstellungen | |
 | Keys | Tastenkürzel | |
 | Canvas | Hintergrund | LrC "Hintergrundfarbe" |
+
+## Drafted terms, December 2026
+
+No native speaker has read these yet, nor the entries marked `# draft` in
+the catalog.
+
+| English | German | Why / alternative |
+| --- | --- | --- |
+| Batch (export queue) | Satz | the catalog's word for the older "set"; "Stapel" is Stack |
+| Offline | offline | as the root's row says it |
+| Side strips / Top bar / Menu bar | Seitenleisten / Obere Leiste / Menüleiste | |
+| Readout | Messpunkt | alt. "Farbaufnahmepunkt" (Photoshop) |
+| Geotag | Geotaggen | alt. "mit GPS-Position versehen" |
+| Pin / Unpin (Compare) | Anheften / Lösen | |
+| Negative / Film base | Negativ / Filmbasis | alt. "Filmträger" |
+| Sample film base / sampled | Filmbasis aufnehmen / aufgenommen | as Sample and Pick; alt. "messen" |
+| Color negative / Black and white negative / Slide | Farbnegativ / Schwarzweißnegativ / Dia | |
+| Print film | Printfilm | alt. "Kopierfilm" |

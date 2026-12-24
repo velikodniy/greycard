@@ -55,6 +55,7 @@ pub mod image;
 pub mod kept;
 pub mod lut;
 pub mod merge;
+pub mod network;
 pub mod opcodes;
 pub mod output;
 pub mod picture;

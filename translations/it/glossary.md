@@ -17,9 +17,9 @@ editors' term when it differs.
   (Apple's and Microsoft's current Italian), never "Lei".
 - **Capitalization**: sentence case (Italian never title-cases). Source ALL
   CAPS section headings stay ALL CAPS.
-- **Keys**: Ctrl, Maiusc (Shift), Alt, Invio (Enter), Esc, Spazio (Space),
-  Canc (Delete), Tab, Backspace, Home, Fine (End). Key letters unchanged.
-  Key names inside the keys sheet's key column are data and stay.
+- **Keys**: key names stay as the keys sheet draws them (Ctrl, Shift, Alt,
+  Space, Enter, Esc, Tab), as docs/translating.md asks. Key letters
+  unchanged.
 - **Frame** (one photo): "foto", invariable, feminine ("{n} foto", "foto
   selezionata"). Short, and what Lightroom IT says.
 - **Loanwords kept**: raw, file, preset, look, JPEG, TIFF, DNG, flash, zoom,
@@ -132,3 +132,24 @@ editors' term when it differs.
 | Long edge | Lato lungo | LR IT |
 | Watermark | Filigrana | LR IT |
 | Color space / profile | Spazio colore / profilo | |
+
+## Drafted in December 2026
+
+Terms new to the catalog. Every entry drafted then carries a `# draft` comment.
+
+| English | Italian | Why / alternative |
+| --- | --- | --- |
+| Film (tab, section) / Film stock / Print film | Film / Emulsione / Pellicola da stampa | "Pellicola" is the filmstrip; alt. "Pellicola" for both. In a sentence the material is "pellicola". |
+| Halation / Bloom / Diffusion | Alone / Bloom / Diffusione | alt. "Halation" kept. |
+| Lens blur / Focus range / Boost | Sfocatura obiettivo / Intervallo fuoco / Rinforzo | the section title is SFOCATURA for the 16-character ceiling. |
+| Hot pixels / photosite | Pixel caldi / fotosito | alt. "Hot pixel". |
+| Film base | base della pellicola | |
+| Slide | Diapositiva | |
+| Merge | Unisci | LR IT. |
+| Job | operazione | the top bar's Operazioni. |
+| Batch (export queue) | gruppo | alt. "lotto"; "set" is the collection set. |
+| Geotag / track / position | Geolocalizza / traccia / posizione | alt. "Georeferenzia". |
+| Readout | lettura | |
+| Pinned, unpin (Compare) | fissata, sbloccare | |
+| Caption | Didascalia | LR IT. |
+| Offline | non in linea | |

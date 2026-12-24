@@ -26,10 +26,10 @@ noted.
 - **Inverted marks:** "¿...?" and "¡...!" wherever the source has a
   question or exclamation.
 - **Colon:** no space before it (unlike French): "Prueba: {}".
-- **Keys in prose:** Ctrl, Alt, Mayús (Shift), Supr (Delete), Retroceso
-  (Backspace), Intro (Enter), Esc, Tab, Inicio, Fin, flechas. A chord
-  built from the keys table is data and is not in the catalog. Where a
-  key name sits inside a string that may be compared, it stays English.
+- **Keys in prose:** key names stay as the keys sheet draws them (Ctrl,
+  Shift, Alt, Space, Enter, Esc, Tab), as docs/translating.md asks; the
+  arrows are "flechas". A chord built from the keys table is data and is
+  not in the catalog.
 - **Numbers and units** unchanged (EV, px, MB, %, K).
 - **Gender:** a frame is "foto" (feminine): "rechazada", "elegida",
   "importada(s)", "la foto abierta".
@@ -118,6 +118,27 @@ noted.
 | Strength (look) | Fuerza | "Intensidad" is Vibrance. |
 | Sync / Copy settings / Paste settings / Reset | Sincronizar / Copiar ajustes / Pegar ajustes / Restablecer | LR. |
 | Zoom "Fit" | Encajar | LR. |
+
+## Drafted in December 2026
+
+Terms new to the catalog. Every entry drafted then carries a `# draft` comment.
+
+| English | Spanish | Why / alternative |
+| --- | --- | --- |
+| Film (tab, section) / Film stock / Print film | Película / Emulsión / Película de copia | "Tipo de película" is the negative-or-slide choice, so the stock takes another word. |
+| Halation / Bloom / Diffusion | Halación / Resplandor / Difusión | alt. "Halo" for halation, "Bloom" kept. |
+| Lens blur / Focus range / Boost | Desenfoque de lente / Rango de enfoque / Refuerzo | LR "Desenfoque de lente"; the section title is DESENFOQUE for the 16-character ceiling. |
+| Hot pixels / photosite | Píxeles calientes / fotosito | |
+| Film base | base de la película | |
+| Slide | Diapositiva | |
+| Merge | Combinar | also "merge again". |
+| Job | tarea | the top bar's Tareas. |
+| Batch (export queue) | lote | |
+| Geotag / track / position | Geoetiquetar / trayecto / posición | alt. "track". |
+| Readout | lectura | |
+| Pinned, unpin (Compare) | fijada, soltar | |
+| Caption | Pie de foto | LR. |
+| Offline | sin conexión | |
 
 ## The debatable ones
 

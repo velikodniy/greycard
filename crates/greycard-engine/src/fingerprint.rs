@@ -307,6 +307,7 @@ mod tests {
             read_position: false,
             seed_blend: false,
             ours: None,
+            ours_beside: Vec::new(),
             out: source.with_extension("jpg"),
             moved_from: None,
         }

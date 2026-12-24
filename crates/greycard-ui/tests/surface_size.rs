@@ -126,3 +126,17 @@ fn the_surface_is_the_size_of_the_window_at_every_scale() {
         }
     }
 }
+
+/// A surface is never asked for past the device's largest texture
+/// (issue 839, whose size the first is), and is the window's own size
+/// up to it.
+#[test]
+fn the_surface_is_held_to_the_largest_texture() {
+    use i_slint_renderer_femtovg::wgpu::within_limit;
+    assert_eq!(within_limit((20362, 10879), 16384), (16384, 10879));
+    assert_eq!(within_limit((10879, 20362), 16384), (10879, 16384));
+    assert_eq!(within_limit((40000, 40000), 8192), (8192, 8192));
+    for size in [(1, 1), (959, 960), (3840, 2160), (16384, 16384)] {
+        assert_eq!(within_limit(size, 16384), size);
+    }
+}

@@ -22,6 +22,7 @@ fn a_rename_writes_no_newer_build_s_sidecar() {
     let frame = JobFrame {
         path: raw,
         memory: None,
+        unsaved: false,
     };
     let stop = AtomicBool::new(false);
     assert!(matches!(
@@ -1106,6 +1107,7 @@ fn a_late_write_after_a_stop_is_taken_and_holds_the_next_rename() {
     let frame = |st: &State| JobFrame {
         path: files[1].clone(),
         memory: Some(st.sidecars[1].clone()),
+        unsaved: false,
     };
     let stopped = one(
         frame(&state.borrow()),
@@ -1428,4 +1430,77 @@ fn land_sidecars(n: usize, run: usize) -> std::time::Duration {
     STORE.with(|s| *s.borrow_mut() = None);
     crate::testing::remove_scratch(state, &dir);
     took
+}
+
+/// A frame given the look by an edit that would not save, its file
+/// still the one from before: the rename keeps the edit, under the new
+/// name, and does not read the old file over it.
+#[test]
+fn a_rename_keeps_an_edit_that_failed_to_save() {
+    let dir = scratch("unsaved");
+    let store = store_of(&dir);
+    let (app, state, files) = two_on_neon(&dir, &store);
+    {
+        let mut st = state.borrow_mut();
+        // On disk, frame 1 is as it was before the look.
+        let mut before = Sidecar::default();
+        before.record(exposed(0.25));
+        before.save(&files[1]).unwrap();
+        st.sidecars[1] = Sidecar::load_as_file(&files[1]).unwrap().unwrap();
+        let mut edit = exposed(1.5);
+        edit.look_lut = named("Neon");
+        st.sidecars[1].record(edit);
+        // A rating's save, with its XMP still to write.
+        st.window.xmp_sidecars = true;
+        st.sidecars[1].meta.rating = 3;
+        crate::panel::saves::xmp_not_written(&mut st, 1);
+        crate::sidecars::failed(&mut st, &files[1], crate::sidecars::Why::Other);
+    }
+    answer(&state, &app, "Glow");
+    run_sent(&state, &app);
+    let xmp = std::fs::read_to_string(files[1].with_extension("xmp")).unwrap();
+    assert!(xmp.contains("<xmp:Rating>3</xmp:Rating>"), "{xmp}");
+    let st = state.borrow();
+    let edit = st.sidecars[1].current();
+    assert_eq!(edit.light.exposure, 1.5, "the edit in the window");
+    assert_eq!(edit.look_lut, named("Glow"));
+    drop(st);
+    let on_disk = Sidecar::load_as_file(&files[1]).unwrap().unwrap();
+    assert_eq!(on_disk.current().light.exposure, 1.5, "and on disk");
+    assert_eq!(on_disk.current().look_lut, named("Glow"));
+    assert!(state.borrow().work.unsaved.edits.is_empty());
+    STORE.with(|s| *s.borrow_mut() = None);
+    crate::testing::remove_scratch(state, &dir);
+}
+
+/// The same where the save fails again (a folder has the sidecar's
+/// name): the window keeps its edit under the old name, still not
+/// saved, and the old name's files stay for it.
+#[test]
+fn a_rename_that_cannot_save_an_unsaved_edit_leaves_it_in_the_window() {
+    let dir = scratch("unsaved-still");
+    let store = store_of(&dir);
+    let (app, state, files) = two_on_neon(&dir, &store);
+    {
+        let mut st = state.borrow_mut();
+        let gcd = Sidecar::path_for(&files[1]);
+        std::fs::remove_file(&gcd).unwrap();
+        std::fs::create_dir(&gcd).unwrap();
+        std::fs::write(gcd.join("held"), b"").unwrap();
+        let mut edit = exposed(1.5);
+        edit.look_lut = named("Neon");
+        st.sidecars[1].record(edit);
+        crate::sidecars::failed(&mut st, &files[1], crate::sidecars::Why::Other);
+    }
+    answer(&state, &app, "Glow");
+    run_sent(&state, &app);
+    let st = state.borrow();
+    let edit = st.sidecars[1].current();
+    assert_eq!(edit.light.exposure, 1.5);
+    assert_eq!(edit.look_lut, named("Neon"));
+    assert!(st.work.unsaved.edits.contains(&files[1]));
+    assert!(store.join("Neon.cube").exists(), "{}", app.get_status());
+    drop(st);
+    STORE.with(|s| *s.borrow_mut() = None);
+    crate::testing::remove_scratch(state, &dir);
 }

@@ -693,7 +693,7 @@ struct SavedCount {
 }
 
 fn saved_count(path: &Path) -> u64 {
-    std::fs::read(path)
+    Sidecar::bytes_at(path)
         .ok()
         .and_then(|bytes| serde_json::from_slice::<SavedCount>(&bytes).ok())
         .map_or(0, |s| s.saved)
@@ -704,14 +704,25 @@ pub const SIDECAR_FOLDER: &str = ".greycard";
 
 /// Whether a look's error says the file is not there: not found, a
 /// folder on its way that is a file, or a name too long for any file
-/// to have.
+/// to have. Windows has errors of its own for a drive letter, a server,
+/// or a share that is not there, which std calls "not found" too: they
+/// say nothing of the file.
 pub fn looked_not_there(e: &std::io::Error) -> bool {
-    matches!(
-        e.kind(),
-        std::io::ErrorKind::NotFound
-            | std::io::ErrorKind::NotADirectory
-            | std::io::ErrorKind::InvalidFilename
-    )
+    not_there(e.kind(), e.raw_os_error(), cfg!(windows))
+}
+
+/// [`looked_not_there`] of an error's kind and number, on Windows or
+/// not, so a test can ask it as Windows would.
+fn not_there(kind: std::io::ErrorKind, code: Option<i32>, windows: bool) -> bool {
+    // ERROR_INVALID_DRIVE, ERROR_BAD_NETPATH, and ERROR_BAD_NET_NAME.
+    let away = windows && matches!(code, Some(15 | 53 | 67));
+    !away
+        && matches!(
+            kind,
+            std::io::ErrorKind::NotFound
+                | std::io::ErrorKind::NotADirectory
+                | std::io::ErrorKind::InvalidFilename
+        )
 }
 
 impl Sidecar {
@@ -894,6 +905,15 @@ impl Sidecar {
         Self::read(path, &Self::start_of(&frame))
     }
 
+    /// The bytes of the sidecar at `path`, a `.gcd` or a copy kept of
+    /// one: only a regular file of at most [`checked::READ_MOST`] bytes
+    /// is read, and anything else is an error at once. A pipe in the
+    /// sidecar's place would hold the reader for good, and a device
+    /// fill the memory.
+    pub fn bytes_at(path: &Path) -> std::io::Result<Vec<u8>> {
+        greycard_core::fs::read_regular(path, checked::READ_MOST)
+    }
+
     /// The sidecar at `path`, the file itself and not the frame's:
     /// for a copy found elsewhere, on an archive. Every state of every
     /// version is brought up to the current schema; a state with no id
@@ -902,6 +922,7 @@ impl Sidecar {
     /// time gets the file's ([`Self::pin_times`]); and the meta and the
     /// turn as read are kept to stamp their times against at the next
     /// save. A line nobody developed is started at `start` (§724).
+    /// Read as [`Self::bytes_at`] reads it.
     pub fn read(path: &Path, start: &Edit) -> Result<Self> {
         // Before the read: a write landing between the two leaves a stat
         // older than the bytes, which the next checked save takes for a
@@ -912,7 +933,8 @@ impl Sidecar {
             .and_then(|m| m.modified().ok())
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_secs());
-        let json = std::fs::read_to_string(path)?;
+        let json = String::from_utf8(Self::bytes_at(path)?)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
         let mut sidecar = Self::from_json(&json, start)?;
         sidecar.modified = modified;
         sidecar.fill_ids();
@@ -1050,17 +1072,6 @@ impl Sidecar {
     /// [`Line::record_export`] on version 0.
     pub fn record_export(&mut self, edit: &Edit, exported: Exported) -> bool {
         self.line.record_export(edit, exported)
-    }
-
-    /// [`Line::exports_for_path`] on `version` (none for version 0).
-    pub fn exports_for<'a>(
-        &'a self,
-        version: Option<&str>,
-        path: &'a Path,
-    ) -> impl Iterator<Item = &'a Exported> + 'a {
-        self.line(version)
-            .into_iter()
-            .flat_map(move |line| line.exports_for_path(path))
     }
 
     /// [`Line::record_handed`] on version 0.
@@ -1613,6 +1624,7 @@ impl Sidecar {
             Self::folder_made_once(shoot)?;
         }
         let text = self.to_json();
+        checked::say_long(&path, text.len());
         let mut staged = match Staged::write(&path, text.as_bytes()) {
             // The folder went since this run made it: made again, once.
             Err(e) if e.kind() == std::io::ErrorKind::NotFound && shoot.is_some() => {
@@ -1726,6 +1738,7 @@ impl Sidecar {
             Self::folder_under(shoot)?;
         }
         let text = self.to_json();
+        checked::say_long(path, text.len());
         let staged = Staged::write(path, text.as_bytes())?;
         let stat = staged.stat().ok();
         staged.commit()?;
@@ -1808,7 +1821,7 @@ pub enum Settled {
 fn by_newer_build(path: &Path) -> bool {
     use std::io::Read;
     let mut head = [0u8; 256];
-    let Ok(n) = std::fs::File::open(path).and_then(|mut f| f.read(&mut head)) else {
+    let Ok(n) = greycard_core::fs::open_regular(path).and_then(|mut f| f.read(&mut head)) else {
         return false;
     };
     let head = String::from_utf8_lossy(&head[..n]);
@@ -1859,7 +1872,7 @@ impl Sidecar {
     }
 
     fn copy_is_read(path: &Path) -> CopyIs {
-        let Ok(bytes) = std::fs::read(path) else {
+        let Ok(bytes) = Self::bytes_at(path) else {
             return CopyIs::Kept;
         };
         match Self::read_as_file(path) {
@@ -2098,6 +2111,25 @@ impl Staged {
         self.done = true;
         Ok(())
     }
+
+    /// [`Self::commit`] onto a name nothing is at: an error of kind
+    /// `AlreadyExists` when a file came there first, which stays as it
+    /// is ([`crate::rename_noreplace`]), and the temporary one goes.
+    pub fn commit_new(mut self) -> std::io::Result<()> {
+        let renamed = greycard_core::fs::when_let_go(
+            || crate::rename_noreplace(&self.temp, &self.path).map(drop),
+            &self.path,
+        );
+        greycard_core::kept::forget(&self.temp);
+        greycard_core::kept::forget(&self.path);
+        if let Err(e) = &renamed
+            && e.kind() != std::io::ErrorKind::AlreadyExists
+        {
+            log::warn!("{}", failed_words(Step::Rename, &self.temp, &self.path, e));
+        }
+        self.done = renamed.is_ok();
+        renamed
+    }
 }
 
 impl Drop for Staged {
@@ -2288,6 +2320,20 @@ mod tests {
     use crate::testing::scratch;
     use crate::{Adjustment, Snapshot, geometry, preset};
 
+    /// Windows' errors for a drive or a share that went, which std calls
+    /// "not found", are not a file not there; its plain one is, and the
+    /// same numbers elsewhere are other errors.
+    #[test]
+    fn a_share_gone_is_not_a_file_not_there() {
+        use std::io::ErrorKind::NotFound;
+        for code in [15, 53, 67] {
+            assert!(!not_there(NotFound, Some(code), true), "{code}");
+        }
+        assert!(not_there(NotFound, Some(2), true));
+        assert!(not_there(NotFound, Some(2), false));
+        assert!(not_there(NotFound, None, true));
+    }
+
     /// A staged write's temporary name is hidden and never AppleDouble's
     /// `._`, a name starting with `_` included; this build's and the one
     /// before it both read as a write on its way.
@@ -2352,6 +2398,17 @@ mod tests {
         // A rename over a folder that holds a file fails at the rename.
         let target = dir.join("b.CR3.gcd");
         std::fs::create_dir_all(target.join("inside")).unwrap();
+        // Onto a name taken since: the file there stays, and only it.
+        let taken = target.with_file_name("taken");
+        let staged = Staged::write(&taken, b"ours").unwrap();
+        let temp = staged.temp().to_path_buf();
+        std::fs::write(&taken, b"theirs").unwrap();
+        let e = staged.commit_new().unwrap_err();
+        assert_eq!(e.kind(), std::io::ErrorKind::AlreadyExists);
+        assert_eq!(std::fs::read(&taken).unwrap(), b"theirs");
+        assert!(!temp.exists());
+        std::fs::remove_file(&taken).unwrap();
+
         let staged = Staged::write(&target, b"{}").unwrap();
         let temp = staged.temp().to_path_buf();
         let e = staged.commit().unwrap_err();

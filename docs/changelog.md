@@ -25,6 +25,50 @@ design note behind it.
 
 - A focus stack of 45 MP frames takes 3.5–9% less time, with the same merged result. Thanks to @Ragua1 (PR 879, [§1023](https://github.com/jessolmstead/greycard/blob/master/docs/notes/1023-the-phase-refinements-score-on-the-fits-planes.md))!
 
+## 0.15.1
+
+### Interface
+
+- Every translation now covers the whole window; text no native speaker has read yet is marked as a draft in its catalog for review.
+- On Windows, moving the window between monitors at different scales no longer makes it grow until the editor ends ([§1030](https://github.com/jessolmstead/greycard/blob/master/docs/notes/1030-a-window-moved-between-two-scales.md)).
+- - Under Last used, a crop turned to Portrait against the frame now opens that way on the next frames. Thanks to @christianheussy (PR 900, [§1033](https://github.com/jessolmstead/greycard/blob/master/docs/notes/1033-last-used-keeps-portrait.md))!
+- - The Info card shows the camera's picture style or film simulation under the camera and lens. Thanks to @aviyn (PR 915, [§1034](https://github.com/jessolmstead/greycard/blob/master/docs/notes/1034-the-cameras-style-on-the-info-card.md))!
+
+### Develop
+
+- A sidecar or preset holding a brush or repair point far off the picture no longer freezes the window or an export ([§1025](https://github.com/jessolmstead/greycard/blob/master/docs/notes/1025-bounds-on-a-stroke-from-a-file.md)).
+- Holding **Space** and dragging pans the picture in Crop, as it does with the other tools, and a held key no longer repeats a button.
+- **Show mask** stays off once it is turned off: a slider crossing neutral, a reset, or a learned mask finishing no longer brings the red back ([§1026](https://github.com/jessolmstead/greycard/blob/master/docs/notes/1026-show-mask-stays-off.md)).
+- A generative fill checks the graphics card's free memory before loading each model, and steps down or stops with a message where it used to crash ([§1027](https://github.com/jessolmstead/greycard/blob/master/docs/notes/1027-the-cards-memory-asked-before-each-load.md)).
+- A Fast fill on a nearly full graphics card that reports its free memory runs on the processor where it used to crash ([§1029](https://github.com/jessolmstead/greycard/blob/master/docs/notes/1029-lama-asks-the-card-too.md)).
+- - On the CPU, the profiled denoise's wavelets take over a quarter less time, and the non-local means 4 to 8.5% less. Thanks to @Ragua1 (PR 912, [§1035](https://github.com/jessolmstead/greycard/blob/master/docs/notes/1035-the-denoise-loops-in-avx2.md))!
+
+### Library
+
+- A folder whose drive was not connected at launch comes back within seconds of the drive being connected, without a click (issue 877).
+- On Windows, opening a folder whose collections name a network path outside the library no longer contacts that server ([§1028](https://github.com/jessolmstead/greycard/blob/master/docs/notes/1028-a-path-in-an-opened-folder.md)).
+- A rating whose XMP could not be written is written to it at the photo's next save, not left stale.
+- Renaming a look no longer throws away the edit of a photo that could not be saved before.
+- An edit made while a photo is moving is kept when you leave its folder and come back.
+- A reject moves to the rejects folder together with all its sidecars, or stays where it is.
+- A frame moved or deleted while the library is busy no longer stays listed in the folder it left.
+- A damaged TIFF or DNG that names one list many times is refused at once, not after minutes.
+- A JPEG or PNG with megabytes of padding at its start no longer holds up a folder's thumbnails.
+- A pipe or device where a sidecar should be is refused at once, and no longer hangs the folder.
+- A Lightroom catalog holding a text that inflates without end no longer fills the memory.
+- A Lightroom catalog whose keywords or collection sets loop back on themselves no longer hangs the import.
+- - A frame no longer disappears from the library when its disk fails to answer for it once during a scan.
+- - `greycard library index --prune` now keeps the frames of a folder that isn't there, such as an unplugged drive's.
+- - A rating or an edit made while a delete runs is saved if the delete fails and the frame stays. Thanks to @Bokehlicious (PR 894, [§1032](https://github.com/jessolmstead/greycard/blob/master/docs/notes/1032-edits-made-while-a-delete-fails.md))!
+- - A photo imported under the name of a deleted one no longer opens with that photo's edit and rating, when the library remembers it.
+
+### Export
+
+- Exports from the queue and the command line no longer write over a file greycard did not make, and **Keep both** always adds a new file ([§1024](https://github.com/jessolmstead/greycard/blob/master/docs/notes/1024-an-export-writes-over-only-what-it-made.md)).
+- An export no longer writes through a link found at its name: the link counts as a file greycard did not make, and **Overwrite** replaces the link itself ([§1028](https://github.com/jessolmstead/greycard/blob/master/docs/notes/1028-a-path-in-an-opened-folder.md)).
+- - A command-line export now reports a frame whose sidecar can't be read as failed, instead of exporting it undeveloped.
+- - `greycard develop --on-exists overwrite` no longer writes over the file it is developing. Thanks to @Bokehlicious (PR 907, [§1031](https://github.com/jessolmstead/greycard/blob/master/docs/notes/1031-a-develop-is-never-written-over-its-source.md))!
+
 ## 0.15.0, 2026-12-22
 
 The biggest and most anticipated release of greycard yet. The interface

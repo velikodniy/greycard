@@ -27,6 +27,10 @@ use greycard_edit::meta::{Flag, Label, Meta};
 use greycard_edit::{Placement, Sidecar};
 use greycard_edit_io::pp3;
 
+/// The most of a profile beside a frame read: RawTherapee writes some
+/// tens of KB, as much as an XMP beside a frame is read to.
+const PROFILE_MOST: u64 = 64 << 20;
+
 pub use crate::lightroom_catalog::Voice;
 
 /// What the import is asked to do.
@@ -753,7 +757,7 @@ fn import_frame(file: &Path, options: &Options, stems: &mut RawStems) -> Option<
         report.fate = Fate::Unreadable(why);
         Some(report)
     };
-    let text = match std::fs::read(&profile) {
+    let text = match greycard_core::fs::read_regular(&profile, PROFILE_MOST) {
         Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
         Err(e) => return unreadable(report, format!("{}: {e}", profile.display())),
     };
@@ -1164,6 +1168,31 @@ Enabled=true
         // Not offered for either: one will not read, and one has come in
         // (its meta and a state).
         assert_eq!(waiting_in(&dir), 0);
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// A profile past the most read is that frame's line too, told by its
+    /// size. Sparse, so no 64 MB is written.
+    #[test]
+    fn a_profile_past_the_most_read_is_that_frame_s_line() {
+        let dir = scratch("pp3-most");
+        for n in ["IMG_0001.CR3", "IMG_0002.CR3"] {
+            std::fs::write(dir.join(n), b"").unwrap();
+            std::fs::write(dir.join(format!("{n}.pp3")), PROFILE).unwrap();
+        }
+        let large = std::fs::File::options()
+            .write(true)
+            .open(dir.join("IMG_0001.CR3.pp3"))
+            .unwrap();
+        large.set_len(PROFILE_MOST + 1).unwrap();
+        drop(large);
+        let report = import(
+            std::slice::from_ref(&dir.to_path_buf()),
+            &write(true, false),
+        )
+        .unwrap();
+        assert!(matches!(&report.profiled[0].fate, Fate::Unreadable(_)));
+        assert_eq!(report.profiled[1].fate, Fate::Wrote);
         greycard_core::testing::remove_dir_retry(&dir);
     }
 

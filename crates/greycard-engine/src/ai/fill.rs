@@ -314,7 +314,7 @@ pub(crate) fn past_four(window: Window) -> bool {
 
 /// The noise seed of a patch's variation: its id and its seed, so two
 /// patches at seed 0 do not share their noise.
-fn remove_seed(patch: &Patch) -> u64 {
+pub(super) fn remove_seed(patch: &Patch) -> u64 {
     (patch.id << 32) ^ u64::from(patch.seed)
 }
 
@@ -495,9 +495,21 @@ impl Ai {
         }
     }
 
+    /// Whether a test loads the remove's graphs
+    /// ([`Remove::loading_by_test`]): its removals run, with no model.
+    #[cfg(any(test, feature = "testing"))]
+    fn loads_by_test(&self) -> bool {
+        self.remove.as_ref().is_some_and(Remove::loads_by_test)
+    }
+
     /// Whether no fill can run in this process: no ONNX Runtime can be
     /// had (a test's fills, made with no model, run anyway).
     pub fn runtime_off(&self) -> bool {
+        // A test's LaMa loads no model.
+        #[cfg(any(test, feature = "testing"))]
+        if greycard_ai::fill::loads_by_test() {
+            return false;
+        }
         !self.fills_by_test() && greycard_ai::runtime::status().is_err()
     }
 
@@ -821,9 +833,13 @@ impl Ai {
         image: &WorkingImage,
     ) -> Result<Engine, NoFill> {
         let (window, depth) = self.window_of(patch, region, image);
-        // Made with no model, by LaMa's name ([`Ai::held_to_card`]).
+        // Made with no model, by LaMa's name ([`Ai::held_to_card`]), but
+        // where the test loads the remove's graphs.
         #[cfg(any(test, feature = "testing"))]
         if self.fill_by_test.is_some() {
+            if self.loads_by_test() && self.held_to_card(patch, window, Engine::Remove) {
+                return Ok(Engine::Remove);
+            }
             return Ok(Engine::Lama);
         }
         let has = |m: &Model| self.store.as_ref().is_some_and(|s| s.have(m));
@@ -1131,30 +1147,18 @@ impl Ai {
         // the window lent for it stays lent across the removals after it
         // until the worker ends the loan ([`Ai::end_window_loan`]).
         let removal = self.held_to_card(patch, window, engine);
+        // Read before the ask, which takes it.
+        let last = self.last_ask_at_1024(patch, window);
         let side = if removal {
             // Past four times the remove's side, a card short of it now
             // leaves the fill LaMa's, as it was before the remove took
             // such windows: nothing refused, nothing said short.
-            let said = (
-                self.short.clone(),
-                self.fill_short,
-                self.short_failed,
-                self.short_figures,
-                self.hit_short,
-                self.short_ours,
-            );
+            let said = self.shorts_said();
             let side = match self.room_for_remove(patch, window) {
                 Ok(side) => side,
                 Err(why) if past_four(window) => {
                     // An export's patience is not spent on it either.
-                    (
-                        self.short,
-                        self.fill_short,
-                        self.short_failed,
-                        self.short_figures,
-                        self.hit_short,
-                        self.short_ours,
-                    ) = said;
+                    self.say_shorts(said);
                     self.refused.remove(&patch.id);
                     self.short_at_1024.remove(&patch.id);
                     tracing::info!(
@@ -1176,7 +1180,7 @@ impl Ai {
         // Below the size its window asks, a removal is less than another
         // card would make: so said wherever it is kept. A fill not held
         // to the card runs at the largest.
-        let lesser = side
+        let mut lesser = side
             < greycard_ai::remove::run_size(window.width, window.height)
                 .unwrap_or(greycard_ai::remove::MAX);
         self.stepped_down |= lesser;
@@ -1205,7 +1209,7 @@ impl Ai {
             self.fit_removal(patch, side);
         }
         #[cfg(any(test, feature = "testing"))]
-        if let Some(v) = self.fill_by_test {
+        if let Some(v) = self.fill_by_test.filter(|_| engine != Engine::Remove) {
             if v < 0.0 {
                 return Err(NoFill::Failed("the model would not load".into()));
             }
@@ -1221,18 +1225,6 @@ impl Ai {
         let store = self.store.clone().expect("a store, asked above");
         if self.providers.is_empty() {
             self.providers = Provider::available();
-        }
-        match engine {
-            Engine::Lama if self.fill.is_none() => match Fill::load(&store, &self.providers) {
-                Ok(f) => self.fill = Some(f),
-                Err(e) => {
-                    // The worker warns, with the patch's name.
-                    tracing::debug!("fill model: {e}");
-                    return Err(NoFill::Failed(e.to_string()));
-                }
-            },
-            // The remove was loaded and fitted above.
-            _ => {}
         }
         let Window {
             x: wx,
@@ -1301,6 +1293,18 @@ impl Ai {
                         patch.name(),
                         greycard_ai::remove::MAX
                     );
+                }
+                // The card is asked right before the load and the run.
+                let on = self.lama_room(greycard_ai::fill::tile_pixels(ww, wh, lama_depth));
+                if self.fill.is_none() {
+                    match Fill::load(&store, &on) {
+                        Ok(f) => self.fill = Some(f),
+                        Err(e) => {
+                            // The worker warns, with the patch's name.
+                            tracing::debug!("fill model: {e}");
+                            return Err(NoFill::Failed(e.to_string()));
+                        }
+                    }
                 }
                 let fill = self.fill.as_mut().expect("LaMa, loaded above");
                 let made = match fill.fill_window(&input, &hole, lama_depth) {
@@ -1374,19 +1378,36 @@ impl Ai {
                     }
                     return Err(self.remember_failure(patch, window, size, e.to_string()));
                 }
-                let made = remove.remove_window_at(&input, &hole, remove_seed(patch), side, told);
+                let said = self.shorts_said();
+                let made = self.run_removal(patch, window, (side, last), (&input, &hole), told);
                 // Whether its context outlived it, for the next removal.
                 self.note_context();
                 let made = match made {
-                    Ok(f) => f,
+                    Ok((f, at)) => {
+                        lesser |= at < side;
+                        f
+                    }
                     Err(e) => {
                         tracing::debug!("remove: {e}");
+                        let short = matches!(e, greycard_ai::runtime::Error::Short(_));
                         if past_four(window) {
+                            // Not refused, as where the card was short
+                            // of it before it began.
+                            if short {
+                                self.say_shorts(said);
+                                self.refused.remove(&patch.id);
+                                self.short_at_1024.remove(&patch.id);
+                            }
                             tracing::info!(
                                 "fill {}: the remove failed ({e}); LaMa's, as before the remove took such windows",
                                 patch.name()
                             );
                             return self.lama_instead(patch, region, image, window, told);
+                        }
+                        // Refused for the card's memory, it is asked for
+                        // again, as one refused before it began is.
+                        if short {
+                            return Err(NoFill::Failed(e.to_string()));
                         }
                         return Err(self.remember_failure(patch, window, size, e.to_string()));
                     }

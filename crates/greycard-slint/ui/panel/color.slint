@@ -498,9 +498,8 @@ export component BlackWhiteSection inherits Section {
     Segmented {
         // The panel's Tab is the window's: no stop here.
         tab-stop: false;
-        // Spoken by a screen reader: the black and white's row of
-        // color filters
-        name: @tr("Filter");
+        // Spoken by a screen reader: black and white's color filters
+        name: @tr("lens filter" => "Filter");
         options: ["None", "Red", "Orange", "Yellow", "Green", "Blue"];
         // Black & white: the color filters, None for no filter
         labels: [@tr("None"), @tr("Red"), @tr("Orange"), @tr("Yellow"), @tr("Green"), @tr("Blue")];

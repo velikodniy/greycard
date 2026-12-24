@@ -2993,6 +2993,7 @@ fn follow_paths(st: &mut State, was: &Path, to: &Path) {
                 crop_turn: _,
                 crop_start: _,
                 crop_last: _,
+                crop_last_portrait: _,
                 crop_start_due: _,
                 fill_choice: _,
                 target: _,

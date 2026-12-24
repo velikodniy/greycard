@@ -2707,3 +2707,104 @@ fn a_raw_moved_into_a_day_left_out_at_import_is_not_copied_and_said() {
     assert_eq!((report.frames, report.left_by_day), (1, None));
     greycard_render::testing::remove_dir_retry(&root);
 }
+
+/// A destination whose picture was deleted by hand and its sidecar left,
+/// rated 5, and a card with one frame of that name: `now` on the card,
+/// `was` in the library at the destination, if it is given. The import's
+/// report, whether the frame has the plain name, and the rating it
+/// opens with.
+fn onto_a_sidecar_left(
+    now: &[u8],
+    was: Option<&[u8]>,
+    placement: Placement,
+    before: impl FnOnce(&mut greycard_library::Library, &Path),
+) -> (Report, bool, u8) {
+    use greycard_edit::Sidecar;
+    let root = dir("leftover");
+    let card = root.join("card/DCIM");
+    write(&card.join("IMG_0001.CR3"), now);
+    let dest = root.join("dest");
+    std::fs::create_dir_all(&dest).unwrap();
+    let raw = dest.join("IMG_0001.CR3");
+    let mut old = Sidecar::default();
+    old.meta.rating = 5;
+    old.save_unchecked(&raw, placement).unwrap();
+    let mut o = options(&card, &dest);
+    if let Some(was) = was {
+        write(&raw, was);
+        let db = root.join("library.sqlite");
+        let mut lib = greycard_library::Library::open(&db).unwrap();
+        lib.index_folder(&dest, &mut |_| {}).unwrap();
+        std::fs::remove_file(&raw).unwrap();
+        assert!(lib.by_path(&raw).unwrap().is_some());
+        before(&mut lib, &raw);
+        o.library = Some(db);
+    }
+    let r = go(&o);
+    let landed = all(&dest)
+        .into_iter()
+        .find(|f| f.extension().is_some_and(|x| x == "CR3"))
+        .expect("the frame landed");
+    let rating = Sidecar::load_as_file(&landed)
+        .unwrap()
+        .map_or(0, |s| s.meta.rating);
+    let plain = landed.file_name() == raw.file_name();
+    greycard_render::testing::remove_dir_retry(&root);
+    (r, plain, rating)
+}
+
+/// A name the library knows another picture had, of the same size or
+/// not, is not given to a new frame while that one's sidecar is there:
+/// it would open with the old one's edit and rating.
+#[test]
+fn an_import_does_not_take_on_another_pictures_edit() {
+    for placement in [Placement::Folder, Placement::Beside] {
+        for was in [&b"the old one"[..], b"an older, longer one"] {
+            let (r, plain, rating) =
+                onto_a_sidecar_left(b"a new frame", Some(was), placement, |_, _| {});
+            assert_eq!((r.frames, r.renamed), (1, 1), "{r:?}");
+            assert_eq!((plain, rating), (false, 0), "{placement:?}");
+        }
+    }
+}
+
+/// The same picture imported again after its raw was deleted takes its
+/// own name back, and its edit.
+#[test]
+fn a_picture_imported_again_has_its_name_and_edit_back() {
+    let (r, plain, rating) = onto_a_sidecar_left(
+        b"the frame",
+        Some(b"the frame"),
+        Placement::Folder,
+        |_, _| {},
+    );
+    assert_eq!((r.frames, r.renamed), (1, 0), "{r:?}");
+    assert_eq!((plain, rating), (true, 5));
+}
+
+/// With no library to ask, a sidecar without its picture is taken for
+/// the frame's own: sidecars restored first, then the card.
+#[test]
+fn with_no_library_a_frame_takes_the_sidecar_of_its_name() {
+    let (r, plain, rating) = onto_a_sidecar_left(b"the frame", None, Placement::Folder, |_, _| {});
+    assert_eq!((r.frames, r.renamed), (1, 0), "{r:?}");
+    assert_eq!((plain, rating), (true, 5));
+}
+
+/// The same with a library that has forgotten the picture.
+#[test]
+fn a_picture_the_library_forgot_takes_the_sidecar_of_its_name() {
+    let (r, plain, rating) = onto_a_sidecar_left(
+        b"a new frame",
+        Some(b"the old one"),
+        Placement::Folder,
+        |lib, raw| {
+            lib.index_folder(raw.parent().unwrap(), &mut |_| {})
+                .unwrap();
+            assert_eq!(lib.prune_missing().unwrap(), 1);
+            assert!(lib.by_path(raw).unwrap().is_none());
+        },
+    );
+    assert_eq!((r.frames, r.renamed), (1, 0), "{r:?}");
+    assert_eq!((plain, rating), (true, 5));
+}

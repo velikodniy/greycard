@@ -318,15 +318,27 @@ pub fn raw_on_disk(jpeg: &Path) -> Option<PathBuf> {
         return None;
     }
     let dir = jpeg.parent().unwrap_or(Path::new(""));
-    let stems: HashSet<String> = stem_key(jpeg).into_iter().collect();
+    raws_in(dir, std::iter::once(jpeg)).remove(jpeg)
+}
+
+/// Camera JPEGs and the raws they open, from one listing of `dir` for
+/// all the requested stems. As with a single JPEG, match the name on
+/// disk exactly, even though pairing itself ignores case.
+pub(crate) fn raws_in<'a>(
+    dir: &Path,
+    jpegs: impl Iterator<Item = &'a Path>,
+) -> HashMap<PathBuf, PathBuf> {
+    let stems = jpegs.filter_map(stem_key).collect();
     let near = near(dir, &stems);
-    let me = near
-        .iter()
-        .position(|p| p.file_name() == jpeg.file_name())?;
     pairs_in(&near)
         .into_iter()
-        .find(|&(_, j)| j == me)
-        .map(|(r, _)| near[r].clone())
+        .map(|(r, j)| (near[j].clone(), near[r].clone()))
+        .collect()
+}
+
+#[cfg(test)]
+thread_local! {
+    static LISTINGS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// The files in `dir` (spelled as given, "" for the working folder)
@@ -338,6 +350,8 @@ fn near(dir: &Path, stems: &HashSet<String>) -> Vec<PathBuf> {
     } else {
         dir
     };
+    #[cfg(test)]
+    LISTINGS.set(LISTINGS.get() + 1);
     let Ok(entries) = std::fs::read_dir(read) else {
         return Vec::new();
     };
@@ -656,6 +670,59 @@ mod tests {
                 (dir.join("A.CR3"), vec![dir.join("a.jpg")]),
             ]
         );
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// Opening a selection needs the raw for each camera JPEG, not a
+    /// fresh walk of its folder for every JPEG and every raw.
+    #[test]
+    fn a_selection_looks_for_raws_once_per_folder() {
+        use crate::files::list_paths;
+        use greycard_core::testing::exports;
+        let dir = crate::index::tests::scratch("selection-pairs");
+        let other = dir.join("other");
+        std::fs::create_dir(&other).unwrap();
+        for name in [
+            "A.jpg",
+            "a.CR3",
+            "A.dng",
+            "B.JPG",
+            "B.NEF",
+            "B.JPG.gcd",
+            "C.CR3",
+            "other/A.jpg",
+            "other/A.ARW",
+        ] {
+            std::fs::write(dir.join(name), b"").unwrap();
+        }
+        exports::write_later(&dir.join("C.jpg"), &exports::marked_jpeg("C.CR3"));
+        let selected = [
+            "B.JPG.gcd",
+            "other/A.jpg",
+            "A.jpg",
+            "B.NEF",
+            "C.jpg",
+            "A.jpg",
+        ]
+        .map(|n| dir.join(n));
+        LISTINGS.set(0);
+        let (files, refused) = list_paths(&selected, false);
+        assert!(refused.is_empty());
+        assert_eq!(
+            files,
+            ["B.NEF", "other/A.ARW", "a.CR3", "C.jpg"].map(|n| dir.join(n))
+        );
+        assert_eq!(LISTINGS.get(), 2);
+
+        LISTINGS.set(0);
+        let (files, refused) = list_paths(&selected, true);
+        assert!(refused.is_empty());
+        assert_eq!(
+            files,
+            ["B.JPG", "other/A.jpg", "A.jpg", "B.NEF", "C.jpg"].map(|n| dir.join(n))
+        );
+        let _ = list_paths(&[dir.join("B.NEF"), dir.join("a.CR3")], false);
+        assert_eq!(LISTINGS.get(), 0);
         greycard_core::testing::remove_dir_retry(&dir);
     }
 

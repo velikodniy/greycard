@@ -3,9 +3,12 @@
 //! It touches the disk (a listing and a canonical path are questions
 //! about the disk) but knows nothing of a window.
 
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use anyhow::Result;
+
+use crate::pairs;
 
 /// Map a .gcd sidecar path to its raw: IMG.CR3.gcd -> IMG.CR3, and
 /// .greycard/IMG.CR3.gcd -> IMG.CR3 beside the folder, since a
@@ -34,20 +37,38 @@ pub fn sidecar_to_raw(p: PathBuf) -> PathBuf {
 /// beside it) kept once, and the paths that list nothing returned
 /// with why.
 pub fn list_paths(paths: &[PathBuf], apart: bool) -> (Vec<PathBuf>, Vec<anyhow::Error>) {
-    let mut files: Vec<PathBuf> = Vec::new();
+    let mut files = Vec::new();
+    let mut jpegs: HashMap<PathBuf, Vec<usize>> = HashMap::new();
     let mut refused = Vec::new();
     for path in paths {
-        match list_files(path, apart) {
-            Ok(listed) => {
-                for f in listed {
-                    if !files.contains(&f) {
-                        files.push(f);
-                    }
+        match input(path, apart) {
+            Ok(Input::Folder(listed)) => files.extend(listed.frames),
+            Ok(Input::File(file)) => {
+                if !apart && pairs::is_jpeg(&file) {
+                    let dir = file.parent().unwrap_or(Path::new(""));
+                    jpegs
+                        .entry(dir.to_path_buf())
+                        .or_default()
+                        .push(files.len());
                 }
+                files.push(file);
             }
             Err(e) => refused.push(e),
         }
     }
+    // A folder's list already has its pairs. For the JPEGs asked for by
+    // name, look for their raws together and put each back in its place
+    // before dropping duplicates. The window gathers companions later.
+    for (dir, slots) in jpegs {
+        let raws = pairs::raws_in(&dir, slots.iter().map(|&i| files[i].as_path()));
+        for i in slots {
+            if let Some(raw) = raws.get(&files[i]) {
+                open_raw(&mut files[i], raw.clone());
+            }
+        }
+    }
+    let mut seen = HashSet::new();
+    files.retain(|f| seen.insert(f.clone()));
     (files, refused)
 }
 
@@ -71,7 +92,6 @@ pub fn frames_by_name(dir: &Path, apart: bool) -> Result<Vec<PathBuf>> {
 /// the listing made: only a JPEG written apart from its raw is read).
 /// By names alone, every JPEG of a raw's stem is its companion.
 fn folder(dir: &Path, apart: bool, heads: bool) -> Result<crate::pairs::Paired> {
-    use std::collections::HashMap;
     use std::time::SystemTime;
     let mut seen: HashMap<PathBuf, (u64, Option<SystemTime>)> = HashMap::new();
     let mut files: Vec<PathBuf> = std::fs::read_dir(dir)?
@@ -105,7 +125,42 @@ fn folder(dir: &Path, apart: bool, heads: bool) -> Result<crate::pairs::Paired> 
 /// is no frame: a folder's is left out, and one named on its own opens
 /// as its raw, as a sidecar named on its own does.
 pub fn list(path: &Path, apart: bool) -> Result<crate::pairs::Paired> {
-    use crate::pairs;
+    let mut mapped = match input(path, apart)? {
+        Input::Folder(listed) => return Ok(listed),
+        Input::File(file) => file,
+    };
+    if apart {
+        return Ok(pairs::Paired {
+            frames: vec![mapped],
+            companions: Vec::new(),
+        });
+    }
+    if let Some(raw) = pairs::raw_on_disk(&mapped) {
+        open_raw(&mut mapped, raw);
+    }
+    Ok(pairs::Paired {
+        companions: pairs::companions_of(std::slice::from_ref(&mapped)),
+        frames: vec![mapped],
+    })
+}
+
+fn open_raw(jpeg: &mut PathBuf, raw: PathBuf) {
+    log::info!(
+        "{} is the camera's JPEG of {}; the raw opens",
+        jpeg.display(),
+        raw.display()
+    );
+    *jpeg = raw;
+}
+
+/// A folder is already paired. A file named on its own may still be a
+/// camera JPEG, to be resolved with the others in the same selection.
+enum Input {
+    Folder(pairs::Paired),
+    File(PathBuf),
+}
+
+fn input(path: &Path, apart: bool) -> Result<Input> {
     // Before the extension: a name with the right ending but no file
     // behind it used to pass and open a blank window that never said
     // anything.
@@ -121,7 +176,7 @@ pub fn list(path: &Path, apart: bool) -> Result<crate::pairs::Paired> {
         // thread, and the indexer, on a read that never returns.
         // Nor a HEIF in PQ or HLG, which no decode here takes: its head
         // read here, once a listing, as the index's pass reads it.
-        folder(path, apart, true)
+        folder(path, apart, true).map(Input::Folder)
     } else {
         // For a single file, map .gcd sidecars to their raw files, but
         // ensure the raw actually exists.
@@ -141,27 +196,7 @@ pub fn list(path: &Path, apart: bool) -> Result<crate::pairs::Paired> {
                 mapped.display()
             );
         }
-        if apart {
-            return Ok(pairs::Paired {
-                frames: vec![mapped],
-                companions: Vec::new(),
-            });
-        }
-        let raw = match pairs::raw_on_disk(&mapped) {
-            Some(raw) => {
-                log::info!(
-                    "{} is the camera's JPEG of {}; the raw opens",
-                    mapped.display(),
-                    raw.display()
-                );
-                raw
-            }
-            None => mapped,
-        };
-        Ok(pairs::Paired {
-            companions: pairs::companions_of(std::slice::from_ref(&raw)),
-            frames: vec![raw],
-        })
+        Ok(Input::File(mapped))
     }
 }
 
@@ -326,6 +361,28 @@ mod tests {
         assert_eq!(files, vec![b, a]);
         assert_eq!(refused.len(), 1);
         assert!(refused[0].to_string().contains("gone.NEF"));
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// A JPEG and its folder name the same raw. Whichever comes first
+    /// decides where that frame appears, even when the folder expands
+    /// to several frames before the JPEG is resolved.
+    #[test]
+    fn a_selection_of_a_folder_and_its_jpeg_keeps_the_first_mention() {
+        let dir = scratch_dir("selection-folder");
+        let first = dir.join("A.NEF");
+        let raw = dir.join("B.CR3");
+        let jpeg = dir.join("B.JPG");
+        for path in [&first, &raw, &jpeg] {
+            std::fs::write(path, b"").unwrap();
+        }
+        let (files, refused) = list_paths(&[dir.clone(), jpeg.clone()], false);
+        assert!(refused.is_empty());
+        assert_eq!(files, [first.clone(), raw.clone()]);
+
+        let (files, refused) = list_paths(&[jpeg, dir.clone()], false);
+        assert!(refused.is_empty());
+        assert_eq!(files, [raw, first]);
         greycard_core::testing::remove_dir_retry(&dir);
     }
 

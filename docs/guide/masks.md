@@ -63,10 +63,13 @@ no edit yet shows its red: **Show mask** turns on when you choose it
 or give it a shape, and while you are drawing a shape.
 
 The first move of a slider in the mask's own sections turns **Show
-mask** off, so you see the edit rather than the red; reset them and
-it turns back on. A shape's settings, such as **Feather** or a range,
-**Invert**, **Refine edge**, and the brush leave it as it is, since
-those are about the shape.
+mask** off, so you see the edit rather than the red. It stays off,
+even with the sliders back at zero, until you turn it on, take up a
+drawing tool, give a mask with no edit a shape, or choose another mask
+with no edit yet. A drawing tool put down with nothing drawn leaves
+it as it was before. A shape's settings, such as **Feather** or a
+range, **Invert**, **Refine edge**, and the brush leave it as it is,
+since those are about the shape.
 
 **Invert** flips the whole mask: the adjustment then acts everywhere
 the shapes are not.

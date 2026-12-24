@@ -589,6 +589,11 @@ export component EditSlider inherits Rectangle {
             SliderKeys.passed += 1;
             return accept;
         }
+        key-released(e) => {
+            SliderKeys.let-go-text = e.text;
+            SliderKeys.let-go += 1;
+            return reject;
+        }
         changed has-focus => {
             if (self.has-focus) {
                 SliderKeys.holder = root.me();
@@ -1109,6 +1114,11 @@ export component RangeSlider inherits Rectangle {
         key-pressed(e) => {
             return root.key(0, e) ? accept : reject;
         }
+        key-released(e) => {
+            SliderKeys.let-go-text = e.text;
+            SliderKeys.let-go += 1;
+            return reject;
+        }
         focus-gained(reason) => {
             root.active-end = 0;
             // Reached by Tab from above or below the panel's view.
@@ -1119,6 +1129,11 @@ export component RangeSlider inherits Rectangle {
         enabled: root.enabled;
         key-pressed(e) => {
             return root.key(1, e) ? accept : reject;
+        }
+        key-released(e) => {
+            SliderKeys.let-go-text = e.text;
+            SliderKeys.let-go += 1;
+            return reject;
         }
         focus-gained(reason) => {
             root.active-end = 1;

@@ -65,10 +65,15 @@ impl OnExists {
     /// Like [`Self::resolve`], with `unchanged` saying whether the
     /// destination file already matches what this export would write.
     pub fn resolve_for(self, path: &Path, unchanged: bool) -> Resolved {
-        if !path.exists() {
+        if !occupied(path) {
             return Resolved::Free(path.to_path_buf());
         }
-        match self {
+        // A link is no file an export made, whatever it leads to.
+        let policy = match self {
+            OnExists::OverwriteIfChanged if path.is_symlink() => OnExists::Increment,
+            policy => policy,
+        };
+        match policy {
             OnExists::Overwrite => Resolved::Replaced(path.to_path_buf()),
             OnExists::OverwriteIfChanged => {
                 if unchanged {
@@ -89,6 +94,12 @@ impl OnExists {
             },
         }
     }
+}
+
+/// Whether anything is at `path`: a link counts whatever it leads to,
+/// nothing included, since a write to its name would go there.
+pub fn occupied(path: &Path) -> bool {
+    path.symlink_metadata().is_ok()
 }
 
 /// What the policy decided for one path.
@@ -152,10 +163,16 @@ impl Resolved {
 /// `photo-1`) is never read as a counter, since the next number could
 /// be another frame's real name; `DSC-0042.jpg` is `DSC-0042-1.jpg`.
 pub fn free_name(path: &Path) -> Option<PathBuf> {
+    free_name_but(path, |_| false)
+}
+
+/// [`free_name`], passing over the names `taken` says are spoken for
+/// though nothing is there yet.
+pub fn free_name_but(path: &Path, taken: impl Fn(&Path) -> bool) -> Option<PathBuf> {
     path.file_stem()?;
     (1..=9999u32)
         .map(|n| numbered(path, n))
-        .find(|candidate| !candidate.exists())
+        .find(|candidate| !occupied(candidate) && !taken(candidate))
 }
 
 /// The longest a file name goes on the file systems we write to, in
@@ -186,4 +203,48 @@ pub fn numbered(path: &Path, n: u32) -> PathBuf {
         name.push(e);
     }
     path.with_file_name(name)
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    /// A link at the name, to a file or to nothing, is something there
+    /// that no export made: another name, passed over, or, under plain
+    /// Overwrite, itself replaced.
+    #[test]
+    fn a_link_at_the_name_is_a_file_we_did_not_make() {
+        let dir = crate::testing::Scratch::new("output-link");
+        let real = dir.join("real");
+        std::fs::write(&real, b"theirs").unwrap();
+        for target in [real, dir.join("nothing")] {
+            let link = dir.join("a.jpg");
+            std::os::unix::fs::symlink(&target, &link).unwrap();
+            let beside = Resolved::Renamed {
+                path: dir.join("a-1.jpg"),
+                asked: link.clone(),
+            };
+            assert_eq!(OnExists::Increment.resolve(&link), beside);
+            for unchanged in [false, true] {
+                let changed = OnExists::OverwriteIfChanged;
+                assert_eq!(changed.resolve_for(&link, unchanged), beside);
+            }
+            assert_eq!(
+                OnExists::Skip.resolve(&link),
+                Resolved::Skipped(link.clone())
+            );
+            assert_eq!(
+                OnExists::Overwrite.resolve(&link),
+                Resolved::Replaced(link.clone())
+            );
+            // A link at a numbered name takes it too.
+            assert_eq!(free_name(&dir.join("a.jpg")), Some(dir.join("a-1.jpg")));
+            let numbered = dir.join("a-1.jpg");
+            std::os::unix::fs::symlink(&target, &numbered).unwrap();
+            assert_eq!(free_name(&link), Some(dir.join("a-2.jpg")));
+            std::fs::remove_file(numbered).unwrap();
+            std::fs::remove_file(link).unwrap();
+        }
+        crate::testing::remove_dir_retry(&dir);
+    }
 }

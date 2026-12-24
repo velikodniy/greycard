@@ -53,6 +53,8 @@ thread_local! {
     /// (`checks::paths_answer`): the real batching, on mounts the test
     /// makes up.
     pub(crate) static PATH_CHECKS: RefCell<Option<(&'static Checks, Duration, Duration)>> = const { RefCell::new(None) };
+    /// How far the test has moved the offline roots' clock on.
+    pub(super) static LATER: RefCell<Duration> = const { RefCell::new(Duration::ZERO) };
     /// No thread can be had for a watcher's build while this is set.
     pub(super) static NO_BUILD_THREAD: RefCell<bool> = const { RefCell::new(false) };
 }

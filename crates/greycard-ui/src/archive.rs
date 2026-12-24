@@ -379,8 +379,10 @@ pub fn sidecar_at(sidecar: &Path, frame: &Path, to: &Path) -> PathBuf {
     }
 }
 
-fn bytes_of(p: &Path) -> Option<Vec<u8>> {
-    std::fs::read(p).ok()
+/// Whether two sidecars hold the same bytes: false when either will not
+/// read, or is no regular file.
+fn same_bytes(a: &Path, b: &Path) -> bool {
+    greycard_core::fs::same_bytes(a, b).unwrap_or(false)
 }
 
 fn modified(p: &Path) -> Option<SystemTime> {
@@ -411,7 +413,7 @@ pub fn compare_sidecars(
             replace: false,
         }),
         (None, Some(_)) => held = true,
-        (Some(m), Some(t)) if bytes_of(&m) != bytes_of(&t) => {
+        (Some(m), Some(t)) if !same_bytes(&m, &t) => {
             use greycard_edit::sync::{Compared, Side, compare};
             match (Sidecar::read_as_file(&m), Sidecar::read_as_file(&t)) {
                 // A newer build's on either side (§724): both left as
@@ -455,7 +457,7 @@ pub fn compare_sidecars(
                 to: t,
                 replace: false,
             });
-        } else if bytes_of(&m) == bytes_of(&t) {
+        } else if same_bytes(&m, &t) {
         } else if modified(&m) > modified(&t) {
             sends.push(SidecarCopy {
                 from: m,
@@ -984,7 +986,8 @@ pub fn copy_file(
     counted: bool,
     far: bool,
 ) -> Result<(String, u64), String> {
-    let mut src = std::fs::File::open(from).map_err(|e| tr!("reading it: {e}", e = e))?;
+    let mut src =
+        greycard_core::fs::open_regular(from).map_err(|e| tr!("reading it: {e}", e = e))?;
     let meta = src.metadata().map_err(|e| tr!("reading it: {e}", e = e))?;
     let how = crate::import::Landing {
         ending: TEMPORARY,

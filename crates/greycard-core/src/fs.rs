@@ -35,6 +35,148 @@ pub(crate) const WAITS: [Duration; 9] = {
     w
 };
 
+/// Why a file was refused unread ([`open_regular`], [`read_regular`]):
+/// what an error of theirs carries, told from the system's own of the
+/// same kind by [`is_refused`]. It reads as any failed read does, since
+/// a window may show it; which it was goes to the log.
+#[derive(Debug)]
+struct Refused;
+
+impl std::fmt::Display for Refused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        #[cfg(unix)]
+        let code = libc::EIO;
+        // `ERROR_READ_FAULT`.
+        #[cfg(not(unix))]
+        let code = 30;
+        io::Error::from_raw_os_error(code).fmt(f)
+    }
+}
+
+impl std::error::Error for Refused {}
+
+/// Whether `e` is our own refusal of a file, no regular one or too
+/// large, and not an error the system gave.
+pub fn is_refused(e: &io::Error) -> bool {
+    e.get_ref().is_some_and(|e| e.is::<Refused>())
+}
+
+/// The refusal of the file at `path`, and `why` said in the log, once a
+/// run: a folder's pass and a frame's saves meet it again and again.
+fn refuse(path: &Path, kind: io::ErrorKind, why: &str) -> io::Error {
+    use std::collections::BTreeSet;
+    static SAID: std::sync::Mutex<BTreeSet<std::path::PathBuf>> =
+        std::sync::Mutex::new(BTreeSet::new());
+    let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
+    if said.insert(path.to_path_buf()) {
+        log::warn!("{}: {why}; not read", path.display());
+    }
+    io::Error::new(kind, Refused)
+}
+
+/// The file at `path` opened for reading, a regular one after any link.
+/// Anything else is an error: a pipe would hold the open until somebody
+/// wrote to it, and a device may never end. A folder is the system's own
+/// error for one read, the rest our refusal ([`is_refused`]) of kind
+/// `InvalidInput`. For a file found beside a picture, which anybody may
+/// have put there.
+pub fn open_regular(path: &Path) -> io::Result<std::fs::File> {
+    regular(path).map(|(file, _)| file)
+}
+
+/// [`open_regular`], and what the open file says of itself.
+fn regular(path: &Path) -> io::Result<(std::fs::File, std::fs::Metadata)> {
+    let checked = |meta: std::fs::Metadata| {
+        if meta.is_file() {
+            Ok(meta)
+        } else if meta.is_dir() {
+            #[cfg(unix)]
+            let code = libc::EISDIR;
+            #[cfg(not(unix))]
+            let code = ERROR_ACCESS_DENIED;
+            Err(io::Error::from_raw_os_error(code))
+        } else {
+            let kind = io::ErrorKind::InvalidInput;
+            Err(refuse(path, kind, "not a regular file"))
+        }
+    };
+    checked(std::fs::metadata(path)?)?;
+    // A pipe swapped in between the two still holds this open; accepted.
+    let file = std::fs::File::open(path)?;
+    let meta = checked(file.metadata()?)?;
+    Ok((file, meta))
+}
+
+/// The bytes of the regular file at `path` ([`open_regular`]), `most` of
+/// them at the most: a larger one is our refusal ([`is_refused`]) of kind
+/// `FileTooLarge`, its size asked first and the read stopped there
+/// whatever it said. One there is no memory for is an error too.
+pub fn read_regular(path: &Path, most: u64) -> io::Result<Vec<u8>> {
+    #[cfg(any(test, feature = "testing"))]
+    crate::testing::stalled(path);
+    let (file, meta) = regular(path)?;
+    if let Some(bytes) = read_to(file, meta.len(), most)? {
+        return Ok(bytes);
+    }
+    let kind = io::ErrorKind::FileTooLarge;
+    Err(refuse(path, kind, &format!("past {most} bytes")))
+}
+
+/// `file` whole, said to be `len` long, none when it is past `most`. The
+/// room is made first and filled by one read, over a share a round trip,
+/// and a second finds the end.
+fn read_to(mut file: impl io::Read, len: u64, most: u64) -> io::Result<Option<Vec<u8>>> {
+    use std::io::Read;
+    if len > most {
+        return Ok(None);
+    }
+    let mut bytes = Vec::new();
+    let room = usize::try_from(len).unwrap_or(usize::MAX);
+    bytes.try_reserve_exact(room)?;
+    bytes.resize(room, 0);
+    let mut at = 0;
+    while at < room {
+        match file.read(&mut bytes[at..]) {
+            Ok(0) => break,
+            Ok(n) => at += n,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+    bytes.truncate(at);
+    if at == room {
+        // It may have grown since it was asked.
+        let rest = (most - len).saturating_add(1);
+        file.take(rest).read_to_end(&mut bytes)?;
+    }
+    Ok((bytes.len() as u64 <= most).then_some(bytes))
+}
+
+/// Whether the regular files at `a` and `b` ([`open_regular`]) hold the
+/// same bytes: their lengths asked first, then a piece of each at a
+/// time, so their size costs no memory.
+pub fn same_bytes(a: &Path, b: &Path) -> io::Result<bool> {
+    use std::io::Read;
+    const PIECE: u64 = 64 << 10;
+    let (mut a, mut b) = (open_regular(a)?, open_regular(b)?);
+    if a.metadata()?.len() != b.metadata()?.len() {
+        return Ok(false);
+    }
+    let (mut of_a, mut of_b) = (Vec::new(), Vec::new());
+    loop {
+        of_a.clear();
+        of_b.clear();
+        a.by_ref().take(PIECE).read_to_end(&mut of_a)?;
+        b.by_ref().take(PIECE).read_to_end(&mut of_b)?;
+        if of_a != of_b {
+            return Ok(false);
+        }
+        if of_a.is_empty() {
+            return Ok(true);
+        }
+    }
+}
+
 /// Rename `from` over `to`. On Windows a refusal because another
 /// process holds `to` (or `from`) open is tried again, ten tries over
 /// 1.8 s in all; any other error, or the hold lasting past the last
@@ -49,6 +191,74 @@ pub fn rename_into_place(from: &Path, to: &Path) -> io::Result<()> {
     crate::kept::forget(from);
     crate::kept::forget(to);
     renamed
+}
+
+/// `op`, a rename onto `to`, tried again on Windows while another
+/// process holds a file it needs, as [`rename_into_place`] does.
+pub fn when_let_go(op: impl FnMut() -> io::Result<()>, to: &Path) -> io::Result<()> {
+    #[cfg(windows)]
+    {
+        retry_held(op, &WAITS, to)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = to;
+        let mut op = op;
+        op()
+    }
+}
+
+/// Rename `from` to `to` only when nothing is at `to`, by what the
+/// system has for it: `greycard_edit::rename_noreplace`, where its
+/// contract is written, everywhere but on Windows.
+#[cfg(not(windows))]
+pub fn rename_noreplace(from: &Path, to: &Path) -> io::Result<&'static str> {
+    #[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let c = |p: &Path| std::ffi::CString::new(p.as_os_str().as_bytes());
+        let (f, t) = (c(from)?, c(to)?);
+        // SAFETY: both are null-terminated paths that outlive the
+        // call, which only reads them.
+        #[cfg(target_os = "linux")]
+        let r = unsafe {
+            libc::renameat2(
+                libc::AT_FDCWD,
+                f.as_ptr(),
+                libc::AT_FDCWD,
+                t.as_ptr(),
+                libc::RENAME_NOREPLACE,
+            )
+        };
+        // SAFETY: as above.
+        #[cfg(target_os = "macos")]
+        let r = unsafe { libc::renamex_np(f.as_ptr(), t.as_ptr(), libc::RENAME_EXCL) };
+        if r == 0 {
+            return Ok(if cfg!(target_os = "macos") {
+                "renamex_np(RENAME_EXCL)"
+            } else {
+                "renameat2(RENAME_NOREPLACE)"
+            });
+        }
+        let e = std::io::Error::last_os_error();
+        let unsupported = matches!(
+            e.raw_os_error(),
+            Some(libc::EINVAL) | Some(libc::ENOSYS) | Some(libc::ENOTSUP)
+        );
+        if !unsupported {
+            return Err(e);
+        }
+    }
+    match std::fs::hard_link(from, to) {
+        Ok(()) => std::fs::remove_file(from).map(|()| "a hard link and an unlink"),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Err(e),
+        Err(_) => {
+            if std::fs::symlink_metadata(to).is_ok() {
+                return Err(std::io::Error::from(std::io::ErrorKind::AlreadyExists));
+            }
+            std::fs::rename(from, to).map(|()| "a check and a rename")
+        }
+    }
 }
 
 /// Whether `e` is Windows saying another process holds the file: one
@@ -379,5 +589,83 @@ mod tests {
         assert_eq!(std::fs::read(&to).unwrap(), b"new");
         assert!(!from.exists());
         crate::testing::remove_dir_retry(&dir);
+    }
+
+    /// A refusal reads as a failed read does, for a window shows it, and
+    /// is told from the system's own errors of its kind.
+    #[test]
+    fn a_refused_read_reads_as_a_failed_one() {
+        let dir = crate::testing::Scratch::new("fs-refused");
+        let path = dir.join("a");
+        std::fs::write(&path, b"four").unwrap();
+        assert_eq!(read_regular(&path, 4).unwrap(), b"four");
+        let e = read_regular(&path, 3).unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::FileTooLarge);
+        assert!(is_refused(&e));
+        #[cfg(unix)]
+        {
+            let failed = io::Error::from_raw_os_error(libc::EIO).to_string();
+            assert_eq!(e.to_string(), failed);
+            let device = open_regular(Path::new("/dev/zero")).unwrap_err();
+            assert_eq!(device.kind(), io::ErrorKind::InvalidInput);
+            assert!(is_refused(&device));
+            assert_eq!(device.to_string(), failed);
+            let invalid = io::Error::from_raw_os_error(libc::EINVAL);
+            assert_eq!(invalid.kind(), io::ErrorKind::InvalidInput);
+            assert!(!is_refused(&invalid));
+            let folder = read_regular(&dir.join("."), 3).unwrap_err();
+            let system = std::fs::read(dir.join(".")).unwrap_err();
+            assert_eq!(folder.to_string(), system.to_string());
+        }
+        let folder = read_regular(&dir.join("."), 3).unwrap_err();
+        assert!(!is_refused(&folder));
+        assert_ne!(folder.kind(), io::ErrorKind::InvalidData);
+    }
+
+    /// A file as long as it said is one read and the one that finds its
+    /// end; one that shrank or grew since is read to where it ends now.
+    #[test]
+    fn a_file_is_read_in_one_go() {
+        struct Counted<'a>(&'a [u8], usize);
+        impl io::Read for &mut Counted<'_> {
+            fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+                self.1 += 1;
+                io::Read::read(&mut self.0, buf)
+            }
+        }
+        let bytes = vec![7u8; 100_000];
+        let read = |len, most| {
+            let mut file = Counted(&bytes, 0);
+            let read = read_to(&mut file, len, most).unwrap();
+            (read, file.1)
+        };
+        assert_eq!(read(100_000, 100_000), (Some(bytes.clone()), 2));
+        assert_eq!(read(100_001, 200_000).0, Some(bytes.clone()));
+        assert_eq!(read(10, 100_000).0, Some(bytes.clone()));
+        assert_eq!(read(10, 99_999).0, None);
+        assert_eq!(read(100_000, 99_999), (None, 0));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn two_files_are_compared_whole_at_no_cost_in_memory() {
+        let dir = crate::testing::Scratch::new("fs-same");
+        let (a, b) = (dir.join("a"), dir.join("b"));
+        let mut bytes = vec![7u8; 200_000];
+        std::fs::write(&a, &bytes).unwrap();
+        std::fs::write(&b, &bytes).unwrap();
+        assert!(same_bytes(&a, &b).unwrap());
+        *bytes.last_mut().unwrap() = 8;
+        std::fs::write(&b, &bytes).unwrap();
+        assert!(!same_bytes(&a, &b).unwrap(), "the last byte is another");
+        assert!(same_bytes(&a, &dir.join("none")).is_err());
+        // Two of a terabyte, all hole, differing in their first bytes:
+        // told apart with neither held.
+        for (path, first) in [(&a, b"a"), (&b, b"b")] {
+            std::fs::write(path, first).unwrap();
+            let file = std::fs::File::options().write(true).open(path).unwrap();
+            file.set_len(1 << 40).unwrap();
+        }
+        assert!(!same_bytes(&a, &b).unwrap());
     }
 }

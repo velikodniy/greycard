@@ -443,10 +443,11 @@ pub struct Ai {
     /// same (`DENOISE_SMALLER_TILES`); nor is a learned mask on the CPU,
     /// the same model at the same size.
     stepped_down: bool,
-    /// Which of the learned masks' sessions were loaded on the CPU for
-    /// the card's memory: dropped when the card has the room again, so
+    /// Which of the learned masks' sessions, and LaMa's, were loaded on
+    /// the CPU for the card's memory: dropped when the card has the room again, so
     /// the next load is the card's. Set at each load, cleared where the
-    /// sessions go, and carried with a lent one.
+    /// sessions go, and carried with a lent one. LaMa's outlasts a
+    /// give-back ([`Ai::lama_room`]).
     cpu_chosen: CpuChosen,
     /// A learned mask short of the card may run on the CPU rather than
     /// be refused ([`Ai::set_cpu_fallback`]).

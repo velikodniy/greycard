@@ -283,7 +283,7 @@ pub fn recorded_beside(raw: &Path, picture: &Path) -> bool {
 /// in it, or will not read.
 fn speaks_of_export(raw: &Path) -> bool {
     greycard_edit::Sidecar::find(raw)
-        .and_then(|p| std::fs::read(p).ok())
+        .and_then(|p| greycard_edit::Sidecar::bytes_at(&p).ok())
         .is_none_or(|bytes| bytes.windows(6).any(|w| w == b"export"))
 }
 

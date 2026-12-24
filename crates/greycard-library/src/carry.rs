@@ -32,8 +32,9 @@
 //! taken and never written over: a smart collection holding a chip out
 //! is shape 3, as its file beside the library is.
 
-use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::collections::{BTreeSet, HashSet};
+use std::path::{Component, Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
@@ -52,6 +53,12 @@ pub const DIR: &str = "sets";
 /// behind by more saves than this reads as gone its own way, and is
 /// kept beside the newer rather than lost.
 pub const KEPT: usize = 256;
+
+/// The most of one copy's file that is read. A frame in a collection is
+/// about 250 bytes of it, so this is some 250,000 frames, past any
+/// collection we know of; a file past it is somebody's mistake or
+/// malice, and would only take the memory.
+pub const READ_MOST: u64 = 64 << 20;
 
 /// The shape of a deletion's file.
 pub const GONE_VERSION: u32 = 1;
@@ -593,7 +600,7 @@ pub fn to_text(item: &Item, home: &Path) -> String {
 pub enum Parsed {
     Item(Item),
     Gone(Gone),
-    /// A later build's shape: left alone.
+    /// A later build's shape, or a file never read ([`never_read`]): left alone.
     Later,
 }
 
@@ -855,10 +862,40 @@ fn later_gone(path: &Path, name: &str) -> bool {
     struct Shape {
         version: u32,
     }
-    std::fs::read(path)
+    read_file(path)
         .ok()
         .and_then(|b| serde_json::from_slice::<Shape>(&b).ok())
         .is_none_or(|s| s.version > GONE_VERSION)
+}
+
+/// The file at `path` whole, or an error when it is past [`READ_MOST`]
+/// or no regular file ([`greycard_core::fs::read_regular`]).
+pub(crate) fn read_file(path: &Path) -> std::io::Result<Vec<u8>> {
+    greycard_core::fs::read_regular(path, READ_MOST)
+}
+
+/// Whether `e`, from [`read_file`], says the file is one never read: too
+/// large, or no regular file. What it holds we cannot say. An error the
+/// system gave, a share's, is not one: the set is read at the next pass.
+pub(crate) fn never_read(e: &std::io::Error) -> bool {
+    greycard_core::fs::is_refused(e)
+}
+
+/// Say in the log that the set at `path` was not read, one never read
+/// ([`never_read`]) once a run: every pass and every save meets it again.
+/// True when it was said.
+pub(crate) fn say_unread(path: &Path, e: &std::io::Error) -> bool {
+    static SAID: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+    if never_read(e) {
+        let mut said = SAID.lock().unwrap_or_else(PoisonError::into_inner);
+        if !said.insert(path.to_path_buf()) {
+            return false;
+        }
+        log::warn!("carried set {}: {e}; left alone", path.display());
+    } else {
+        log::warn!("carried set {}: {e}", path.display());
+    }
+    true
 }
 
 /// Every copy in `folder`, read by this build; one that will not read
@@ -870,14 +907,14 @@ pub fn read_folder(folder: &Path) -> Vec<File> {
     };
     names
         .into_iter()
-        .filter_map(|name| match std::fs::read(sets.join(&name)) {
+        .filter_map(|name| match read_file(&sets.join(&name)) {
             Ok(bytes) => Some(File {
                 folder: folder.to_path_buf(),
                 name,
                 bytes,
             }),
             Err(e) => {
-                log::warn!("carried set {}: {e}", sets.join(&name).display());
+                say_unread(&sets.join(&name), &e);
                 None
             }
         })
@@ -894,7 +931,8 @@ pub enum Wrote {
     /// The one there is ahead or went its own way: left for this
     /// machine to take when it reads the folder.
     Theirs,
-    /// A later build's: left alone.
+    /// A later build's, or one never read (past [`READ_MOST`], or no
+    /// regular file): left alone.
     Later,
     /// A deletion there has seen this one: left for this machine to
     /// take.
@@ -902,8 +940,16 @@ pub enum Wrote {
 }
 
 fn read_there(folder: &Path, name: &str, up_to: u32) -> Option<Result<Parsed, String>> {
-    let bytes = std::fs::read(sets_dir(folder).join(name)).ok()?;
-    Some(parse_reading(folder, name, &bytes, up_to))
+    match read_file(&sets_dir(folder).join(name)) {
+        Ok(bytes) => Some(parse_reading(folder, name, &bytes, up_to)),
+        // What it holds we cannot say, so it is left as a later build's
+        // is, never written over.
+        Err(e) if never_read(&e) => {
+            say_unread(&sets_dir(folder).join(name), &e);
+            Some(Ok(Parsed::Later))
+        }
+        Err(_) => None,
+    }
 }
 
 fn remove_quietly(path: &Path) -> std::io::Result<()> {
@@ -1037,7 +1083,9 @@ pub fn bury(folder: &Path, gone: &Gone) -> std::io::Result<Wrote> {
 /// all of them), and for each of those the folder it was backed up to
 /// under an archive, by the roots' pairings. With roots to judge by,
 /// a folder under none of them gets no copy: the sets' folder is not
-/// left in a download folder the library does not hold.
+/// left in a download folder the library does not hold. A frame's hint
+/// may be another machine's word, or a stranger's: one with a `..` in
+/// it names no folder, since what it starts with is not where it leads.
 pub fn folders_of(item: &Item, roots: Option<&Roots>) -> Vec<PathBuf> {
     targets_of(item, roots)
         .into_iter()
@@ -1066,6 +1114,7 @@ pub fn targets_of(item: &Item, roots: Option<&Roots>) -> Vec<Target> {
             for r in refs {
                 if let Some(p) = Path::new(&r.hint).parent()
                     && p.is_absolute()
+                    && !p.components().any(|c| c == Component::ParentDir)
                 {
                     add(&mut out, p.to_path_buf());
                 }
@@ -1143,7 +1192,8 @@ pub fn across(from: &Path, to: &Path, beat: &dyn Fn()) -> Across {
         read
     };
     let copy = |name: &str, a: &Path, b: &Path| -> bool {
-        let read = std::fs::read_to_string(a.join(name));
+        let read = read_file(&a.join(name))
+            .and_then(|b| String::from_utf8(b).map_err(std::io::Error::other));
         beat();
         let wrote = read.map(|text| write_atomic(&b.join(name), &text));
         beat();
@@ -1176,7 +1226,12 @@ pub fn across(from: &Path, to: &Path, beat: &dyn Fn()) -> Across {
                 };
                 if let Some(g) = gone_there.filter(|g| g.covers(ours.lineage())) {
                     // Deleted over there after it saw this one: the
-                    // deletion comes back.
+                    // deletion comes back, unless one we cannot read is
+                    // in its place here.
+                    let here = read_there(from, &gone_name(id), up_to);
+                    if matches!(here, Some(Ok(Parsed::Later))) {
+                        continue;
+                    }
                     if copy(&gone_name(id), &ts, &fs) {
                         let _ = remove_quietly(&fs.join(&name));
                         done.written += 1;
@@ -1819,6 +1874,143 @@ mod tests {
         assert_eq!(clear(&[gone]).removed, 1);
         assert!(!dir.join(greycard_edit::SIDECAR_FOLDER).exists());
         greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// A hint is somebody else's word for where a frame was: one that
+    /// climbs out of a root by `..` names no folder to write to, while
+    /// one in another of the roots still does.
+    #[test]
+    fn a_hint_that_climbs_out_of_a_root_gets_no_copy() {
+        let d = crate::canonical(&scratch("climbs")).unwrap();
+        let (root, second) = (d.join("photos"), d.join("second"));
+        let (shoot, other) = (root.join("shoot"), second.join("other"));
+        let elsewhere = d.join("elsewhere");
+        for p in [&shoot, &other, &elsewhere] {
+            std::fs::create_dir_all(p).unwrap();
+        }
+        let mut roots = Roots::default();
+        roots.add(&root).unwrap();
+        roots.add(&second).unwrap();
+        let mut c = Collection::new("Picks");
+        c.refs = vec![
+            r("h1", &shoot.join("a.CR3")),
+            r("h2", &other.join("b.CR3")),
+            r("h3", &root.join("../elsewhere/c.CR3")),
+            r("h4", &shoot.join("../../elsewhere/d.CR3")),
+            r("h5", &shoot.join("..").join("e.CR3")),
+        ];
+        c.stamp(1, "sender");
+        let text = to_text(&Item::Collection(c.clone()), &shoot);
+        let name = file_name(&c.id, Kind::Collection);
+        let Ok(Parsed::Item(read)) = parse(&shoot, &name, text.as_bytes()) else {
+            panic!("{text}")
+        };
+        for t in targets_of(&read, Some(&roots)) {
+            put_as(&t.folder, &t.home, &read, collections::VERSION).unwrap();
+        }
+        assert!(sets_dir(&shoot).join(&name).is_file());
+        assert!(sets_dir(&other).join(&name).is_file());
+        assert!(!sets_dir(&elsewhere).exists());
+        assert!(!sets_dir(&root).exists());
+        greycard_core::testing::remove_dir_retry(&d);
+    }
+
+    /// One too large is said once however often it is met; one that
+    /// fails another way, each time.
+    #[test]
+    fn a_file_too_large_is_said_once() {
+        use std::io::{Error, ErrorKind};
+        let path = Path::new("said-once/.greycard/sets/a.json");
+        let d = scratch("said-once");
+        let file = d.join("a.json");
+        std::fs::write(&file, "{}").unwrap();
+        let large = greycard_core::fs::read_regular(&file, 1).unwrap_err();
+        greycard_core::testing::remove_dir_retry(&d);
+        assert!(say_unread(path, &large));
+        assert!(!say_unread(path, &large));
+        assert!(say_unread(&path.with_file_name("b.json"), &large));
+        let refused = Error::from(ErrorKind::PermissionDenied);
+        assert!(say_unread(path, &refused) && say_unread(path, &refused));
+        // A share's own word of the kind we refuse a pipe with is not ours.
+        assert!(!never_read(&Error::from(ErrorKind::InvalidInput)));
+    }
+
+    /// A copy or a deletion past the size we read is somebody's all the
+    /// same: no save, deletion, or run of Back up writes over it or
+    /// removes it.
+    #[test]
+    fn a_file_too_large_to_read_is_never_written_over() {
+        let d = scratch("large");
+        let (shoot, full) = (d.join("shoot"), d.join("full"));
+        std::fs::create_dir_all(&shoot).unwrap();
+        std::fs::create_dir_all(&full).unwrap();
+        let c = picks(&shoot);
+        let item = Item::Collection(c.clone());
+        assert_eq!(put(&full, &item).unwrap(), Wrote::Written);
+        let name = file_name(&c.id, Kind::Collection);
+        let sets = sets_dir(&shoot);
+        std::fs::create_dir_all(&sets).unwrap();
+        for large in [name.clone(), gone_name(&c.id)] {
+            let file = std::fs::File::create(sets.join(&large)).unwrap();
+            file.set_len(READ_MOST + 1).unwrap();
+            drop(file);
+            assert_eq!(put(&shoot, &item).unwrap(), Wrote::Later, "{large}");
+            assert_eq!(bury(&shoot, &Gone::of(&item)).unwrap(), Wrote::Later);
+            assert!(!take_out(&shoot, &item).unwrap());
+            assert_eq!(across(&full, &shoot, &|| {}).written, 0, "{large}");
+            assert_eq!(across(&shoot, &full, &|| {}).written, 0, "{large}");
+            assert_eq!(list(&sets).unwrap(), [large.as_str()]);
+            let kept = std::fs::metadata(sets.join(&large)).unwrap();
+            assert_eq!(kept.len(), READ_MOST + 1);
+            std::fs::remove_file(sets.join(&large)).unwrap();
+        }
+        assert_eq!(put(&shoot, &item).unwrap(), Wrote::Written);
+        // A deletion coming back leaves one too large here where it is.
+        assert_eq!(bury(&full, &Gone::of(&item)).unwrap(), Wrote::Gone);
+        let gone = sets.join(gone_name(&c.id));
+        let file = std::fs::File::create(&gone).unwrap();
+        file.set_len(READ_MOST + 1).unwrap();
+        drop(file);
+        assert_eq!(across(&shoot, &full, &|| {}).written, 0);
+        assert_eq!(std::fs::metadata(&gone).unwrap().len(), READ_MOST + 1);
+        assert!(sets.join(&name).is_file());
+        greycard_core::testing::remove_dir_retry(&d);
+    }
+
+    /// A pipe or an endless device in a set's place, or its deletion's,
+    /// is left alone the same, and nothing waits on it.
+    #[cfg(unix)]
+    #[test]
+    fn a_set_that_is_no_regular_file_is_never_read_or_written_over() {
+        let d = scratch("pipe-set");
+        let shoot = d.join("shoot");
+        std::fs::create_dir_all(&shoot).unwrap();
+        let c = picks(&shoot);
+        let item = Item::Collection(c.clone());
+        let sets = sets_dir(&shoot);
+        std::fs::create_dir_all(&sets).unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (folder, names) = (
+            shoot.clone(),
+            [file_name(&c.id, Kind::Collection), gone_name(&c.id)],
+        );
+        std::thread::spawn(move || {
+            for name in names {
+                let at = sets.join(name);
+                let made = std::process::Command::new("mkfifo").arg(&at).status();
+                assert!(made.expect("mkfifo runs").success());
+                assert_eq!(put(&folder, &item).unwrap(), Wrote::Later);
+                std::fs::remove_file(&at).unwrap();
+                std::os::unix::fs::symlink("/dev/zero", &at).unwrap();
+                assert_eq!(put(&folder, &item).unwrap(), Wrote::Later);
+                assert!(at.symlink_metadata().unwrap().is_symlink());
+                std::fs::remove_file(&at).unwrap();
+            }
+            tx.send(()).unwrap();
+        });
+        rx.recv_timeout(std::time::Duration::from_secs(10))
+            .expect("the write goes by the pipe");
+        greycard_core::testing::remove_dir_retry(&d);
     }
 
     #[test]

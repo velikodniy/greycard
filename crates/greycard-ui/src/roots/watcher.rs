@@ -1,8 +1,9 @@
 //! The watcher on the roots: the launch pass and the watcher built off
 //! the window's thread, the network mounts and the timer over them.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use greycard_library::Roots;
@@ -111,20 +112,21 @@ pub(crate) fn came_back(st: &mut State, app: &App, roots: &[PathBuf], walk: bool
     }
     tracing::info!("library: {roots:?} answer again; watched or put on the timer anew");
     if walk {
-        let now = Instant::now();
-        for root in roots {
-            if !st
-                .views
-                .library
-                .back_after_watch
-                .iter()
-                .any(|(r, _)| r == root)
-            {
-                st.views.library.back_after_watch.push((root.clone(), now));
-            }
-        }
+        walk_once_watched(st, roots);
     }
     watch_again(st, app);
+}
+
+/// Roots back, to be walked when the watcher over them is up
+/// ([`walk_waiting`]).
+fn walk_once_watched(st: &mut State, roots: &[PathBuf]) {
+    let now = Instant::now();
+    let waiting = &mut st.views.library.back_after_watch;
+    for root in roots {
+        if !waiting.iter().any(|(r, _)| r == root) {
+            waiting.push((root.clone(), now));
+        }
+    }
 }
 
 /// The roots added since the last watcher build, walked again: those
@@ -468,6 +470,7 @@ fn take_launch(st: &mut State, launch: Launch) {
     // roots is not put back by an older one's.
     if token == st.views.library.watch_token {
         st.views.library.offline = offline;
+        look_while_offline(st);
         // An archive that answered runs its queued moves once there is
         // a window to run them on (`send_build`).
         let offline = st.views.library.offline.clone();
@@ -518,7 +521,17 @@ pub(crate) fn take_built(st: &mut State, built: Built) -> bool {
     if let Some(indexer) = &st.views.index {
         indexer.left_out(left_out);
     }
-    st.views.library.offline = offline;
+    // A root this build was the first to see back (its drive mounted since
+    // the look's last tick) is brought back below, once what the build
+    // found is in place. Taken off here alone, it was neither walked nor
+    // its tiles undimmed until the next read.
+    let was = std::mem::replace(&mut st.views.library.offline, offline);
+    let mut back: Vec<PathBuf> = Vec::new();
+    if !st.window.batch {
+        let library = &st.views.library;
+        back.extend(library.roots.list().iter().cloned());
+        back.retain(|r| was.contains(r) && !library.offline.contains(r));
+    }
     for (root, fs) in &remote {
         if !st.views.library.said_remote.insert(root.clone()) {
             continue;
@@ -564,6 +577,16 @@ pub(crate) fn take_built(st: &mut State, built: Built) -> bool {
                 .collect(),
         );
     }
+    // Watched by this build already, so no other is asked for; walked with
+    // the roots added, below.
+    if !back.is_empty()
+        && let Some(app) = st.window.app.upgrade()
+    {
+        st.views.library.offline.extend(back.iter().cloned());
+        bring_back(st, &app, &back);
+        walk_once_watched(st, &back);
+    }
+    look_while_offline(st);
     // A root back after its disk went leaves the network roots' timer
     // running: started over, a disk that comes and goes would put off
     // every pass over the shares.
@@ -639,6 +662,217 @@ pub(crate) fn restart_poll(st: &mut State) {
             poll.roots()
         );
     }
+}
+
+/// How often a root just gone offline is looked at: soon enough that a
+/// drive plugged in is back by itself before anyone goes looking for why,
+/// and longer than [`ROOT_WAIT`], the most one look holds its thread.
+const BACK_EVERY: Duration = Duration::from_secs(4);
+
+/// How long a root is looked at that often: time to see it is offline,
+/// find the drive, plug it in, and unlock it.
+const BACK_SOON: Duration = Duration::from_secs(3 * 60);
+
+/// How often after that. A look can start an automount, or keep a failing
+/// disk awake, so it does not go on every few seconds for good.
+const BACK_LATER: Duration = Duration::from_secs(30);
+
+/// How long a root is online before going offline again starts its
+/// [`BACK_SOON`] over: two of the slow looks, so a share that hovers around
+/// the look's wait, up for one look and away at the next, stays on them.
+const BACK_STEADY: Duration = Duration::from_secs(60);
+
+/// The roots that are or were offline, for how often each is looked at.
+#[derive(Default)]
+pub(crate) struct Aways(HashMap<PathBuf, Away>);
+
+struct Away {
+    /// When it went offline, short spells online since not counted.
+    since: Instant,
+    /// When it was last back online; none while it is offline.
+    back: Option<Instant>,
+    /// When it was last looked at.
+    looked: Option<Instant>,
+}
+
+impl Aways {
+    /// The roots offline are now `away`, of the library's `roots`.
+    pub(super) fn set(&mut self, away: &[PathBuf], roots: &[PathBuf], now: Instant) {
+        self.0.retain(|r, _| roots.contains(r));
+        for (root, a) in &mut self.0 {
+            if !away.contains(root) {
+                a.back.get_or_insert(now);
+            }
+        }
+        for root in away {
+            let a = self.0.entry(root.clone()).or_insert(Away {
+                since: now,
+                back: None,
+                looked: None,
+            });
+            if let Some(back) = a.back.take()
+                && now.saturating_duration_since(back) >= BACK_STEADY
+            {
+                a.since = now;
+            }
+        }
+    }
+
+    /// Those of `roots` to look at now, taken as looked at.
+    pub(super) fn due(&mut self, roots: &[PathBuf], now: Instant) -> Vec<PathBuf> {
+        let mut due = Vec::new();
+        for root in roots {
+            let Some(a) = self.0.get_mut(root) else {
+                continue;
+            };
+            let soon = now.saturating_duration_since(a.since) < BACK_SOON;
+            if soon
+                || a.looked
+                    .is_none_or(|l| now.saturating_duration_since(l) >= BACK_LATER)
+            {
+                a.looked = Some(now);
+                due.push(root.clone());
+            }
+        }
+        due
+    }
+}
+
+/// One tick of the look: which of `roots` are offline, those not due a
+/// look among them.
+pub(super) fn look_at_due(aways: &Mutex<Aways>, roots: &[PathBuf]) -> HashSet<PathBuf> {
+    let due = aways
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .due(roots, clock());
+    let mut away: HashSet<PathBuf> = roots.iter().cloned().collect();
+    if !due.is_empty() {
+        let off = offline_of(&due, ROOT_WAIT);
+        away.retain(|r| off.contains(r) || !due.contains(r));
+    }
+    away
+}
+
+/// The time the looks go by; a test's is moved on by the test.
+pub(super) fn clock() -> Instant {
+    #[cfg(test)]
+    return Instant::now() + tests::LATER.with(|l| *l.borrow());
+    #[cfg(not(test))]
+    Instant::now()
+}
+
+/// The look at the roots offline kept to those offline now: started when
+/// one is, its clock kept as which ones changes, and stopped when none is
+/// or on a batch run. Asked wherever `library.offline` changes. Apart from
+/// the network roots' timer ([`restart_poll`]) and its setting: a disk
+/// plugged in after the launch waited ten minutes for that one, or for a
+/// click with it off (issue 877). A root that goes offline while the
+/// editor runs is looked at from when a read or a build finds it so.
+pub(crate) fn look_while_offline(st: &mut State) {
+    let away: Vec<PathBuf> = st
+        .views
+        .library
+        .roots
+        .list()
+        .iter()
+        .filter(|r| st.views.library.offline.contains(*r))
+        .cloned()
+        .collect();
+    st.views
+        .library
+        .aways
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .set(&away, st.views.library.roots.list(), clock());
+    if away.is_empty() || st.window.batch {
+        if st.views.library.back_look.take().is_some() {
+            tracing::debug!("library: no root offline; no longer looked for");
+        }
+        return;
+    }
+    if let Some(look) = &st.views.library.back_look {
+        look.set_roots(away);
+        return;
+    }
+    tracing::debug!(
+        "library: {away:?} offline; looked for every {} s, and every {} s after {} s",
+        BACK_EVERY.as_secs(),
+        BACK_LATER.as_secs(),
+        BACK_SOON.as_secs()
+    );
+    let aways = st.views.library.aways.clone();
+    st.views.library.back_look = start_back_look(st.window.app.clone(), away, aways);
+}
+
+/// The look's thread, a tick every `every`: each root's look is the
+/// editor's own ([`offline_of`]), so one still out is not asked again. The
+/// roots that answer are handed to `land`, on this thread.
+pub(super) fn back_look(
+    away: Vec<PathBuf>,
+    aways: Arc<Mutex<Aways>>,
+    every: Duration,
+    land: impl Fn(Vec<PathBuf>) + Send + 'static,
+) -> Option<Poll> {
+    let look = move |r: &[PathBuf]| look_at_due(&aways, r);
+    Poll::start_with("greycard roots back", away, every, look, land)
+}
+
+/// The look started, what answers landed on the window's thread
+/// ([`answered`]).
+#[cfg(not(test))]
+fn start_back_look(
+    app: slint::Weak<App>,
+    away: Vec<PathBuf>,
+    aways: Arc<Mutex<Aways>>,
+) -> Option<Poll> {
+    back_look(away, aways, BACK_EVERY, move |roots| {
+        let app = app.clone();
+        let _ = slint::invoke_from_event_loop(move || {
+            if let (Some(app), Some(state)) =
+                (app.upgrade(), crate::STATE.with(|s| s.borrow().clone()))
+            {
+                answered(&mut state.borrow_mut(), &app, &roots);
+            }
+        });
+    })
+}
+
+/// In a test no thread looks: the test takes each tick itself.
+#[cfg(test)]
+fn start_back_look(
+    _app: slint::Weak<App>,
+    away: Vec<PathBuf>,
+    _aways: Arc<Mutex<Aways>>,
+) -> Option<Poll> {
+    Some(Poll::held(away, BACK_EVERY))
+}
+
+/// Roots the look found there, on the window's thread: those still in the
+/// library and offline brought back, and each walked once it is watched.
+pub(super) fn answered(st: &mut State, app: &App, roots: &[PathBuf]) {
+    let library = &st.views.library;
+    let mut back = library.roots.list().to_vec();
+    back.retain(|r| roots.contains(r) && library.offline.contains(r));
+    if back.is_empty() {
+        return;
+    }
+    bring_back(st, app, &back);
+    came_back(st, app, &back, true);
+}
+
+/// The roots `back`, offline until now, brought back in the window as a
+/// read of the list that finds them answering does, their archives'
+/// waiting work taken up. Watching and walking them is the caller's.
+fn bring_back(st: &mut State, app: &App, back: &[PathBuf]) {
+    for root in back {
+        crate::panel::archive::rejects::heard_from(st, app, root, true);
+        crate::sync::heard_from(st, app, root, true);
+    }
+    // Only these were looked at: the rest are not said to answer.
+    let mut rest: HashSet<PathBuf> = st.views.library.roots.list().iter().cloned().collect();
+    rest.retain(|r| !back.contains(r));
+    crate::sync::bring_home_followed(st, &rest);
+    crate::library::roots_online(st, app, back);
 }
 
 /// The timer's every for `minutes` from the settings: none for zero,
@@ -732,6 +966,44 @@ impl Poll {
         every: Duration,
         pass: impl Fn(Vec<PathBuf>) + Send + 'static,
     ) -> Option<Poll> {
+        let look = |r: &[PathBuf]| {
+            let away = offline_of(r, ROOT_WAIT);
+            // Said at info only when a root is away; a walk it starts, or
+            // a tick the indexer skips, is said there.
+            let there = r.iter().filter(|r| !away.contains(*r)).count();
+            if away.is_empty() {
+                tracing::debug!("library: the timer's tick: {there} root(s) passed over");
+            } else {
+                tracing::info!(
+                    "library: the timer's tick: {there} root(s) passed over, {} away: {away:?}",
+                    away.len()
+                );
+            }
+            away
+        };
+        Poll::start_with("greycard roots poll", roots, every, look, pass)
+    }
+
+    /// A timer with no thread, for a test that takes its ticks itself.
+    #[cfg(test)]
+    fn held(roots: Vec<PathBuf>, every: Duration) -> Poll {
+        Poll {
+            _stop: std::sync::mpsc::channel().0,
+            roots: std::sync::Arc::new(std::sync::Mutex::new(roots)),
+            every,
+            started: Instant::now(),
+        }
+    }
+
+    /// [`Poll::start`] on a thread named `name`, by a look of the
+    /// caller's: which of the roots are offline.
+    pub(super) fn start_with(
+        name: &str,
+        roots: Vec<PathBuf>,
+        every: Duration,
+        look: impl Fn(&[PathBuf]) -> HashSet<PathBuf> + Send + 'static,
+        pass: impl Fn(Vec<PathBuf>) + Send + 'static,
+    ) -> Option<Poll> {
         let (stop, stopped) = std::sync::mpsc::channel::<()>();
         let kept = std::sync::Arc::new(std::sync::Mutex::new(roots));
         let held = kept.clone();
@@ -742,12 +1014,12 @@ impl Poll {
             )
         };
         let spawned = std::thread::Builder::new()
-            .name("greycard roots poll".into())
+            .name(name.into())
             .spawn(move || {
                 poll(
                     || held.lock().unwrap_or_else(|e| e.into_inner()).clone(),
                     wait,
-                    |r| offline_of(r, ROOT_WAIT),
+                    look,
                     &pass,
                 );
             });
@@ -760,7 +1032,7 @@ impl Poll {
                 started: Instant::now(),
             }),
             Err(e) => {
-                tracing::warn!("library: no thread to pass over the network roots on: {e}");
+                tracing::warn!("library: no thread for {name}: {e}");
                 None
             }
         }
@@ -785,21 +1057,6 @@ pub(super) fn poll(
             .filter(|r| !away.contains(*r))
             .cloned()
             .collect();
-        // Said at info only when a root is away; a walk it starts, or a
-        // tick the indexer skips, is said there.
-        if away.is_empty() {
-            tracing::debug!(
-                "library: the timer's tick: {} root(s) passed over",
-                changes.len()
-            );
-        } else {
-            tracing::info!(
-                "library: the timer's tick: {} root(s) passed over, {} away: {:?}",
-                changes.len(),
-                away.len(),
-                away
-            );
-        }
         if !changes.is_empty() {
             pass(changes);
             asked += 1;

@@ -247,8 +247,7 @@ pub fn filled(
             size: (w, h),
         });
     }
-    let sw = ((w as f32 * scale).round() as usize).max(1);
-    let sh = ((h as f32 * scale).round() as usize).max(1);
+    let (sw, sh) = scaled(w, h, scale);
     let small = shrink(image, sw, sh);
     let small_hole = shrink_hole(hole, w, h, sw, sh);
     let (answer, tiles) = tiled(&small, &small_hole, max, run)?;
@@ -442,7 +441,66 @@ pub(crate) fn mirror(i: usize, len: usize) -> usize {
 }
 
 pub struct Fill {
-    loaded: Loaded,
+    runs: Runs,
+    /// The pixels of the last tile run, the warm-up's to begin with
+    /// ([`Fill::last_tile`]).
+    last_tile: usize,
+}
+
+/// What answers a fill: the model, or in a test nothing but the
+/// provider it was loaded on ([`load_by_test`]).
+enum Runs {
+    Model(Loaded),
+    #[cfg(any(test, feature = "testing"))]
+    ByTest(Provider),
+}
+
+#[cfg(any(test, feature = "testing"))]
+thread_local! {
+    /// The providers each load of a test's thread was given, once it
+    /// loads no model ([`load_by_test`]).
+    static LOADS_BY_TEST: std::cell::RefCell<Option<Vec<Vec<Provider>>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// From here on [`Fill::load`] on this thread loads no model and takes
+/// the first provider it is given, its fills a flat grey: for a test of
+/// where LaMa is loaded, and when.
+#[cfg(any(test, feature = "testing"))]
+pub fn load_by_test() {
+    LOADS_BY_TEST.with(|l| *l.borrow_mut() = Some(Vec::new()));
+}
+
+/// Whether this thread's loads are a test's ([`load_by_test`]).
+#[cfg(any(test, feature = "testing"))]
+pub fn loads_by_test() -> bool {
+    LOADS_BY_TEST.with(|l| l.borrow().is_some())
+}
+
+/// The providers each load since this was last asked was given.
+#[cfg(any(test, feature = "testing"))]
+pub fn take_loads_by_test() -> Vec<Vec<Provider>> {
+    LOADS_BY_TEST.with(|l| {
+        l.borrow_mut()
+            .as_mut()
+            .map(std::mem::take)
+            .unwrap_or_default()
+    })
+}
+
+/// The pixels of one tile as the model is run on it, for a window of
+/// `width` × `height` whose hole is `depth` deep: every tile of a
+/// window is of one size ([`filled`]).
+pub fn tile_pixels(width: usize, height: usize, depth: f32) -> usize {
+    let (w, h) = scaled(width, height, scale_for(depth));
+    let side = |len| spans(len, MAX)[0].1.next_multiple_of(STEP).max(SMALLEST);
+    side(w) * side(h)
+}
+
+/// `width` × `height` at `scale`, at least a pixel each way.
+fn scaled(width: usize, height: usize, scale: f32) -> (usize, usize) {
+    let at = |len: usize| ((len as f32 * scale).round() as usize).max(1);
+    (at(width), at(height))
 }
 
 /// The providers LaMa is tried on, of those `given`: not Core ML,
@@ -457,6 +515,18 @@ impl Fill {
             return Err(Error::Missing(FILL.name));
         }
         let providers = &offered(providers);
+        #[cfg(any(test, feature = "testing"))]
+        if loads_by_test() {
+            LOADS_BY_TEST.with(|l| {
+                if let Some(loads) = l.borrow_mut().as_mut() {
+                    loads.push(providers.clone());
+                }
+            });
+            return Ok(Self {
+                runs: Runs::ByTest(providers[0]),
+                last_tile: WARM * WARM,
+            });
+        }
         let path = store.path(&FILL, &FILL.files[0]);
         let remember = runtime::Remembered {
             store_root: store.root(),
@@ -477,11 +547,25 @@ impl Fill {
                 Ok(())
             },
         )?;
-        Ok(Self { loaded })
+        Ok(Self {
+            runs: Runs::Model(loaded),
+            last_tile: WARM * WARM,
+        })
     }
 
     pub fn provider(&self) -> Provider {
-        self.loaded.provider
+        match &self.runs {
+            Runs::Model(loaded) => loaded.provider,
+            #[cfg(any(test, feature = "testing"))]
+            Runs::ByTest(provider) => *provider,
+        }
+    }
+
+    /// The pixels of the last tile the session ran ([`tile_pixels`]),
+    /// its warm-up's before any: a tile no larger finds most of its
+    /// buffers made.
+    pub fn last_tile(&self) -> usize {
+        self.last_tile
     }
 
     /// `image`, in 0 to 1, with the pixels where `hole` is nonzero made
@@ -499,6 +583,25 @@ impl Fill {
                 hole.len()
             )));
         }
+        self.last_tile = pw * ph;
+        let loaded = match &mut self.runs {
+            Runs::Model(loaded) => loaded,
+            #[cfg(any(test, feature = "testing"))]
+            Runs::ByTest(_) => {
+                let mut out = image.clone();
+                for (px, _) in out
+                    .data
+                    .as_chunks_mut::<3>()
+                    .0
+                    .iter_mut()
+                    .zip(hole)
+                    .filter(|(_, h)| **h > 0.0)
+                {
+                    px.fill(0.5);
+                }
+                return Ok(out);
+            }
+        };
         // Mirrored out to the model's sizes, the hole too, so nothing
         // under the hole is shown as known in the margin. The model's
         // own forward pass blanks the picture under the mask before the
@@ -521,8 +624,7 @@ impl Fill {
         }
         let image_in = Tensor::from_array(([1usize, 3, ph, pw], planes))?;
         let mask_in = Tensor::from_array(([1usize, 1, ph, pw], mask))?;
-        let outputs = self
-            .loaded
+        let outputs = loaded
             .session
             .run(ort::inputs!["image" => image_in, "mask" => mask_in])?;
         let (shape, out) = outputs["output"].try_extract_tensor::<f32>()?;
@@ -560,6 +662,37 @@ impl Fill {
 
 #[cfg(test)]
 mod tests {
+    /// The tile asked for ahead is the one the window is run in.
+    #[test]
+    fn the_tile_foretold_is_the_tile_run() {
+        for (w, h, deep) in [
+            (512, 512, 10.0),
+            (1024, 1024, 64.0),
+            (1100, 700, 20.0),
+            (3000, 1500, 100.0),
+            (1100, 1100, 69.0),
+            (500, 333, 5.0),
+            (20, 20, 3.0),
+        ] {
+            let side = |v: usize| v.next_multiple_of(STEP).max(SMALLEST);
+            let mut ran = Vec::new();
+            filled(
+                &Rgbf::new(w, h, vec![0.5; w * h * 3]),
+                &vec![1.0; w * h],
+                deep,
+                MAX,
+                |tile, _| {
+                    ran.push(side(tile.width) * side(tile.height));
+                    Ok(tile.clone())
+                },
+            )
+            .unwrap();
+            assert!(!ran.is_empty());
+            let told = tile_pixels(w, h, deep);
+            assert!(ran.iter().all(|&r| r == told), "{w}x{h}: {ran:?}, {told}");
+        }
+    }
+
     #[test]
     fn lama_is_never_tried_on_core_ml() {
         use crate::Provider;

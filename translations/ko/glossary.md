@@ -232,3 +232,40 @@ is not the one in use.
 | Undo / Redo | 실행 취소 / 다시 실행 | Windows |
 | Model (AI) | 모델 | |
 | Log | 로그 | |
+
+## Drafted terms, December 2026
+
+No native speaker has read these yet, nor the entries marked `# draft` in
+the catalog.
+
+| English | Korean | Why / alternative |
+| --- | --- | --- |
+| Film (heading, module) | 필름 | |
+| Film stock | 필름 종류 | |
+| Paper / Print film | 인화지 / 프린트 필름 | alt. 포지티브 필름 |
+| Negative | 네거티브 | |
+| Slide (film) | 슬라이드 | |
+| Film base / base | 필름 베이스 / 베이스 | |
+| Sample (the film base) | 샘플링 | |
+| Black point / White point | 검은 점 / 흰 점 | |
+| Bloom | 블룸 | |
+| Halation | 할레이션 | |
+| Diffusion | 디퓨전 | |
+| Lens blur | 렌즈 흐림 | LrC |
+| Focus range | 초점 범위 | |
+| Depth | 깊이 | |
+| Curvature | 곡률 | |
+| Hot pixels / dead pixels | 핫 픽셀 / 데드 픽셀 | |
+| Track (GPX) | 트랙 | |
+| Geotag | 지오태그 지정 | |
+| Readout (RGB) | 값 표시 | alt. 측정값 |
+| Pin / Unpin (Compare) | 고정 / 고정 해제 | |
+| Batch (export queue) | 묶음 | |
+| Local previews | 로컬 미리 보기 | |
+| Job | 작업 | |
+| Module | 모듈 | |
+| Top bar / Side strips / Menu bar | 상단 막대 / 측면 막대 / 메뉴 막대 | |
+| Saved filter | 저장된 필터 | |
+| Caption | 캡션 | |
+| Forward / Back | 앞으로 / 뒤로 | |
+| Fill (zoom) | 채움 | |

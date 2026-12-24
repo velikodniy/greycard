@@ -1794,7 +1794,13 @@ export component App inherits Window {
     // The spiral's path at a turn, on a tall crop or not, over a view
     // box of one by one.
     pure callback crop-spiral(int, bool) -> string;
-    changed crop-mode => { if (!root.crop-mode) { root.crop-draw-armed = false; } }
+    changed crop-mode => {
+        if (!root.crop-mode) {
+            root.crop-draw-armed = false;
+            // Left with Space held: its release zooms nothing.
+            if (root.hand-key) { root.hand-panned = true; }
+        }
+    }
     changed level-mode => { if (root.level-mode) { root.crop-draw-armed = false; } }
     changed guide-mode => { if (root.guide-mode != "") { root.crop-draw-armed = false; } }
     // Local adjustments: the list (Global first), which one the panel
@@ -2689,6 +2695,9 @@ export component App inherits Window {
     callback crop-turn-dragged(length, length, bool);
     callback crop-turn-released();
     callback geometry-changed();
+    /// The crop's Portrait switch turned by hand
+    /// (`CropSection::portrait-flipped`).
+    callback portrait-flipped();
     /// A change of the geometry over (`CropSection::geometry-settled`).
     callback geometry-settled();
     /// The Custom aspect being typed.
@@ -3295,6 +3304,9 @@ export component App inherits Window {
     // when the file said nothing.
     in property <string> shot-camera;
     in property <string> shot-exposure;
+    // The camera's own picture style, "Classic Chrome": from the
+    // library's index, empty when it holds none for the frame.
+    in property <string> shot-style;
     // "6000 \u{d7} 4000 \u{b7} 24 MP": the developed picture's size,
     // from the develop rather than the file, so a picture that is
     // not a raw reads the same way.
@@ -4502,6 +4514,15 @@ export component App inherits Window {
     changed slider-passed => {
         if (root.export-open) { root.export-key-passed += 1; } else { keys.key-pressed(SliderKeys.passed-key); }
     }
+    // A key let go of under a focused slider: the hand's, if it is up.
+    property <int> slider-let-go: SliderKeys.let-go;
+    changed slider-let-go => { root.hand-let-go(SliderKeys.let-go-text); }
+    // The keys gone from the slider to nobody here, the window left
+    // say: the release is never heard, as in `keys`' own loss of them.
+    property <int> slider-holder: SliderKeys.holder;
+    changed slider-holder => {
+        if (root.slider-holder == 0 && !keys.has-focus) { root.hand-key = false; }
+    }
     property <int> export-keys-back;
     property <int> export-key-passed;
     // A focused button's or switch's keys that are not its own: the
@@ -4604,6 +4625,16 @@ export component App inherits Window {
     property <bool> hand-key: false;
     in-out property <bool> shift-held: false;
     property <bool> hand-panned: false;
+    // The held key's text, its release's too whatever modifiers have
+    // come or gone since, which its chord would say.
+    property <string> hand-text;
+    function hand-let-go(text: string) -> bool {
+        if (!root.hand-key || text.to-lowercase() != root.hand-text) { return false; }
+        root.hand-key = false;
+        // A tap, not a hold that panned: the zoom, as ever.
+        if (!root.hand-panned) { root.zoom-key(1); }
+        return true;
+    }
     // Keys that are nobody's: arrows step files, ctrl+z undoes.
     forward-focus: keys;
     /// The menu bar's row drawn in the window where there is no native
@@ -5620,15 +5651,7 @@ export component App inherits Window {
             HeldKeys.modifiers = e.modifiers;
             HeldKeys.count += 1;
             if (root.alt-tap-released(e)) { return accept; }
-            let chord = root.key-chord(e.text, e.modifiers.control, e.modifiers.shift,
-                e.modifiers.alt, e.modifiers.meta);
-            if (chord == "Space" && root.hand-key) {
-                root.hand-key = false;
-                // A tap, not a hold that panned: the zoom, as ever.
-                if (!root.hand-panned) { root.zoom-key(1); }
-                return accept;
-            }
-            return reject;
+            return root.hand-let-go(e.text) ? accept : reject;
         }
         key-pressed(e) => {
             // Not a key a focused slider passed on: its release stays
@@ -6296,20 +6319,34 @@ export component App inherits Window {
             // field with the focus has the key first and selects its
             // own text.
             if (chord == "Ctrl+A") { root.select-all(); return EventResult.accept; }
-            // With a tool that paints or places in hand, Space held is
-            // the hand, so a drag pans rather than paints; its zoom
-            // waits for the release, and a hold that panned has none.
-            // Passed on from a focused slider it zooms at once, as the
-            // release comes back to the slider, not here.
-            if (chord == "Space" && !root.grid-open && keys.has-focus
-                && (root.placing != "" || root.retouch-mode != "") && !root.placeholder) {
+            // With a tool that paints or places in hand, the crop open,
+            // or the level or a guide in hand, Space held is the hand,
+            // so a drag pans rather than paints; its zoom waits for the
+            // release, and a hold that panned has none, nor one begun
+            // in a drag of the crop, the level, or a guide, which a
+            // zoom would throw off.
+            // Passed on from a focused slider it zooms at once over a
+            // tool that paints or places. Over the crop's tools, whose
+            // own sliders are beside them, it is the hand there too: the
+            // slider keeps the keys, and passes the release on. Passed on
+            // from a button or a switch, whose releases are not, it
+            // zooms at once.
+            let crop-tool = root.crop-mode || root.level-mode || root.guide-mode != "";
+            if (chord == "Space" && !root.grid-open && !root.placeholder
+                && ((crop-tool && (keys.has-focus || SliderKeys.holder != 0))
+                    || (keys.has-focus && (root.placing != "" || root.retouch-mode != "")))) {
                 if (!repeat) {
                     root.hand-key = true;
-                    root.hand-panned = false;
+                    root.hand-text = text.to-lowercase();
+                    root.hand-panned = view.crop-dragging;
                 }
                 return EventResult.accept;
             }
-            if (chord == "Space" && !root.grid-open) { root.zoom-key(1); return EventResult.accept; }
+            // Held, one zoom: its repeats would go in and out.
+            if (chord == "Space" && !root.grid-open) {
+                if (!repeat) { root.zoom-key(1); }
+                return EventResult.accept;
+            }
             // In the Loupe, plus and minus zoom a step about the view's
             // center, the wheel's step; a tool in hand stays in hand.
             // The grid's and the lightbox's are theirs, above.
@@ -6354,7 +6391,10 @@ export component App inherits Window {
                 }
                 return EventResult.accept;
             }
-            if (chord == "Z" && !root.grid-open) { root.zoom-key(3); return EventResult.accept; }
+            if (chord == "Z" && !root.grid-open) {
+                if (!repeat) { root.zoom-key(3); }
+                return EventResult.accept;
+            }
             if (chord == "F" && !root.grid-open) { root.mat-key(); return EventResult.accept; }
             if (chord == "S" && !root.grid-open) {
                 root.proofing = !root.proofing;
@@ -6597,6 +6637,7 @@ export component App inherits Window {
                         readout-menu.open(x, y);
                     }
                     hand: root.hand-key || (root.shift-held && !self.shift-holds);
+                    hand-space: root.hand-key;
                     hand-panned <=> root.hand-panned;
                     placeholder: root.placeholder;
                     original: root.original-on;
@@ -6951,6 +6992,7 @@ export component App inherits Window {
                             file-name: root.file-name;
                             file-companion: root.file-companion;
                             shot-camera: root.shot-camera;
+                            shot-style: root.shot-style;
                             shot-exposure: root.shot-exposure;
                             shot-size: root.shot-size;
                             shot-time: root.shot-time;
@@ -7791,6 +7833,7 @@ export component App inherits Window {
                                     aspect-typing <=> root.aspect-typing;
                                     geometry-settled => { root.geometry-settled(); }
                                     portrait <=> root.portrait;
+                                    portrait-flipped => { root.portrait-flipped(); }
                                     portrait-shown: root.portrait-shown;
                                     portrait-live: root.portrait-live;
                                     past-edge <=> root.geo-past-edge;
@@ -8154,6 +8197,7 @@ export component App inherits Window {
                                 file-name: root.file-name;
                                 file-companion: root.file-companion;
                                 shot-camera: root.shot-camera;
+                                shot-style: root.shot-style;
                                 shot-exposure: root.shot-exposure;
                                 shot-size: root.shot-size;
                                 shot-time: root.shot-time;
@@ -8516,6 +8560,7 @@ export component App inherits Window {
                     file-name: root.file-name;
                     file-companion: root.file-companion;
                     shot-camera: root.shot-camera;
+                    shot-style: root.shot-style;
                     shot-exposure: root.shot-exposure;
                     shot-size: root.shot-size;
                     shot-time: root.shot-time;

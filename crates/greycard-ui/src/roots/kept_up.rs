@@ -239,8 +239,18 @@ pub(crate) fn merge(
                     trouble: None,
                     gone: false,
                 });
-                sidecars.push(held.sidecar);
-                from_row.push(held.from_row);
+                // An edit made while a move holds the frame is not on
+                // disk yet: it stands over the file's.
+                match crate::panel::move_frames::edit_waiting(st, path) {
+                    Some(sidecar) => {
+                        sidecars.push(sidecar);
+                        from_row.push(rows::FromRow::read());
+                    }
+                    None => {
+                        sidecars.push(held.sidecar);
+                        from_row.push(held.from_row);
+                    }
+                }
                 index_ids.push(rows.as_ref().and_then(|m| m.get(path).map(|r| r.id)));
             }
         }

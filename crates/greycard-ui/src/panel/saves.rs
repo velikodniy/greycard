@@ -30,7 +30,7 @@
 //! XMP when any save it stands for asked for one ([`Saves::xmp_owed`]),
 //! and knowing the file as the save before it left it ([`Carried`]).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, mpsc};
@@ -63,6 +63,10 @@ pub(crate) struct Saves {
     /// (a slider's rest after a rating) never leaves it behind. Gone
     /// when that save lands with the XMP written.
     xmp_owed: HashMap<PathBuf, u64>,
+    /// Those of `xmp_owed` whose save landed without its XMP, which
+    /// would not read or write: the next save of the file tries again,
+    /// as [`XmpAsk::late`] says.
+    xmp_late: HashSet<PathBuf>,
 }
 
 /// A writer of single saves: one thread, its saves taken in order.
@@ -141,7 +145,7 @@ fn failed_each(each: &[(usize, PathBuf, u64)], why: &str) -> Vec<Done> {
             known: None,
             asides: Default::default(),
             started: None,
-            xmp: false,
+            xmp: Owes::Nothing,
             outcome: Outcome::Failed(why.into(), Why::Other),
         })
         .collect()
@@ -479,10 +483,23 @@ struct Item {
     raw: PathBuf,
     sidecar: Sidecar,
     xmp: Option<XmpAsk>,
+    /// Where the XMP stands as the save goes on.
+    owes: Owes,
     /// What the window's sidecar knew of the file and of its XMP when
     /// the save was made, before anything was carried into it.
     from: Option<greycard_edit::OnDisk>,
     xmp_from: Option<xmp::Adopted>,
+}
+
+/// Where a save's XMP stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Owes {
+    /// The save is to write none.
+    Nothing,
+    /// To be written still: not reached, or it would not read or write.
+    Xmp,
+    /// Written, or no longer ours to write ([`changed_elsewhere`]).
+    Paid,
 }
 
 /// What the XMP beside a file is written from, read on the window's
@@ -496,6 +513,14 @@ struct XmpAsk {
     /// The camera's time as the window has it already; read from the
     /// file on the batch's thread when the XMP asks and it has not.
     taken: Option<String>,
+    /// Asked for only because an earlier save landed without its XMP
+    /// ([`Saves::xmp_late`]): it never keeps this save's edit from the
+    /// disk, and it is not written over an XMP another program has
+    /// changed since.
+    late: bool,
+    /// The mark the sidecar had before one for the XMP staged here took
+    /// its place, for a sidecar saved without that XMP after all.
+    had: Option<Option<xmp::Adopted>>,
 }
 
 #[derive(Debug)]
@@ -536,8 +561,8 @@ struct Done {
     /// the window's takes the result only while it is still exactly
     /// that one.
     started: Option<Box<Sidecar>>,
-    /// Whether the save was to write the XMP.
-    xmp: bool,
+    /// Where the XMP the save was to write stands.
+    xmp: Owes,
     outcome: Outcome,
 }
 
@@ -858,9 +883,7 @@ fn prepare(st: &mut State, files: &[usize], xmp: bool) -> Option<(u64, Vec<Item>
     let mut items = Vec::with_capacity(files.len());
     for &file in files {
         if !crate::sidecars::file_writable(st, file) {
-            if crate::panel::move_frames::held_file(st, file) {
-                crate::panel::move_frames::mark_dirty(st, file);
-            }
+            crate::sidecars::mark_held(st, file);
             continue;
         }
         if crate::sync::followed(st, file) {
@@ -871,9 +894,14 @@ fn prepare(st: &mut State, files: &[usize], xmp: bool) -> Option<(u64, Vec<Item>
         // A save still out that was to write the XMP, which this one
         // may take the place of: this one writes it.
         let owed = st.work.saves.xmp_owed.contains_key(&raw);
-        let xmp = ((xmp || owed) && st.window.xmp_sidecars).then(|| xmp_ask(st, file));
+        let late = !xmp && st.work.saves.xmp_late.contains(&raw);
+        let xmp = ((xmp || owed) && st.window.xmp_sidecars).then(|| xmp_ask(st, file, late));
         if xmp.is_some() {
             st.work.saves.xmp_owed.insert(raw.clone(), id);
+            // Asked for afresh, it is this save's own.
+            if !late {
+                st.work.saves.xmp_late.remove(&raw);
+            }
         }
         st.sidecars[file].advance(&stamp);
         let sidecar = st.sidecars[file].clone();
@@ -883,6 +911,10 @@ fn prepare(st: &mut State, files: &[usize], xmp: bool) -> Option<(u64, Vec<Item>
             from: sidecar.on_disk.clone(),
             xmp_from: sidecar.xmp.clone(),
             sidecar,
+            owes: match xmp {
+                Some(_) => Owes::Xmp,
+                None => Owes::Nothing,
+            },
             xmp,
         });
     }
@@ -899,14 +931,30 @@ fn prepare(st: &mut State, files: &[usize], xmp: bool) -> Option<(u64, Vec<Item>
 
 /// The XMP's part of file `file`'s save, from what the window knows
 /// with nothing read: the rest is read on the batch's thread.
-fn xmp_ask(st: &State, file: usize) -> XmpAsk {
+fn xmp_ask(st: &State, file: usize, late: bool) -> XmpAsk {
     let path = &st.files[file];
     XmpAsk {
         tag: st.develop.stances.get(path).map(|s| s.orientation),
         quarters: st.sidecars[file].xmp_turn(),
         meta: st.sidecars[file].meta.clone(),
         taken: crate::panel::time_shift::camera_time_kept(st, file),
+        late,
+        had: None,
     }
+}
+
+/// Whether the XMP beside `raw` is not the one `had` marks: another
+/// program wrote it since the frame last read or wrote it. One that will
+/// not read or parse is not known to be, and [`stage`] cannot write it
+/// either: it is left as it is, and owed still.
+fn changed_elsewhere(raw: &Path, had: Option<&xmp::Adopted>) -> bool {
+    let Some(path) = xmp::path_of(raw) else {
+        return false;
+    };
+    greycard_core::fs::read_regular(&path, xmp::WRITE_MOST).is_ok_and(|bytes| {
+        !had.is_some_and(|had| had.same_file(&xmp::Adopted::of(&path, &bytes)))
+            && xmp::read(&String::from_utf8_lossy(&bytes)).is_ok()
+    })
 }
 
 type Staged = Result<(Option<xmp::Staged>, greycard_edit::Staged), (String, Why)>;
@@ -980,7 +1028,7 @@ fn commit_all(
                             &mut item.sidecar,
                             false,
                         );
-                        let committed = checked_commit(&mut item, staged, placement);
+                        let committed = checked_commit(&mut item, staged, placement, moved);
                         let known = match (&committed.outcome, committed.bytes) {
                             (Outcome::Saved(_) | Outcome::Remade(..), Some(bytes)) => {
                                 Sidecar::drop_other(&item.raw, placement);
@@ -1019,7 +1067,7 @@ fn commit_all(
                 known,
                 asides,
                 started,
-                xmp: item.xmp.is_some(),
+                xmp: item.owes,
                 raw: item.raw,
                 outcome,
             }
@@ -1066,6 +1114,7 @@ fn checked_commit(
     item: &mut Item,
     staged: (Option<xmp::Staged>, greycard_edit::Staged),
     placement: greycard_edit::Placement,
+    moved: &AtomicUsize,
 ) -> Committed {
     use greycard_edit::Checked;
     let stamp = greycard_edit::sync::Stamp::now();
@@ -1094,6 +1143,13 @@ fn checked_commit(
                 theirs.advance(&stamp);
             }
             if let Some(ask) = &mut item.xmp {
+                // The XMP staged was not put in place: a sidecar made
+                // from ours does not name it.
+                if let Some(had) = ask.had.take()
+                    && theirs.xmp == item.sidecar.xmp
+                {
+                    theirs.xmp = had;
+                }
                 ask.meta = theirs.meta.clone();
                 ask.quarters = theirs.xmp_turn();
             }
@@ -1101,16 +1157,10 @@ fn checked_commit(
             // The XMP's mark is the sidecar's own, set as it is staged.
             done.outcome = match stage(item, placement) {
                 Err((e, why)) => Outcome::Failed(e, why),
-                Ok(staged) => {
-                    let (bytes, stat) = (staged.1.bytes(), staged.1.stat().ok());
-                    match commit(staged) {
-                        Outcome::Saved(_) => {
-                            (done.bytes, done.stat) = (bytes, stat);
-                            Outcome::Remade(Box::new(item.sidecar.clone()), checked)
-                        }
-                        failed => failed,
-                    }
-                }
+                Ok(staged) => match commit(item, staged, placement, &mut done, moved) {
+                    Outcome::Saved(_) => Outcome::Remade(Box::new(item.sidecar.clone()), checked),
+                    failed => failed,
+                },
             };
         }
         // Ours written: the files were as known, held only what ours
@@ -1119,8 +1169,7 @@ fn checked_commit(
             if let Some(kept) = kept {
                 item.sidecar = kept;
             }
-            (done.bytes, done.stat) = (staged.1.bytes(), staged.1.stat().ok());
-            done.outcome = commit(staged);
+            done.outcome = commit(item, staged, placement, &mut done, moved);
         }
     }
     done
@@ -1129,23 +1178,70 @@ fn checked_commit(
 /// The XMP into place first, as a single save writes it, so the
 /// sidecar never names one that is not there; the window's own save
 /// waits for the pair at the claims. An XMP that will not go into place
-/// keeps the sidecar from it too: the edit is not saved.
-fn commit((xmp, sidecar): (Option<xmp::Staged>, greycard_edit::Staged)) -> Outcome {
-    match xmp.map(xmp::Staged::commit).transpose() {
-        Err(e) => Outcome::Failed(format!("xmp: {e}"), Why::of_io(e.kind())),
-        Ok(mark) => match sidecar.commit() {
-            Ok(()) => Outcome::Saved(mark),
-            Err(e) => Outcome::Failed(e.to_string(), Why::of_io(e.kind())),
-        },
+/// keeps the sidecar from it too: the edit is not saved. Not one owed
+/// from an earlier save ([`XmpAsk::late`]): the sidecar is staged again
+/// without its mark and saved, and the XMP stays owed. What was written
+/// is put in `done`, for a save that landed.
+fn commit(
+    item: &mut Item,
+    (xmp, mut sidecar): (Option<xmp::Staged>, greycard_edit::Staged),
+    placement: greycard_edit::Placement,
+    done: &mut Committed,
+    moved: &AtomicUsize,
+) -> Outcome {
+    let mark = match xmp.map(xmp::Staged::commit).transpose() {
+        Ok(mark) => mark,
+        Err(e) => {
+            let had = item.xmp.as_mut().filter(|a| a.late).map(|a| a.had.take());
+            let Some(had) = had else {
+                return Outcome::Failed(format!("xmp: {e}"), Why::of_io(e.kind()));
+            };
+            tracing::warn!(
+                "{}: xmp still not written: {e}",
+                crate::panel::browser::file_name(&item.raw)
+            );
+            item.owes = Owes::Xmp;
+            // The wait for a held XMP is over: a quit waiting on this
+            // save sees it move, and gives the sidecar its own time.
+            moved.fetch_add(1, Ordering::Relaxed);
+            if let Some(had) = had {
+                item.sidecar.xmp = had;
+            }
+            sidecar = match item.sidecar.stage_in(&item.raw, placement) {
+                Ok(staged) => staged,
+                Err(e) => return Outcome::Failed(e.to_string(), Why::of(&e)),
+            };
+            None
+        }
+    };
+    let (bytes, stat) = (sidecar.bytes(), sidecar.stat().ok());
+    match sidecar.commit() {
+        Ok(()) => {
+            (done.bytes, done.stat) = (bytes, stat);
+            Outcome::Saved(mark)
+        }
+        Err(e) => Outcome::Failed(e.to_string(), Why::of_io(e.kind())),
     }
 }
 
 /// One file's XMP and sidecar written and synced, neither renamed. An
 /// XMP that will not read or write costs the interop and nothing else,
-/// as in a single save: the sidecar goes either way.
+/// as in a single save: the sidecar goes either way, and the XMP stays
+/// owed.
 fn stage(item: &mut Item, placement: greycard_edit::Placement) -> Staged {
     let mut xmp_staged = None;
-    if let Some(ask) = &item.xmp {
+    if item.xmp.as_ref().is_some_and(|ask| ask.late)
+        && changed_elsewhere(&item.raw, item.sidecar.xmp.as_ref())
+    {
+        tracing::info!(
+            "{}: its xmp was changed elsewhere since it could not be written; left as it is",
+            crate::panel::browser::file_name(&item.raw)
+        );
+        item.xmp = None;
+        item.owes = Owes::Paid;
+    }
+    if let Some(ask) = &mut item.xmp {
+        item.owes = Owes::Xmp;
         let tag = ask.tag.or_else(|| {
             greycard_core::decode::stance_path(&item.raw)
                 .map(|s| s.orientation)
@@ -1167,10 +1263,11 @@ fn stage(item: &mut Item, placement: greycard_edit::Placement) -> Staged {
         };
         match xmp::stage_dated(&item.raw, &ask.meta, turn, taken, item.sidecar.xmp.as_ref()) {
             Ok(Some(staged)) => {
-                item.sidecar.xmp = Some(staged.mark().clone());
+                ask.had = Some(item.sidecar.xmp.replace(staged.mark().clone()));
+                item.owes = Owes::Paid;
                 xmp_staged = Some(staged);
             }
-            Ok(None) => {}
+            Ok(None) => item.owes = Owes::Paid,
             Err(e) => tracing::warn!(
                 "{}: xmp not written: {e}",
                 crate::panel::browser::file_name(&item.raw)
@@ -1213,12 +1310,23 @@ fn land(st: &mut State, id: u64) {
     let mut failures = Vec::new();
     let (mut bad, mut kept) = (Vec::new(), Vec::new());
     for d in done {
-        // The XMP owed by the newest save that asked for it, written.
-        if d.xmp
-            && matches!(d.outcome, Outcome::Saved(_) | Outcome::Remade(..))
-            && st.work.saves.xmp_owed.get(&d.raw) == Some(&id)
+        // The XMP owed by the newest save that asked for it, written; or
+        // the sidecar saved without it, and it is owed still.
+        if matches!(
+            d.outcome,
+            Outcome::Saved(_) | Outcome::Remade(..) | Outcome::Took(_)
+        ) && st.work.saves.xmp_owed.get(&d.raw) == Some(&id)
         {
-            st.work.saves.xmp_owed.remove(&d.raw);
+            match d.xmp {
+                Owes::Paid => {
+                    st.work.saves.xmp_owed.remove(&d.raw);
+                    st.work.saves.xmp_late.remove(&d.raw);
+                }
+                Owes::Xmp => {
+                    st.work.saves.xmp_late.insert(d.raw.clone());
+                }
+                Owes::Nothing => {}
+            }
         }
         if matches!(d.outcome, Outcome::Failed(..)) {
             crate::sidecars::log_asides(&d.raw, &d.asides);
@@ -1517,6 +1625,41 @@ pub(crate) fn xmp_owed(st: &State, file: usize) -> bool {
 pub(crate) fn xmp_paid(st: &mut State, file: usize) {
     if let Some(raw) = st.files.get(file) {
         st.work.saves.xmp_owed.remove(raw);
+        st.work.saves.xmp_late.remove(raw);
+    }
+}
+
+/// Whether file `file`'s owed XMP is one an earlier save landed without
+/// ([`Saves::xmp_late`]).
+pub(crate) fn xmp_late(st: &State, file: usize) -> bool {
+    st.files
+        .get(file)
+        .is_some_and(|raw| st.work.saves.xmp_late.contains(raw))
+}
+
+/// File `file`'s XMP would not be written by a save made here: owed to
+/// the file's next save.
+pub(crate) fn xmp_not_written(st: &mut State, file: usize) {
+    if let Some(raw) = st.files.get(file).cloned() {
+        owe_xmp(st, &raw);
+    }
+}
+
+/// The XMP of the frame at `raw` owed to its next save, listed or not.
+pub(crate) fn owe_xmp(st: &mut State, raw: &Path) {
+    let saves = &mut st.work.saves;
+    // An id of its own: no save out is the one that owes it.
+    saves.xmp_owed.insert(raw.to_path_buf(), saves.next);
+    saves.next += 1;
+    saves.xmp_late.insert(raw.to_path_buf());
+}
+
+/// The frame at `from` moved to `to`, its XMP with it: an XMP it owed is
+/// owed at its new path.
+pub(crate) fn debt_moved(st: &mut State, from: &Path, to: &Path) {
+    if st.work.saves.xmp_owed.remove(from).is_some() {
+        st.work.saves.xmp_late.remove(from);
+        owe_xmp(st, to);
     }
 }
 
@@ -1524,6 +1667,7 @@ pub(crate) fn xmp_paid(st: &mut State, file: usize) {
 /// (its sidecar goes with it, under a new path) or forgotten.
 pub(crate) fn forget_path(st: &mut State, raw: &Path) {
     st.work.saves.xmp_owed.remove(raw);
+    st.work.saves.xmp_late.remove(raw);
     st.work
         .saves
         .claims
@@ -2215,15 +2359,11 @@ pub(crate) mod tests {
     }
 
     /// A batch stalled in one file's commit (a share that stopped
-    /// answering; here a FIFO in the sidecar's place that nobody writes)
-    /// holds nothing on the window's thread for the other files: a save
-    /// of another frame takes it back, and a new batch is sent, at once.
-    #[cfg(unix)]
+    /// answering) holds nothing on the window's thread for the other
+    /// files: a save of another frame takes it back, and a new batch is
+    /// sent, at once.
     #[test]
     fn a_stalled_commit_holds_no_other_file_on_the_window() {
-        use std::os::unix::ffi::OsStrExt;
-        use std::os::unix::fs::OpenOptionsExt;
-        use std::sync::atomic::AtomicBool;
         let (_app, state, files, dir) = three("batch-stall", 0.1, 0.9);
         let mut st = state.borrow_mut();
         let (id, items) = prepare(&mut st, &[0, 1, 2], false).expect("three to write");
@@ -2234,49 +2374,21 @@ pub(crate) mod tests {
             &st.work.saves.claims,
             &AtomicUsize::new(0),
         );
-        let fifo = Sidecar::path_for(&files[0]);
-        std::fs::remove_file(&fifo).expect("removed");
-        let name = std::ffi::CString::new(fifo.as_os_str().as_bytes()).unwrap();
-        // SAFETY: a valid C string, read and nothing else.
-        assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+        let gate = slow_at(&files[0]);
         let claims = Arc::clone(&st.work.saves.claims);
         let batch = std::thread::spawn(move || {
             commit_all(staged, Placement::Beside, id, &claims, &AtomicUsize::new(0))
         });
-        // The batch is in file 0's commit once it has the FIFO open.
-        let writer = loop {
-            match std::fs::OpenOptions::new()
-                .write(true)
-                .custom_flags(libc::O_NONBLOCK)
-                .open(&fifo)
-            {
-                Ok(w) => break w,
-                Err(_) => std::thread::sleep(Duration::from_millis(5)),
-            }
-        };
-        // Should the window wait, the share answers after a while, so
-        // the test fails rather than hangs.
-        let rescued = Arc::new(AtomicBool::new(false));
-        let (stop, stopped) = std::sync::mpsc::channel::<()>();
-        let watchdog = {
-            let rescued = Arc::clone(&rescued);
-            std::thread::spawn(move || {
-                if stopped.recv_timeout(Duration::from_secs(3)).is_err() {
-                    rescued.store(true, Ordering::SeqCst);
-                    drop(writer);
-                    return None;
-                }
-                Some(writer)
-            })
-        };
-        take_back(&st, 1);
-        let second = prepare(&mut st, &[2], false);
-        let _ = stop.send(());
-        drop(watchdog.join().unwrap());
+        gate.wait_entered(1);
+        let mut second = None;
         assert!(
-            !rescued.load(Ordering::SeqCst),
+            !waited(&gate, || {
+                take_back(&st, 1);
+                second = prepare(&mut st, &[2], false);
+            }),
             "the window waited on the stalled file"
         );
+        gate.release();
         let done = batch.join().unwrap();
         assert!(matches!(done[1].outcome, Outcome::TakenBack));
         assert!(matches!(done[2].outcome, Outcome::TakenBack));
@@ -2930,6 +3042,144 @@ pub(crate) mod tests {
                 .unwrap()
                 .contains_key(&files[0])
         );
+        drop(st);
+        crate::testing::remove_dir_retry(&dir);
+    }
+
+    /// A rating whose XMP could not be written (a folder has its name)
+    /// still owes it: once the way is clear, the next save of the frame
+    /// writes it, a slider's too.
+    #[test]
+    fn an_xmp_that_was_not_written_is_still_owed() {
+        let (_app, state, files, dir) = three("xmp-owed", 0.1, 0.5);
+        let mut st = state.borrow_mut();
+        st.window.xmp_sidecars = true;
+        let xmp = files[0].with_extension("xmp");
+        std::fs::create_dir(&xmp).unwrap();
+        st.sidecars[0].meta.rating = 3;
+        crate::sidecars::write_file(&mut st, 0);
+        assert!(finish(&mut st, None));
+        assert_eq!(on_disk(&files[0]), 0.5, "the edit is saved");
+        std::fs::remove_dir(&xmp).unwrap();
+        st.sidecars[0].record(exposed(0.7));
+        crate::sidecars::save_file(&mut st, 0);
+        assert!(finish(&mut st, None));
+        assert_eq!(on_disk(&files[0]), 0.7);
+        assert!(xmp.is_file(), "the rating's XMP was never written");
+        drop(st);
+        crate::testing::remove_dir_retry(&dir);
+    }
+
+    /// An XMP owed from a save that landed without it never holds a
+    /// later edit: when it will not go into place at that save's rename
+    /// (a folder has its name by then), the sidecar is saved, naming the
+    /// XMP it named before, and the XMP is owed still.
+    #[test]
+    fn an_xmp_owed_from_before_does_not_hold_the_edit() {
+        let (_app, state, files, dir) = three("xmp-late", 0.1, 0.9);
+        let mut st = state.borrow_mut();
+        st.window.xmp_sidecars = true;
+        let had = st.sidecars[0].xmp.clone();
+        st.sidecars[0].meta.rating = 3;
+        xmp_not_written(&mut st, 0);
+        let (id, items) = prepare(&mut st, &[0], false).expect("one to write");
+        let claims = &st.work.saves.claims;
+        let count = AtomicUsize::new(0);
+        let staged = stage_all(items, Placement::Beside, id, claims, &count);
+        std::fs::create_dir(files[0].with_extension("xmp")).unwrap();
+        let done = commit_all(staged, Placement::Beside, id, claims, &count);
+        assert_eq!(done[0].xmp, Owes::Xmp);
+        assert_eq!(on_disk(&files[0]), 0.9);
+        let back = Sidecar::load_as_file(&files[0]).unwrap().unwrap();
+        assert_eq!(back.xmp, had, "names no XMP that is not there");
+        drop(st);
+        crate::testing::remove_dir_retry(&dir);
+    }
+
+    /// An XMP owed from before that another program has written since is
+    /// left as that program has it, and is owed no more: its rating is
+    /// the later one, which the next read of the frame takes.
+    #[test]
+    fn an_xmp_owed_from_before_is_not_written_over_another_programs() {
+        for here in [false, true] {
+            let (_app, state, files, dir) = three("xmp-late-theirs", 0.1, 0.9);
+            let mut st = state.borrow_mut();
+            st.window.xmp_sidecars = true;
+            st.sidecars[0].meta.rating = 3;
+            xmp_not_written(&mut st, 0);
+            let xmp = files[0].with_extension("xmp");
+            let theirs = Meta {
+                rating: 5,
+                ..Meta::default()
+            };
+            std::fs::write(&xmp, greycard_edit_io::xmp::fresh(&theirs, None)).unwrap();
+            if here {
+                // The window's own save leaves the XMP to the writer's.
+                assert!(crate::sidecars::save_file_now(&mut st, 0));
+                assert!(xmp_owed(&st, 0) && xmp_late(&st, 0));
+                assert_eq!(on_disk(&files[0]), 0.9);
+            }
+            crate::sidecars::save_file(&mut st, 0);
+            assert!(finish(&mut st, None));
+            assert_eq!(on_disk(&files[0]), 0.9);
+            let text = std::fs::read_to_string(&xmp).unwrap();
+            assert!(text.contains("<xmp:Rating>5</xmp:Rating>"), "{text}");
+            assert!(!xmp_owed(&st, 0));
+            drop(st);
+            crate::testing::remove_dir_retry(&dir);
+        }
+    }
+
+    /// An XMP that will not parse is never written over, and stays owed
+    /// at each save until it is out of the way.
+    #[test]
+    fn an_xmp_that_will_not_parse_is_left_and_still_owed() {
+        let (_app, state, files, dir) = three("xmp-broken", 0.1, 0.9);
+        let mut st = state.borrow_mut();
+        st.window.xmp_sidecars = true;
+        let xmp = files[0].with_extension("xmp");
+        std::fs::write(&xmp, b"<x:xmpmeta").unwrap();
+        st.sidecars[0].meta.rating = 3;
+        crate::sidecars::write_file(&mut st, 0);
+        assert!(finish(&mut st, None));
+        for exposure in [0.6, 0.7] {
+            st.sidecars[0].record(exposed(exposure));
+            crate::sidecars::save_file(&mut st, 0);
+            assert!(finish(&mut st, None));
+            assert_eq!(on_disk(&files[0]), exposure);
+            assert_eq!(std::fs::read(&xmp).unwrap(), b"<x:xmpmeta");
+            assert!(xmp_owed(&st, 0));
+        }
+        std::fs::remove_file(&xmp).unwrap();
+        crate::sidecars::save_file(&mut st, 0);
+        assert!(finish(&mut st, None));
+        assert!(
+            xmp_beside(&files[0])
+                .0
+                .contains("<xmp:Rating>3</xmp:Rating>")
+        );
+        assert!(!xmp_owed(&st, 0));
+        drop(st);
+        crate::testing::remove_dir_retry(&dir);
+    }
+
+    /// An owed XMP follows its frame to a new path, and is written there
+    /// by the frame's next save.
+    #[test]
+    fn an_owed_xmp_follows_its_frame() {
+        let (_app, state, files, dir) = three("xmp-moved", 0.1, 0.9);
+        let mut st = state.borrow_mut();
+        st.window.xmp_sidecars = true;
+        st.sidecars[0].meta.rating = 3;
+        xmp_not_written(&mut st, 0);
+        let to = files[0].with_file_name("MOVED.CR3");
+        st.move_file(0, to.clone());
+        assert!(xmp_owed(&st, 0) && xmp_late(&st, 0));
+        assert!(!st.work.saves.xmp_owed.contains_key(&files[0]));
+        crate::sidecars::save_file(&mut st, 0);
+        assert!(finish(&mut st, None));
+        assert!(xmp_beside(&to).0.contains("<xmp:Rating>3</xmp:Rating>"));
+        assert!(!xmp_owed(&st, 0));
         drop(st);
         crate::testing::remove_dir_retry(&dir);
     }

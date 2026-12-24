@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
+use crate::brush;
 use crate::mask::Pos;
 use greycard_core::develop::retouch::{self, Region, Replacement};
 
@@ -62,9 +63,13 @@ pub struct Patch {
     pub id: u64,
     #[serde(deserialize_with = "crate::meta::newer_loose")]
     pub method: Method,
+    #[serde(deserialize_with = "brush::held_points")]
     pub points: Vec<Pos>,
+    #[serde(deserialize_with = "brush::held_radius")]
     pub radius: f32,
+    #[serde(deserialize_with = "brush::held_share")]
     pub feather: f32,
+    #[serde(deserialize_with = "brush::held_share")]
     pub opacity: f32,
     /// The source's offset from the patch. None until the engine has
     /// chosen one.
@@ -102,7 +107,9 @@ pub struct Patch {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Stroke {
+    #[serde(deserialize_with = "brush::held_points")]
     pub points: Vec<Pos>,
+    #[serde(deserialize_with = "brush::held_radius")]
     pub radius: f32,
 }
 

@@ -1106,6 +1106,18 @@ thread_local! {
     static KEYMAP: RefCell<Keymap> = RefCell::new(Keymap::default());
 }
 
+/// One action moved to `chord`, for another module's tests.
+#[cfg(test)]
+pub(crate) fn set_for_tests(id: &str, chord: &str) {
+    assert!(KEYMAP.with(|m| m.borrow_mut().set(id, chord)));
+}
+
+/// The defaults back, after [`set_for_tests`].
+#[cfg(test)]
+pub(crate) fn reset_for_tests() {
+    KEYMAP.with(|m| m.borrow_mut().reset());
+}
+
 fn with_map<R>(f: impl FnOnce(&Keymap) -> R) -> R {
     KEYMAP.with(|m| f(&m.borrow()))
 }

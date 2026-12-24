@@ -345,8 +345,8 @@ fn stance_of(bytes: &[u8]) -> Result<Stance> {
 }
 
 /// A JPEG's or a PNG's [`stance_path`] from the segments or chunks
-/// before its picture data, read [`PROBE_HEAD`] bytes first and more
-/// only as a segment asks: the size its frame header (a JPEG's start of
+/// before its picture data, read [`PROBE_HEAD`] bytes first and on only
+/// while the head goes past them ([`read_on`]): the size its frame header (a JPEG's start of
 /// frame, a PNG's `IHDR`) says, which is what the decoder reports, and
 /// the orientation in the EXIF the decoder finds there. None for any
 /// other file, and for a head this cannot walk, which is then read
@@ -389,12 +389,7 @@ fn head_stance(path: &Path) -> Result<Option<Stance>> {
                 return Ok(Some((orientation, size)));
             }
             Head::NeedMore(want) => {
-                let had = bytes.len();
-                crate::decode::read_rest(
-                    &mut file.by_ref().take(want.saturating_sub(had) as u64),
-                    &mut bytes,
-                )?;
-                if bytes.len() == had {
+                if !read_on(&mut file, &mut bytes, want)? {
                     return Ok(None);
                 }
             }
@@ -559,6 +554,32 @@ pub fn probe_path(path: &Path) -> Result<Probe> {
 /// How much of a picture [`probe_path`] reads first.
 pub const PROBE_HEAD: usize = 128 * 1024;
 
+/// The most of a picture's head read for its EXIF and its size: a
+/// camera's or an editor's head is under a MB, and one with a depth map
+/// or a second picture in its XMP some tens.
+const MOST_HEAD: usize = 256 << 20;
+
+/// Read on in `file`, whose first bytes are in `bytes`, for a walk of
+/// its head that wants `want` of them: false when the file holds no
+/// more, or the head runs past [`MOST_HEAD`]. The walk begins again at
+/// the head's start each time, so what is held is at least doubled: a
+/// head of padding, or of many empty segments, that asks for a few more
+/// bytes each time costs a few reads and its length a few times over,
+/// not its square.
+fn read_on(file: &mut impl std::io::Read, bytes: &mut Vec<u8>, want: usize) -> Result<bool> {
+    use std::io::Read;
+    let had = bytes.len();
+    if want > MOST_HEAD {
+        return Ok(false);
+    }
+    let to = want.max(had.saturating_mul(2)).min(MOST_HEAD);
+    crate::decode::read_rest(
+        &mut file.by_ref().take(to.saturating_sub(had) as u64),
+        bytes,
+    )?;
+    Ok(bytes.len() > had)
+}
+
 /// The containers the probe walks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Container {
@@ -607,18 +628,12 @@ impl Container {
         file: &mut impl std::io::Read,
         mut bytes: Vec<u8>,
     ) -> Result<Option<Vec<u8>>> {
-        use std::io::Read;
         loop {
             match self.exif(&bytes) {
                 Scan::Found(range) => return Ok(Some(bytes[range].to_vec())),
                 Scan::None => return Ok(None),
                 Scan::NeedMore(want) => {
-                    let had = bytes.len();
-                    crate::decode::read_rest(
-                        &mut file.by_ref().take((want - had) as u64),
-                        &mut bytes,
-                    )?;
-                    if bytes.len() == had {
+                    if !read_on(file, &mut bytes, want)? {
                         // The file ends inside a segment: whatever
                         // EXIF it had is not whole.
                         return Ok(None);
@@ -2813,6 +2828,63 @@ mod tests {
         // Not a picture at all.
         std::fs::write(&cut, b"nothing like a picture").unwrap();
         assert!(probe_path(&cut).is_err());
+        crate::testing::remove_dir_retry(path.parent().unwrap());
+    }
+
+    /// A picture's head that is all fill bytes (an erased card's 0xFF),
+    /// or all empty chunks, is read on in steps worth a read each, not
+    /// a few bytes a time with the walk begun again at each: a file of
+    /// some MB of it would hold a worker for hours.
+    #[test]
+    fn a_head_of_nothing_but_padding_is_read_in_few_steps() {
+        /// A reader that counts what it is asked.
+        struct Counted<'a>(Cursor<&'a [u8]>, usize);
+        impl std::io::Read for Counted<'_> {
+            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                self.1 += 1;
+                self.0.read(buf)
+            }
+        }
+        const LONG: usize = PROBE_HEAD + (16 << 10);
+        let mut jpeg = vec![0xFF; LONG];
+        jpeg[1] = 0xD8;
+        let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+        while png.len() < LONG {
+            png.extend_from_slice(b"\0\0\0\0teSt\0\0\0\0");
+        }
+        for (container, file) in [(Container::Jpeg, jpeg), (Container::Png, png)] {
+            let (head, rest) = file.split_at(PROBE_HEAD);
+            let mut rest = Counted(Cursor::new(rest), 0);
+            let exif = container.read_exif(&mut rest, head.to_vec()).unwrap();
+            assert!(exif.is_none());
+            assert!(rest.1 <= 64, "{} reads for 16 KB", rest.1);
+        }
+    }
+
+    /// The same head of padding, some MB of it, with a picture's own
+    /// segments after: the size and the EXIF past it are still found,
+    /// by the stance's walk and by the probe's.
+    #[test]
+    fn a_picture_after_a_long_head_of_padding_still_says_what_it_is() {
+        use image::codecs::jpeg::JpegEncoder;
+        use image::{ExtendedColorType, ImageEncoder};
+        let px = [128u8; 4 * 3 * 3];
+        let mut jpeg = Vec::new();
+        let mut enc = JpegEncoder::new_with_quality(&mut jpeg, 95);
+        enc.set_exif_metadata(exif_payload()).unwrap();
+        enc.write_image(&px, 4, 3, ExtendedColorType::Rgb8).unwrap();
+        let mut padded = vec![0xFF, 0xD8];
+        padded.resize(4 << 20, 0xFF);
+        padded.extend_from_slice(&jpeg[2..]);
+        let path = scratch("padded.jpg");
+        std::fs::write(&path, &padded).unwrap();
+        let (_, size) = head_stance(&path).unwrap().expect("a whole head");
+        assert_eq!(size, Some((4, 3)));
+        assert_eq!(probe_path(&path).unwrap().make, "Canon");
+        // Padding to the file's end: nothing said, and no error.
+        std::fs::write(&path, &padded[..4 << 20]).unwrap();
+        assert_eq!(head_stance(&path).unwrap(), None);
+        assert_eq!(probe_path(&path).unwrap(), Probe::default());
         crate::testing::remove_dir_retry(path.parent().unwrap());
     }
 }

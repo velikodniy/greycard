@@ -106,10 +106,9 @@ msgstr "모두 다운로드"
 msgid "Edit in"
 msgstr "외부 편집"
 
+# draft
 #. Menu bar: a menu's title
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "File"
 msgctxt "menu"
 msgid "File"
 msgstr "파일"
@@ -124,19 +123,17 @@ msgstr "폴더 열기..."
 msgid "Recently opened"
 msgstr "최근에 연 항목"
 
+# draft
 #. Menu bar: File
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "From a card or folder..."
 msgid "Import from a card or folder..."
-msgstr "카드 또는 폴더에서..."
+msgstr "카드 또는 폴더에서 가져오기..."
 
+# draft
 #. Menu bar: File
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Import a Lightroom catalog"
 msgid "Import a Lightroom catalog..."
-msgstr "Lightroom 카탈로그 가져오기"
+msgstr "Lightroom 카탈로그 가져오기..."
 
 #: crates/greycard-slint/ui/app.slint
 msgid "Export..."
@@ -156,24 +153,23 @@ msgstr "외부 앱에서 편집..."
 msgid "Reveal in file manager"
 msgstr "파일 관리자에서 보기"
 
+# draft
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
 msgid "Go to folder"
-msgstr "이 폴더로:"
+msgstr "폴더로 이동"
 
+# draft
 #. Menu bar: File, or on a Mac the application menu's
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Light grey"
 msgid "Quit greycard"
-msgstr "밝은 회색"
+msgstr "greycard 종료"
 
+# draft
 #. Menu bar: a menu's title
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
 msgctxt "menu"
 msgid "Edit"
-msgstr "편집됨"
+msgstr "편집"
 
 #. A text field's right-click menu
 #: crates/greycard-slint/ui/app.slint
@@ -185,35 +181,32 @@ msgstr "실행 취소"
 msgid "Redo"
 msgstr "다시 실행"
 
+# draft
 #. Menu bar: Edit
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Select All"
 msgid "Select all"
-msgstr "선택 영역"
+msgstr "모두 선택"
 
+# draft
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Previous or next frame"
 msgid "Previous frame"
-msgstr "이전 또는 다음 사진"
+msgstr "이전 사진"
 
+# draft
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
 msgid "Next frame"
-msgstr "사진 {n}장"
+msgstr "다음 사진"
 
 #. Menu bar: Edit, collection actions for selected photos
 #: crates/greycard-slint/ui/app.slint
 msgid "Add to collection"
 msgstr "컬렉션에 추가"
 
+# draft
 #. Menu bar: Edit › Add to collection, toggle last-used collection
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Add to collection"
 msgid "Add to or remove from collection"
-msgstr "컬렉션에 추가"
+msgstr "컬렉션에 추가 또는 제거"
 
 #: crates/greycard-slint/ui/app.slint
 msgid "All collections..."
@@ -224,33 +217,30 @@ msgstr "모든 컬렉션..."
 msgid "New collection..."
 msgstr "새 컬렉션..."
 
+# draft
 #. Menu bar: Edit, the stacks
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
 msgctxt "menu"
 msgid "Stack"
-msgstr "스택 해제"
+msgstr "스택"
 
+# draft
 #. Menu bar: Edit › Stack, group selected frames into a stack
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Stack the selected frames"
 msgid "Stack selected frames"
-msgstr "선택한 사진을 스택으로 묶기"
+msgstr "선택한 사진 스택"
 
 #: crates/greycard-slint/ui/app.slint
 msgid "Unstack"
 msgstr "스택 해제"
 
+# draft
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Collapse stack"
 msgid "Fold stack"
 msgstr "스택 접기"
 
+# draft
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Expand stack"
 msgid "Unfold stack"
 msgstr "스택 펼치기"
 
@@ -294,12 +284,11 @@ msgstr "백업"
 msgid "{} to"
 msgstr "{} 대상"
 
+# draft
 #. Menu bar: Edit, move rejected frames out of the folder
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Remove rejects from {}..."
 msgid "Move rejected frames..."
-msgstr "{}에서 제외한 사진 제거..."
+msgstr "제외한 사진 이동..."
 
 #: crates/greycard-slint/ui/app.slint
 msgid "Remove from queue..."
@@ -310,12 +299,12 @@ msgstr "대기열에서 제거..."
 msgid "Settings"
 msgstr "설정"
 
+# draft
 #. Menu bar: a menu's title, for the selected frames
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
 msgctxt "menu"
 msgid "Frame"
-msgstr "사진 제목"
+msgstr "사진"
 
 #. Menu bar: Frame, the stars
 #: crates/greycard-slint/ui/app.slint
@@ -388,11 +377,10 @@ msgstr "빨강"
 msgid "Yellow"
 msgstr "노랑"
 
+# draft
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Move on after a rating, flag or label"
 msgid "Move on after a rating, flag, or label"
-msgstr "등급, 플래그, 레이블 지정 후 다음으로"
+msgstr "등급, 플래그, 레이블 지정 후 다음으로 이동"
 
 #: crates/greycard-slint/ui/app.slint
 msgid "Shift capture time..."
@@ -416,16 +404,14 @@ msgstr "설정 복사"
 msgid "Paste settings"
 msgstr "설정 붙여넣기"
 
+# draft
 #. Menu bar: Frame
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Sync settings"
 msgid "Sync settings..."
-msgstr "설정 동기화"
+msgstr "설정 동기화..."
 
+# draft
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Reset to Original"
 msgid "Reset to original"
 msgstr "원본으로 재설정"
 
@@ -433,11 +419,10 @@ msgstr "원본으로 재설정"
 msgid "Clear history"
 msgstr "작업 내역 비우기"
 
+# draft
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Clear history"
 msgid "Compress history"
-msgstr "작업 내역 비우기"
+msgstr "작업 내역 압축"
 
 #. Menu bar: Frame, toggle black and white
 #: crates/greycard-slint/ui/app.slint
@@ -449,43 +434,43 @@ msgstr "흑백"
 msgid "New mask"
 msgstr "새 마스크"
 
+# draft
 #. Menu bar: Frame, the merges
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
 msgid "Merge"
-msgstr "여백"
+msgstr "병합"
 
 #: crates/greycard-slint/ui/app.slint
 msgid "Merge to HDR"
 msgstr "HDR 병합"
 
+# draft
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Merge to Panorama"
 msgid "Merge to panorama"
 msgstr "파노라마 병합"
 
+# draft
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Merge to Focus stack"
 msgid "Merge to focus stack"
 msgstr "초점 합성"
 
+# draft
 #. Menu bar: a menu's title
 #: crates/greycard-slint/ui/app.slint
 msgctxt "menu"
 msgid "View"
-msgstr ""
+msgstr "보기"
 
 #. Lightroom import sheet: the buttons
 #: crates/greycard-slint/ui/app.slint
 msgid "Back"
 msgstr "뒤로"
 
+# draft
 #. back
 #: crates/greycard-slint/ui/app.slint
 msgid "Forward"
-msgstr ""
+msgstr "앞으로"
 
 #. Settings: the category names on the sheet's left
 #: crates/greycard-slint/ui/app.slint
@@ -497,10 +482,11 @@ msgstr "라이브러리"
 msgid "Develop"
 msgstr "현상"
 
+# draft
 #. Settings: the view Library comes back to
 #: crates/greycard-slint/ui/app.slint
 msgid "Grid"
-msgstr ""
+msgstr "격자"
 
 #. Settings: where a double-click opens a photo
 #: crates/greycard-slint/ui/app.slint
@@ -526,15 +512,16 @@ msgstr "버전 비교"
 msgid "Filter"
 msgstr "필터"
 
+# draft
 #. Menu bar: View, right-sidebar tool panels
 #: crates/greycard-slint/ui/app.slint
 msgid "Tools"
-msgstr ""
+msgstr "도구"
 
+# draft
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
 msgid "Edit"
-msgstr "편집됨"
+msgstr "편집"
 
 #. Crop section: the button that leaves the crop
 #: crates/greycard-slint/ui/app.slint
@@ -549,31 +536,32 @@ msgstr "마스크"
 msgid "Retouch"
 msgstr "리터치"
 
+# draft
 #: crates/greycard-slint/ui/app.slint
 msgid "Effects"
-msgstr ""
+msgstr "효과"
 
+# draft
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
 msgid "Film"
-msgstr "필름 스트립"
+msgstr "필름"
 
+# draft
 #: crates/greycard-slint/ui/app.slint
 msgid "Info"
-msgstr ""
+msgstr "정보"
 
+# draft
 #. Menu bar: View, checked while Tab has hidden them all
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Hide panel"
 msgid "Hide panels and bars"
-msgstr "패널 숨기기"
+msgstr "패널과 막대 숨기기"
 
+# draft
 #. Menu bar: View
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
 msgid "Top bar"
-msgstr "오른쪽 위"
+msgstr "상단 막대"
 
 #. View menu: the filmstrip
 #: crates/greycard-slint/ui/app.slint
@@ -589,57 +577,59 @@ msgstr "왼쪽 패널"
 msgid "Right panel"
 msgstr "오른쪽 패널"
 
+# draft
 #. Menu bar: View
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Hide filmstrip"
 msgid "Side strips"
-msgstr "필름 스트립 숨기기"
+msgstr "측면 막대"
 
 #. Menu bar: View
 #: crates/greycard-slint/ui/app.slint
 msgid "Full screen"
 msgstr "전체 화면"
 
+# draft
 #. Menu bar: View, toggle drawn menu bar visibility (Linux)
 #: crates/greycard-slint/ui/app.slint
 msgid "Menu bar"
-msgstr ""
+msgstr "메뉴 막대"
 
 #. Menu bar: View, the frame as it was
 #: crates/greycard-slint/ui/app.slint
 msgid "Original"
 msgstr "원본"
 
+# draft
 #. Menu bar: View, side-by-side before/after comparison
 #: crates/greycard-slint/ui/app.slint
 msgid "Side by side"
-msgstr ""
+msgstr "나란히"
 
 #. Menu bar: View
 #: crates/greycard-slint/ui/app.slint
 msgid "Soft proof"
 msgstr "소프트 교정"
 
+# draft
 #. Menu bar: View
 #: crates/greycard-slint/ui/app.slint
 msgid "Clipping warnings"
-msgstr ""
+msgstr "클리핑 경고"
 
 #. Menu bar: View, toggle mask overlay
 #: crates/greycard-slint/ui/app.slint
 msgid "Show mask"
 msgstr "마스크 표시"
 
+# draft
 #. Menu bar: View, the list of the work running
 #: crates/greycard-slint/ui/app.slint
 msgid "Jobs"
-msgstr ""
+msgstr "작업"
 
+# draft
 #. Menu bar: a menu's title
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Help"
 msgctxt "menu"
 msgid "Help"
 msgstr "도움말"
@@ -657,15 +647,17 @@ msgstr "사용 설명서"
 msgid "Report a problem..."
 msgstr "문제 보고..."
 
+# draft
 #. Menu bar: Help, open Settings > About and check for updates
 #: crates/greycard-slint/ui/app.slint
 msgid "Check for updates..."
-msgstr ""
+msgstr "업데이트 확인..."
 
+# draft
 #. Menu bar: Help, or on a Mac the application menu's
 #: crates/greycard-slint/ui/app.slint
 msgid "About greycard"
-msgstr ""
+msgstr "greycard 정보"
 
 #: crates/greycard-slint/ui/app.slint
 msgid "Queued for export, shown as it will export. Edit it from its folder."
@@ -678,9 +670,10 @@ msgstr ""
 msgid "Show filmstrip"
 msgstr "필름 스트립 표시"
 
+# draft
 #: crates/greycard-slint/ui/app.slint
 msgid "DEVELOP"
-msgstr ""
+msgstr "현상"
 
 #: crates/greycard-slint/ui/app.slint
 msgid "LIBRARY"
@@ -732,61 +725,65 @@ msgstr "닫기"
 msgid "Cancel"
 msgstr "취소"
 
+# draft
 #. View menu
 #: crates/greycard-slint/ui/app.slint
 msgid "Modules"
-msgstr ""
+msgstr "모듈"
 
+# draft
 #. Edge handle: left edge when only the module strip is hidden
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
 msgid "Show modules"
-msgstr "초점"
+msgstr "모듈 표시"
 
 #. Edge handle: left edge when only the module strip is hidden
 #: crates/greycard-slint/ui/app.slint
 msgid "Show panel"
 msgstr "패널 표시"
 
+# draft
 #. Edge handle: right edge when only the tool strip is hidden
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
 msgid "Show tools"
-msgstr "초점"
+msgstr "도구 표시"
 
+# draft
 #. Edge handle: top edge when the top bar is hidden
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Show the filter bar"
 msgid "Show top bar"
-msgstr "필터 막대 표시"
+msgstr "상단 막대 표시"
 
+# draft
 #. Jobs: the top bar's jobs button, and how many are running
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
 msgid "Jobs: {n} running"
 msgid_plural "Jobs: {n} running"
-msgstr[0] "{}, 실행 중"
+msgstr[0] "작업: {n}개 실행 중"
 
+# draft
 #. Notification banner: an error on the GPU turned acceleration off
 #: crates/greycard-slint/ui/app.slint
 msgid "Error encountered on the GPU: Disabling GPU acceleration"
-msgstr ""
+msgstr "GPU에서 오류 발생: GPU 가속을 끕니다"
 
+# draft
 #. Notification banner: the GPU failed again after a retry
 #: crates/greycard-slint/ui/app.slint
 msgid "Error encountered on the GPU again: GPU acceleration stays off"
-msgstr ""
+msgstr "GPU에서 다시 오류 발생: GPU 가속은 꺼진 상태로 유지됩니다"
 
+# draft
 #. Notification banner: turns GPU acceleration back on
 #: crates/greycard-slint/ui/app.slint
 msgid "Attempt to re-enable GPU"
-msgstr ""
+msgstr "GPU 다시 사용 시도"
 
+# draft
 #. Notification banner: what Attempt to re-enable GPU does
 #: crates/greycard-slint/ui/app.slint
 msgid "Saves and restarts greycard on the GPU"
-msgstr ""
+msgstr "저장한 뒤 GPU로 greycard를 다시 시작합니다"
 
 #: crates/greycard-slint/ui/app.slint
 msgid "Search apps"
@@ -804,58 +801,58 @@ msgstr "일치하는 앱이 없습니다."
 msgid "No matching archives."
 msgstr "일치하는 아카이브가 없습니다."
 
+# draft
 #. Readout menu: show only the luminance line, or all four again
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Show panel"
 msgid "Show L only"
-msgstr "패널 표시"
+msgstr "L만 표시"
 
+# draft
 #. Readout menu: show only the luminance line, or all four again
 #: crates/greycard-slint/ui/app.slint
 msgid "Show RGB and L"
-msgstr ""
+msgstr "RGB와 L 표시"
 
+# draft
 #. Readout menu: remove the readout right-clicked
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
 msgid "Remove readout"
-msgstr "{}에서 제거"
+msgstr "값 표시 제거"
 
+# draft
 #. Readout menu: remove every readout on the frame
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
-#| msgid "Remove from group"
 msgid "Remove all readouts"
-msgstr "그룹에서 제거"
+msgstr "값 표시 모두 제거"
 
+# draft
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
 msgid "Move {n} frame to {}"
 msgid_plural "Move {n} frames to {}"
-msgstr[0] "사진 {n}장을 {}(으)로 되돌리기"
+msgstr[0] "사진 {n}장을 {}(으)로 이동"
 
+# draft
 #: crates/greycard-slint/ui/app.slint
-#, fuzzy
 msgid "Move {n} frame"
 msgid_plural "Move {n} frames"
-msgstr[0] "사진 {n}장"
+msgstr[0] "사진 {n}장 이동"
 
+# draft
 #. Notification banner: hides the banner for this run
 #: crates/greycard-slint/ui/kit/banner.slint
 msgid "Dismiss"
-msgstr ""
+msgstr "닫기"
 
+# draft
 #: crates/greycard-slint/ui/kit/button.slint
-#, fuzzy
 msgid "Its model is downloaded first"
-msgstr "사람 모델을 다운로드하지 않았습니다"
+msgstr "먼저 모델을 다운로드합니다"
 
+# draft
 #. A text field's right-click menu
 #: crates/greycard-slint/ui/kit/field.slint
-#, fuzzy
 msgid "Cut"
-msgstr "출력"
+msgstr "잘라내기"
 
 #. A text field's right-click menu
 #: crates/greycard-slint/ui/kit/field.slint
@@ -872,16 +869,17 @@ msgstr "붙여넣기"
 msgid "Scroll"
 msgstr "스크롤"
 
+# draft
 #. Spoken: a section header's menu of what it adds, imports or saves
 #: crates/greycard-slint/ui/kit/section.slint
-#, fuzzy
 msgid "Add to {}"
-msgstr " (대상: {})"
+msgstr "{}에 추가"
 
+# draft
 #. A section header's + button, at the pointer
 #: crates/greycard-slint/ui/kit/section.slint
 msgid "Add, import, or save"
-msgstr ""
+msgstr "추가, 가져오기 또는 저장"
 
 #: crates/greycard-slint/ui/kit/section.slint
 msgid "Reset"
@@ -959,20 +957,19 @@ msgstr "강도"
 msgid "Rename..."
 msgstr "이름 바꾸기..."
 
+# draft
 #: crates/greycard-slint/ui/panel/assets.slint
-#, fuzzy
-#| msgid "Remove this look..."
 msgid "Delete this look..."
-msgstr "이 룩 제거..."
+msgstr "이 룩 삭제..."
 
 #: crates/greycard-slint/ui/panel/assets.slint
 msgid "Fit this camera's look..."
 msgstr "룩 맞추기..."
 
+# draft
 #: crates/greycard-slint/ui/panel/assets.slint
-#, fuzzy
 msgid "Fitting look..."
-msgstr "룩 맞추기..."
+msgstr "룩 맞추는 중..."
 
 #. Spoken by a screen reader: a box with some of its parts checked
 #: crates/greycard-slint/ui/panel/carry-list.slint
@@ -1149,6 +1146,13 @@ msgstr "스포이드"
 msgid "BLACK & WHITE"
 msgstr "흑백"
 
+# draft
+#. Spoken by a screen reader: black and white's color filters
+#: crates/greycard-slint/ui/panel/color.slint
+msgctxt "lens filter"
+msgid "Filter"
+msgstr "필터"
+
 #. Black & white: the filter's slider
 #: crates/greycard-slint/ui/panel/color.slint
 msgid "Weight"
@@ -1221,46 +1225,52 @@ msgstr "그리기"
 msgid "Aspect"
 msgstr "종횡비"
 
+# draft
 #. Crop section: the orientation button's hover text under 1:1
 #: crates/greycard-slint/ui/panel/crop.slint
 msgid "A square is the same either way up"
-msgstr ""
+msgstr "정사각형은 어느 방향이든 같습니다"
 
+# draft
 #. Crop section: the orientation button's hover text under Free
 #: crates/greycard-slint/ui/panel/crop.slint
 msgid "Pick a ratio to turn it upright"
-msgstr ""
+msgstr "비율을 선택하면 세로로 세울 수 있습니다"
 
+# draft
 #. Crop section: the orientation button's hover text, no ratio named
 #: crates/greycard-slint/ui/panel/crop.slint
 msgid "Stands the crop up, or lays it down"
-msgstr ""
+msgstr "자르기 영역을 세우거나 눕힙니다"
 
+# draft
 #. Crop section, upright now: tall ratio now, wide ratio after
 #: crates/greycard-slint/ui/panel/crop.slint
 msgid "Lays {} down as {}"
-msgstr ""
+msgstr "{}을(를) {}(으)로 눕힙니다"
 
+# draft
 #. Crop section, lying now: wide ratio now, tall ratio after
 #: crates/greycard-slint/ui/panel/crop.slint
 msgid "Stands {} up as {}"
-msgstr ""
+msgstr "{}을(를) {}(으)로 세웁니다"
 
+# draft
 #. that lays the crop down or stands it up
 #: crates/greycard-slint/ui/panel/crop.slint
 msgid "Orientation"
-msgstr ""
+msgstr "방향"
 
+# draft
 #. Crop section: the crop laid down, or stood upright
 #: crates/greycard-slint/ui/panel/crop.slint
-#, fuzzy
 msgctxt "crop orientation"
 msgid "Landscape"
-msgstr "풍경"
+msgstr "가로"
 
+# draft
 #. Crop section: the crop laid down, or stood upright
 #: crates/greycard-slint/ui/panel/crop.slint
-#, fuzzy
 msgctxt "crop orientation"
 msgid "Portrait"
 msgstr "세로"
@@ -1274,17 +1284,21 @@ msgstr "사용자 지정"
 msgid "Custom aspect"
 msgstr "사용자 지정 종횡비"
 
+# draft
 #. Crop section: the switch that lets the crop past the picture's edge
 #: crates/greycard-slint/ui/panel/crop.slint
 msgid "Past the edge"
-msgstr ""
+msgstr "가장자리 밖 허용"
 
+# draft
 #. Crop section: the Past the edge switch's hover text
 #: crates/greycard-slint/ui/panel/crop.slint
 msgid ""
 "Lets the crop reach past the picture after a rotation or a perspective. What "
 "the picture does not cover is exported black."
 msgstr ""
+"회전이나 원근 보정 후 자르기 영역이 이미지 밖까지 나갈 수 있게 합니다. 이미지"
+"가 없는 부분은 검은색으로 내보냅니다."
 
 #. Crop section: the list of composition guides over the crop
 #: crates/greycard-slint/ui/panel/crop.slint
@@ -1377,10 +1391,11 @@ msgstr "수직선"
 msgid "Horizontals"
 msgstr "수평선"
 
+# draft
 #. Perspective guide: trace four lines, two upright and two level
 #: crates/greycard-slint/ui/panel/crop.slint
 msgid "Four lines"
-msgstr ""
+msgstr "선 네 개"
 
 #. Perspective section: the slider
 #: crates/greycard-slint/ui/panel/crop.slint
@@ -1392,16 +1407,17 @@ msgstr "세로"
 msgid "Horizontal"
 msgstr "가로"
 
+# draft
 #. Perspective section: the slider
 #: crates/greycard-slint/ui/panel/crop.slint
-#, fuzzy
 msgid "Stretch"
-msgstr "강도"
+msgstr "늘이기"
 
+# draft
 #. Perspective section: the slider
 #: crates/greycard-slint/ui/panel/crop.slint
 msgid "Shear"
-msgstr ""
+msgstr "기울이기"
 
 #: crates/greycard-slint/ui/panel/crop.slint
 msgid "Reset all"
@@ -1569,10 +1585,10 @@ msgstr "형식"
 msgid "TIFF 16-bit"
 msgstr "TIFF 16비트"
 
+# draft
 #: crates/greycard-slint/ui/panel/deliver.slint
-#, fuzzy
 msgid "TIFF 8-bit"
-msgstr "TIFF 16비트"
+msgstr "TIFF 8비트"
 
 #: crates/greycard-slint/ui/panel/deliver.slint
 msgid "Quality"
@@ -1623,15 +1639,16 @@ msgstr "표준"
 msgid "Frames with Output sharpen use it instead"
 msgstr "출력 선명도가 설정된 사진은 대신 그 설정을 사용합니다"
 
+# draft
 #. Export sheet: the color profile row
 #: crates/greycard-slint/ui/panel/deliver.slint
-#, fuzzy
 msgid "Color profile"
-msgstr "모니터 프로필"
+msgstr "색상 프로필"
 
+# draft
 #: crates/greycard-slint/ui/panel/deliver.slint
 msgid "Add color profile from a file..."
-msgstr ""
+msgstr "파일에서 색상 프로필 추가..."
 
 #: crates/greycard-slint/ui/panel/deliver.slint
 msgid "Embed profile"
@@ -1659,19 +1676,21 @@ msgctxt "metadata"
 msgid "None"
 msgstr "없음"
 
+# draft
 #. Export sheet: a heading over a group of rows
 #: crates/greycard-slint/ui/panel/deliver.slint
 msgid "Name and path"
-msgstr ""
+msgstr "이름 및 경로"
 
 #: crates/greycard-slint/ui/panel/deliver.slint
 msgid "Subfolder"
 msgstr "하위 폴더"
 
+# draft
 #. Export subfolder: none, the folder itself
 #: crates/greycard-slint/ui/panel/deliver.slint
 msgid "None: directly to output folder"
-msgstr ""
+msgstr "없음: 출력 폴더에 바로"
 
 #: crates/greycard-slint/ui/panel/deliver.slint
 msgid "Saved in {} beside each original."
@@ -1691,43 +1710,41 @@ msgstr "번호 붙이기"
 msgid "Overwrite"
 msgstr "덮어쓰기"
 
+# draft
 #. are red once chosen.
 #: crates/greycard-slint/ui/panel/deliver.slint
-#, fuzzy
 msgid "Overwrite if changed"
-msgstr "덮어쓰기"
+msgstr "변경된 경우 덮어쓰기"
 
 #. are red once chosen.
 #: crates/greycard-slint/ui/panel/deliver.slint
 msgid "Skip"
 msgstr "건너뛰기"
 
+# draft
 #. Export sheet: a heading over a group of rows
 #: crates/greycard-slint/ui/panel/deliver.slint
-#, fuzzy
 msgid "Watermark and border"
-msgstr "워터마크"
+msgstr "워터마크 및 테두리"
 
 #: crates/greycard-slint/ui/panel/deliver.slint
 msgid "Watermark"
 msgstr "워터마크"
 
+# draft
 #. Export watermark: off, a text, or a PNG
 #: crates/greycard-slint/ui/panel/deliver.slint
-#, fuzzy
-#| msgid "Image"
 msgid "PNG"
-msgstr "이미지"
+msgstr "PNG"
 
 #. Export watermark: off, a text, or a PNG
 #: crates/greycard-slint/ui/panel/deliver.slint
 msgid "Text"
 msgstr "텍스트"
 
+# draft
 #. Export watermark: the text's default, which the user replaces
 #: crates/greycard-slint/ui/panel/deliver.slint
-#, fuzzy
-#| msgid "© Your Name"
 msgid "© Name"
 msgstr "© 이름"
 
@@ -1763,11 +1780,11 @@ msgstr "불투명도"
 msgid "Border"
 msgstr "테두리"
 
+# draft
 #. Export border: no border, four shades, or the picture's average color
 #: crates/greycard-slint/ui/panel/deliver.slint
-#, fuzzy
 msgid "Picture average"
-msgstr "이미지"
+msgstr "이미지 평균색"
 
 #. Export border: the slider
 #: crates/greycard-slint/ui/panel/deliver.slint
@@ -1782,10 +1799,10 @@ msgstr "이미지 바깥에 추가됩니다. 파일 크기: {} × {}."
 msgid "Added outside the picture."
 msgstr "이미지 바깥에 추가됩니다."
 
+# draft
 #: crates/greycard-slint/ui/panel/deliver.slint
-#, fuzzy
 msgid "Output folder"
-msgstr "폴더 열기"
+msgstr "출력 폴더"
 
 #: crates/greycard-slint/ui/panel/deliver.slint
 msgid "Add to queue"
@@ -1810,13 +1827,11 @@ msgstr "대기열 내보내기"
 msgid "Clear"
 msgstr "비우기"
 
+# draft
 #: crates/greycard-slint/ui/panel/deliver.slint
-#, fuzzy
-#| msgid "Clear the queue of {n} set?"
-#| msgid_plural "Clear the queue of {n} sets?"
 msgid "Clear the queue of {n} batch?"
 msgid_plural "Clear the queue of {n} batches?"
-msgstr[0] "대기열의 세트 {n}개를 비우시겠습니까?"
+msgstr[0] "대기열의 묶음 {n}개를 비우시겠습니까?"
 
 #: crates/greycard-slint/ui/panel/display.slint
 msgid "SOFT PROOF"
@@ -2030,19 +2045,20 @@ msgstr "자연"
 msgid "Overlay"
 msgstr "오버레이"
 
+# draft
 #. Vignette: click the picture where it is to be centered
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "Pick center"
-msgstr ""
+msgstr "중심 선택"
 
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "GRAIN"
 msgstr "그레인"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
 msgid "Roughness"
-msgstr "원형률"
+msgstr "거칠기"
 
 #. The Attribute section: the file types' group
 #: crates/greycard-slint/ui/panel/edit.slint
@@ -2059,70 +2075,79 @@ msgstr "입방형"
 msgid "Tabular"
 msgstr "평판형"
 
+# draft
 #. Effects tab: a lens's glow around the brightest light
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "BLOOM"
-msgstr ""
+msgstr "블룸"
 
+# draft
 #. Effects tab: a film's red glow around bright light
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "HALATION"
-msgstr ""
+msgstr "할레이션"
 
+# draft
 #. Effects tab: a mist filter's soft spread of all the light
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "DIFFUSION"
-msgstr ""
+msgstr "디퓨전"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
 msgid "LENS BLUR"
-msgstr "렌즈"
+msgstr "렌즈 흐림"
 
+# draft
+#. Lens blur: the distance kept sharp, near to far
 #: crates/greycard-slint/ui/panel/edit.slint
+msgctxt "focus distance"
 msgid "Focus"
 msgstr "초점"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
 msgid "Focus range"
-msgstr "색상 범위"
+msgstr "초점 범위"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "Boost"
-msgstr ""
+msgstr "부스트"
 
+# draft
 #. Lens blur: paint what lies in the focus range
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
 msgid "Show focus"
-msgstr "초점"
+msgstr "초점 표시"
 
+# draft
 #. Lens blur: click the picture where it is to be sharp
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
 msgid "Pick focus"
-msgstr "색조 선택"
+msgstr "초점 선택"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "FILM"
-msgstr ""
+msgstr "필름"
 
+# draft
 #. Film: the menu of negative stocks
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
 msgid "Film stock"
-msgstr "필름 스트립"
+msgstr "필름 종류"
 
+# draft
 #. Film: the paper the negative is printed on
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "Paper"
-msgstr ""
+msgstr "인화지"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
 msgid "Halation"
-msgstr "채도"
+msgstr "할레이션"
 
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "Grain"
@@ -2136,202 +2161,225 @@ msgstr "디모자이크"
 msgid "Demosaic"
 msgstr "디모자이크"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
 msgid "Hot pixels"
-msgstr "픽셀"
+msgstr "핫 픽셀"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "Aggressive"
-msgstr ""
+msgstr "강하게"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
 msgid "Normal"
-msgstr "형식"
+msgstr "보통"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "Leave hot and dead photosites as shot"
-msgstr ""
+msgstr "핫 픽셀과 데드 픽셀을 촬영된 그대로 둡니다"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid ""
 "Repair a photosite far out from its own color only when the colors round it "
 "are not lit"
 msgstr ""
+"같은 색 화소와 크게 다른 화소를, 주변 색에 빛이 들지 않은 경우에만 복구합니다"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid ""
 "Also lower the threshold where defects are dense, as on a long exposure, and "
 "repair defects of several photosites; may take a speck of shadow noise"
 msgstr ""
+"장노출처럼 결함이 많은 곳에서는 임계값도 낮추고, 여러 화소에 걸친 결함도 복구"
+"합니다. 어두운 영역의 노이즈 점이 일부 지워질 수 있습니다"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid ""
 "This frame has no hot pixel repair: a linear file, a merge, or a mosaic it "
 "does not read"
 msgstr ""
+"이 사진에는 핫 픽셀 복구를 적용할 수 없습니다: 선형 파일, 병합 파일, 또는 읽"
+"지 못하는 모자이크입니다"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "NEGATIVE"
-msgstr ""
+msgstr "네거티브"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
 msgid "Film type"
-msgstr "파일"
+msgstr "필름 유형"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
 msgid "Black and white negative"
-msgstr "흑백"
+msgstr "흑백 네거티브"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
 msgid "Color negative"
-msgstr "컬러 그레이딩"
+msgstr "컬러 네거티브"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
 msgid "Slide"
-msgstr "슬라이더"
+msgstr "슬라이드"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "A slide is shown as it is."
-msgstr ""
+msgstr "슬라이드는 있는 그대로 표시됩니다."
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "Base: sampled"
-msgstr ""
+msgstr "베이스: 샘플 사용"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "Base: manual"
-msgstr ""
+msgstr "베이스: 수동"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "Base: fallback"
-msgstr ""
+msgstr "베이스: 대체값"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "Film base not sampled, so color is approximate."
-msgstr ""
+msgstr "필름 베이스를 샘플링하지 않아 색상이 정확하지 않습니다."
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "Film base not sampled, so tones are approximate."
-msgstr ""
+msgstr "필름 베이스를 샘플링하지 않아 톤이 정확하지 않습니다."
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "Sample film base"
-msgstr ""
+msgstr "필름 베이스 샘플링"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
 msgid "Base red"
-msgstr "다시 실행"
+msgstr "베이스 빨강"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
 msgid "Base green"
-msgstr "초록"
+msgstr "베이스 초록"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
 msgid "Base blue"
-msgstr "파랑"
+msgstr "베이스 파랑"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "Plus brightens that channel in the positive."
-msgstr ""
+msgstr "값을 높이면 포지티브에서 해당 채널이 밝아집니다."
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
 msgid "Balance red"
-msgstr "균형"
+msgstr "균형 빨강"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
 msgid "Balance green"
-msgstr "균형"
+msgstr "균형 초록"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
 msgid "Balance blue"
-msgstr "균형"
+msgstr "균형 파랑"
 
+# draft
 #. Negative: the slider whose two handles are the black and the white point
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
-#| msgid "Point"
 msgid "Points"
-msgstr "점"
+msgstr "흑백점"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
-#, fuzzy
 msgid "Auto black and white points"
-msgstr "흑백"
+msgstr "검은 점과 흰 점 자동 설정"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "Use this base for the roll"
-msgstr ""
+msgstr "이 베이스를 롤 전체에 사용"
 
+# draft
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "Raw scans and 16-bit TIFFs only."
-msgstr ""
+msgstr "RAW 스캔과 16비트 TIFF만 지원합니다."
 
+# draft
 #. Spoken: a Library filter tab whose criteria apply while it is shut
 #: crates/greycard-slint/ui/panel/filter.slint
 msgid "in use"
-msgstr ""
+msgstr "사용 중"
 
+# draft
 #. A Metadata column's header: the menu of facets it can show
 #: crates/greycard-slint/ui/panel/filter.slint
 msgid "Column: {}"
-msgstr ""
+msgstr "열: {}"
 
+# draft
 #. A Metadata column's menu
 #: crates/greycard-slint/ui/panel/filter.slint
-#, fuzzy
 msgid "Remove column"
-msgstr "{}에서 제거"
+msgstr "열 제거"
 
+# draft
 #. Named for a screen reader: the Metadata section's add button
 #: crates/greycard-slint/ui/panel/filter.slint
 msgid "Add column"
-msgstr ""
+msgstr "열 추가"
 
 #. Filter bar: frames shown of the frames in the folder
 #: crates/greycard-slint/ui/panel/filter.slint
 msgid "{} of {}"
 msgstr "{1}장 중 {0}장"
 
+# draft
 #. Filter bar: take every filter off
 #: crates/greycard-slint/ui/panel/filter.slint
-#, fuzzy
 msgid "Clear the filter"
-msgstr "파일에서"
+msgstr "필터 지우기"
 
+# draft
 #. The Attribute section's Type menu: every file type shown
 #: crates/greycard-slint/ui/panel/filter.slint
-#, fuzzy
 msgid "All"
 msgstr "모두"
 
+# draft
 #. The Attribute section: the file types' menu, to a screen reader
 #: crates/greycard-slint/ui/panel/filter.slint
-#, fuzzy
 msgid "File type"
-msgstr "파일"
+msgstr "파일 형식"
 
 #. The Attribute section's Type menu: raws, a raw paired with a JPEG among them
 #: crates/greycard-slint/ui/panel/filter.slint
 msgid "Raw"
 msgstr "RAW"
 
+# draft
 #. The Attribute section's Type menu: every file but a raw
 #: crates/greycard-slint/ui/panel/filter.slint
-#, fuzzy
 msgid "Not raw"
-msgstr "나중에"
+msgstr "RAW 제외"
 
 #: crates/greycard-slint/ui/panel/filter.slint
 msgid "exactly"
@@ -2341,33 +2389,35 @@ msgstr "일치"
 msgid "or more"
 msgstr "이상"
 
+# draft
 #. Filter bar: shown beside the stars when = 0 filters to unrated frames
 #: crates/greycard-slint/ui/panel/filter.slint
-#, fuzzy
 msgid "Unrated"
 msgstr "등급 없음"
 
+# draft
 #. The Library filter's label, before its sections' toggles
 #: crates/greycard-slint/ui/panel/filter.slint
-#, fuzzy
 msgid "Filters"
 msgstr "필터"
 
+# draft
 #. The Library filter's tab: flags, stars, labels, and the kind
 #: crates/greycard-slint/ui/panel/filter.slint
 msgid "Attribute"
-msgstr ""
+msgstr "속성"
 
 #. Filter bar's search hint; camera: and iso>= stay English
 #: crates/greycard-slint/ui/panel/filter.slint
 msgid "Name, keyword, or camera:R6 iso>=3200"
 msgstr "이름, 키워드 또는 camera:R6 iso>=3200"
 
+# draft
 #. Spoken: the filter pill, how many groups the filter asks of
 #: crates/greycard-slint/ui/panel/filter.slint
 msgid "{n} criterion in use"
 msgid_plural "{n} criteria in use"
-msgstr[0] ""
+msgstr[0] "조건 {n}개 사용 중"
 
 #: crates/greycard-slint/ui/panel/folders.slint
 msgid "FOLDERS"
@@ -2377,15 +2427,16 @@ msgstr "폴더"
 msgid "With subfolders"
 msgstr "하위 폴더 포함"
 
+# draft
 #: crates/greycard-slint/ui/panel/folders.slint
-#, fuzzy
 msgid "Make local previews..."
-msgstr "카메라 미리 보기"
+msgstr "로컬 미리 보기 만들기..."
 
+# draft
 #. Frame menu: pin a readout at the point right-clicked
 #: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "Add RGB readout"
-msgstr ""
+msgstr "RGB 값 표시 추가"
 
 #: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "Copy settings of {}"
@@ -2438,31 +2489,29 @@ msgid "Shift capture time of {n} frame..."
 msgid_plural "Shift capture time of {n} frames..."
 msgstr[0] "사진 {n}장의 촬영 시간 이동..."
 
+# draft
 #. each was taken
 #: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "Geotag from GPX..."
-msgstr ""
+msgstr "GPX로 지오태그 지정..."
 
+# draft
 #. Frame menu: copies the frame's GPS position
 #: crates/greycard-slint/ui/panel/frame-menu.slint
-#, fuzzy
-#| msgid "Copy settings"
 msgid "Copy position"
-msgstr "설정 복사"
+msgstr "위치 복사"
 
+# draft
 #. Frame menu: puts the GPS position copied on the frames chosen
 #: crates/greycard-slint/ui/panel/frame-menu.slint
-#, fuzzy
-#| msgid "Position"
 msgid "Paste position"
-msgstr "위치"
+msgstr "위치 붙여넣기"
 
+# draft
 #. and from every export
 #: crates/greycard-slint/ui/panel/frame-menu.slint
-#, fuzzy
-#| msgid "Clear shift"
 msgid "Clear position"
-msgstr "이동 지우기"
+msgstr "위치 지우기"
 
 #: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "Remove {n} frame from {}"
@@ -2491,16 +2540,16 @@ msgstr[0] "사진 {n}장을 {}(으)로 되돌리기"
 msgid "Move back to {}"
 msgstr "{}(으)로 되돌리기"
 
+# draft
 #: crates/greycard-slint/ui/panel/frame-menu.slint
-#, fuzzy
 msgid "Move {n} frame to folder..."
 msgid_plural "Move {n} frames to folder..."
-msgstr[0] "사진 {n}장을 {}(으)로 되돌리기"
+msgstr[0] "사진 {n}장을 폴더로 이동..."
 
+# draft
 #: crates/greycard-slint/ui/panel/frame-menu.slint
-#, fuzzy
 msgid "Move to folder..."
-msgstr "이 폴더로:"
+msgstr "폴더로 이동..."
 
 #. Frame menu: {} is Back up or Bring back, then an archive's name
 #: crates/greycard-slint/ui/panel/frame-menu.slint
@@ -2511,52 +2560,48 @@ msgstr "{0}: {1}..."
 msgid "All archives..."
 msgstr "모든 아카이브..."
 
+# draft
 #. Geotag from GPX menu: the row of the GPX files chosen
 #: crates/greycard-slint/ui/panel/geotag-sheet.slint
 msgid "Track"
-msgstr ""
+msgstr "트랙"
 
+# draft
 #. Geotag from GPX menu: opens the file chooser for GPX files
 #: crates/greycard-slint/ui/panel/geotag-sheet.slint
-#, fuzzy
-#| msgid "Choose..."
 msgid "Choose files..."
-msgstr "선택..."
+msgstr "파일 선택..."
 
+# draft
 #. Geotag from GPX menu: the zone the camera's clock was set to
 #: crates/greycard-slint/ui/panel/geotag-sheet.slint
-#, fuzzy
-#| msgid "Camera profile"
 msgid "Camera time zone"
-msgstr "카메라 프로필"
+msgstr "카메라 시간대"
 
+# draft
 #. the matching only, never the capture time
 #: crates/greycard-slint/ui/panel/geotag-sheet.slint
-#, fuzzy
-#| msgid "collection"
 msgid "Clock correction"
-msgstr "컬렉션"
+msgstr "시계 보정"
 
+# draft
 #. be to a frame, a list of minutes
 #: crates/greycard-slint/ui/panel/geotag-sheet.slint
 msgid "Match within"
-msgstr ""
+msgstr "일치 허용 범위"
 
+# draft
 #. the track's
 #: crates/greycard-slint/ui/panel/geotag-sheet.slint
-#, fuzzy
-#| msgid "Replace existing looks"
 msgid "Replace existing positions"
-msgstr "기존 룩 바꾸기"
+msgstr "기존 위치 바꾸기"
 
+# draft
 #. Geotag from GPX menu: the button that writes the positions
 #: crates/greycard-slint/ui/panel/geotag-sheet.slint
-#, fuzzy
-#| msgid "Stack {n} frame"
-#| msgid_plural "Stack {n} frames"
 msgid "Geotag {n} frame"
 msgid_plural "Geotag {n} frames"
-msgstr[0] "사진 {n}장 스택"
+msgstr[0] "사진 {n}장에 지오태그 지정"
 
 #. Spoken by a screen reader: a folder tile
 #: crates/greycard-slint/ui/panel/grid.slint
@@ -2592,10 +2637,11 @@ msgstr[0] "사진 {n}장"
 msgid "Tile size"
 msgstr "타일 크기"
 
+# draft
 #. Its + menu: the edit as it is, kept.
 #: crates/greycard-slint/ui/panel/history.slint
 msgid "Take snapshot"
-msgstr ""
+msgstr "스냅숏 만들기"
 
 #: crates/greycard-slint/ui/panel/history.slint
 msgid "SNAPSHOTS"
@@ -2644,10 +2690,10 @@ msgstr "가져오기"
 msgid "Add in place"
 msgstr "추가"
 
+# draft
 #: crates/greycard-slint/ui/panel/import-sheet.slint
-#, fuzzy
 msgid "Copies are verified; the originals stay untouched."
-msgstr "사본을 검증하며 카드는 변경하지 않습니다."
+msgstr "사본을 검증하며, 원본은 변경하지 않습니다."
 
 #: crates/greycard-slint/ui/panel/import-sheet.slint
 msgid ""
@@ -2671,31 +2717,34 @@ msgstr "선택한 폴더 없음"
 msgid "From"
 msgstr "원본"
 
+# draft
 #. Import sheet: the choice of which files a copy takes
 #: crates/greycard-slint/ui/panel/import-sheet.slint
+msgctxt "files to import"
 msgid "Take"
-msgstr "만들기"
+msgstr "복사할 파일"
 
+# draft
 #. Import sheet: every frame with its JPEG, or the raws alone
 #: crates/greycard-slint/ui/panel/import-sheet.slint
-#, fuzzy
 msgid "All files"
-msgstr "모든 사람"
+msgstr "모든 파일"
 
+# draft
 #. Import sheet: every frame with its JPEG, or the raws alone
 #: crates/greycard-slint/ui/panel/import-sheet.slint
-#, fuzzy
 msgid "Raws only"
-msgstr "RAW 전용"
+msgstr "RAW만"
 
 #: crates/greycard-slint/ui/panel/import-sheet.slint
 msgid "No card found"
 msgstr "카드를 찾을 수 없음"
 
+# draft
 #. Import sheet: the row of the card's days, each a box
 #: crates/greycard-slint/ui/panel/import-sheet.slint
 msgid "Days"
-msgstr ""
+msgstr "날짜"
 
 #. Import sheet: the heading over where the frames go
 #: crates/greycard-slint/ui/panel/import-sheet.slint
@@ -2716,11 +2765,11 @@ msgstr "없음"
 msgid "{}; a / in Folders makes a folder in a folder."
 msgstr "{}; '폴더'에 /를 넣으면 폴더 안에 폴더를 만듭니다."
 
+# draft
 #. Import sheet: the heading over the preset, the backup and the check
 #: crates/greycard-slint/ui/panel/import-sheet.slint
-#, fuzzy
 msgid "On the way"
-msgstr "라이브러리 내"
+msgstr "가져오는 동안"
 
 #. Import sheet: the backup row
 #: crates/greycard-slint/ui/panel/import-sheet.slint
@@ -2731,15 +2780,15 @@ msgstr "백업"
 msgid "None: one copy only"
 msgstr "없음: 사본 하나만"
 
+# draft
 #: crates/greycard-slint/ui/panel/import-sheet.slint
-#, fuzzy
 msgid "Verify against original"
-msgstr "카드와 대조 검증"
+msgstr "원본과 대조하여 검증"
 
+# draft
 #: crates/greycard-slint/ui/panel/import-sheet.slint
-#, fuzzy
 msgid "Compares every byte with the source (slower)."
-msgstr "검증은 모든 바이트를 비교합니다(느림)."
+msgstr "모든 바이트를 원본과 비교합니다(더 느림)."
 
 #: crates/greycard-slint/ui/panel/import-sheet.slint
 msgid "Import {n} frame"
@@ -2751,16 +2800,17 @@ msgid "Add {n} frame"
 msgid_plural "Add {n} frames"
 msgstr[0] "사진 {n}장 추가"
 
+# draft
 #. Jobs list: stop the named running job early
 #: crates/greycard-slint/ui/panel/jobs.slint
-#, fuzzy
 msgid "Stop {}"
-msgstr "중지"
+msgstr "{} 중지"
 
+# draft
 #. Jobs list: take the named failed job off the list
 #: crates/greycard-slint/ui/panel/jobs.slint
 msgid "Dismiss {}"
-msgstr ""
+msgstr "{} 지우기"
 
 #: crates/greycard-slint/ui/panel/keys-sheet.slint
 msgid "Search keys"
@@ -2798,32 +2848,32 @@ msgstr "렌즈 찾기"
 msgid "Get lens profiles"
 msgstr "렌즈 프로필 받기"
 
+# draft
 #. Lens section: why Auto cannot be picked, at the pointer
 #: crates/greycard-slint/ui/panel/lens.slint
-#, fuzzy
-#| msgid "Get lens profiles"
 msgid "No lens profile"
-msgstr "렌즈 프로필 받기"
+msgstr "렌즈 프로필 없음"
 
+# draft
 #. Lens section: why Auto cannot be picked, at the pointer
 #: crates/greycard-slint/ui/panel/lens.slint
-#, fuzzy
-#| msgid "Not in the lens profile."
 msgid "Not in the lens profile"
-msgstr "렌즈 프로필에 없습니다."
+msgstr "렌즈 프로필에 없음"
 
 #: crates/greycard-slint/ui/panel/lens.slint
 msgid "Distortion"
 msgstr "왜곡"
 
+# draft
 #. Lens section: an amount on top of the automatic correction
 #: crates/greycard-slint/ui/panel/lens.slint
 msgid "Extra"
-msgstr ""
+msgstr "추가 보정"
 
+# draft
 #: crates/greycard-slint/ui/panel/lens.slint
 msgid "Scale to fit"
-msgstr ""
+msgstr "비율 맞춤"
 
 #: crates/greycard-slint/ui/panel/lens.slint
 msgid "Scale"
@@ -2837,10 +2887,11 @@ msgstr "주변 광량"
 msgid "Chromatic aberration"
 msgstr "색수차"
 
+# draft
 #. Lens section: the chromatic aberration slider set by hand
 #: crates/greycard-slint/ui/panel/lens.slint
 msgid "Extra red"
-msgstr ""
+msgstr "추가 빨강"
 
 #. Lens section: the chromatic aberration slider set by hand
 #: crates/greycard-slint/ui/panel/lens.slint
@@ -2852,24 +2903,26 @@ msgstr "빨강 / 청록"
 msgid "Blue / yellow"
 msgstr "파랑 / 노랑"
 
+# draft
 #. Lens section: the chromatic aberration slider set by hand
 #: crates/greycard-slint/ui/panel/lens.slint
-#, fuzzy
 msgid "Extra blue"
-msgstr "파랑"
+msgstr "추가 파랑"
 
 #: crates/greycard-slint/ui/panel/lens.slint
 msgid "Defringe"
 msgstr "언저리 제거"
 
+# draft
 #: crates/greycard-slint/ui/panel/lens.slint
 msgid "On"
-msgstr ""
+msgstr "켬"
 
+# draft
 #. Defringe: shows the controls of its colors
 #: crates/greycard-slint/ui/panel/lens.slint
 msgid "Advanced options"
-msgstr ""
+msgstr "고급 옵션"
 
 #. Defringe: the slider for the hue it centers on
 #: crates/greycard-slint/ui/panel/lens.slint
@@ -2881,11 +2934,10 @@ msgstr "중심"
 msgid "Pick hue"
 msgstr "색조 선택"
 
+# draft
 #: crates/greycard-slint/ui/panel/library-bar.slint
-#, fuzzy
-#| msgid "Export every queued set, in order"
 msgid "Export every queued batch, in order"
-msgstr "대기열의 모든 세트를 순서대로 내보내기"
+msgstr "대기열의 모든 묶음을 순서대로 내보냅니다"
 
 #: crates/greycard-slint/ui/panel/library-bar.slint
 msgid "Rejects"
@@ -2914,10 +2966,11 @@ msgstr "제외 폴더 삭제..."
 msgid "Details"
 msgstr "세부 정보"
 
+# draft
 #. Lightroom import sheet: the heading over the collection set and the switches
 #: crates/greycard-slint/ui/panel/lightroom-sheet.slint
 msgid "Options"
-msgstr ""
+msgstr "옵션"
 
 #: crates/greycard-slint/ui/panel/lightroom-sheet.slint
 msgid "Collection set"
@@ -2955,10 +3008,10 @@ msgstr "확인"
 msgid "Scroll for more"
 msgstr "스크롤하여 더 보기"
 
+# draft
 #: crates/greycard-slint/ui/panel/local-previews-sheet.slint
-#, fuzzy
 msgid "Make previews"
-msgstr "카메라 미리 보기"
+msgstr "미리 보기 만들기"
 
 #: crates/greycard-slint/ui/panel/look-rename-sheet.slint
 msgid "Renaming..."
@@ -2984,14 +3037,15 @@ msgstr "마스크 복사"
 msgid "Paste mask"
 msgstr "마스크 붙여넣기"
 
+# draft
 #. Masks list: a mask's row while a shape of it is found, to a screen reader
 #: crates/greycard-slint/ui/panel/mask.slint
 msgid "This mask is being made."
-msgstr ""
+msgstr "이 마스크를 만드는 중입니다."
 
+# draft
 #. Masks list: the button that adds a mask, after its plus
 #: crates/greycard-slint/ui/panel/mask.slint
-#, fuzzy
 msgid "Mask"
 msgstr "마스크"
 
@@ -3012,9 +3066,10 @@ msgstr "반전"
 msgid "Refine edge"
 msgstr "가장자리 다듬기"
 
+# draft
 #: crates/greycard-slint/ui/panel/mask.slint
 msgid "This mask could not be made. Click to try again."
-msgstr ""
+msgstr "이 마스크를 만들 수 없습니다. 클릭하여 다시 시도하십시오."
 
 #: crates/greycard-slint/ui/panel/mask.slint
 msgid "Invert this shape"
@@ -3024,12 +3079,11 @@ msgstr "이 모양 반전"
 msgid "Remove this shape"
 msgstr "이 모양 제거"
 
+# draft
 #. Linear mask: how far the gradient is bent into an arc
 #: crates/greycard-slint/ui/panel/mask.slint
-#, fuzzy
-#| msgid "Curves"
 msgid "Curvature"
-msgstr "곡선"
+msgstr "곡률"
 
 #. Luminance range: the fade at the dark end
 #: crates/greycard-slint/ui/panel/mask.slint
@@ -3041,33 +3095,33 @@ msgstr "어두운 쪽 페이드"
 msgid "High fade"
 msgstr "밝은 쪽 페이드"
 
+# draft
 #. Depth range: the slider whose two handles are Near and Far
 #: crates/greycard-slint/ui/panel/mask.slint
-#, fuzzy
-#| msgid "Orange"
 msgid "Range"
-msgstr "주황"
+msgstr "범위"
 
+# draft
 #: crates/greycard-slint/ui/panel/mask.slint
 msgid "Near"
-msgstr ""
+msgstr "가까움"
 
+# draft
 #: crates/greycard-slint/ui/panel/mask.slint
-#, fuzzy
 msgid "Far"
-msgstr "페더"
+msgstr "멂"
 
+# draft
 #. Depth range: the fade on the near side
 #: crates/greycard-slint/ui/panel/mask.slint
-#, fuzzy
 msgid "Near fade"
-msgstr "색조 페이드"
+msgstr "가까운 쪽 페이드"
 
+# draft
 #. Depth range: the fade on the far side
 #: crates/greycard-slint/ui/panel/mask.slint
-#, fuzzy
 msgid "Far fade"
-msgstr "크로마 페이드"
+msgstr "먼 쪽 페이드"
 
 #. Color range: the button that reads a color off the picture
 #: crates/greycard-slint/ui/panel/mask.slint
@@ -3226,9 +3280,10 @@ msgstr "신발"
 msgid "All clothing"
 msgstr "옷 전체"
 
+# draft
 #: crates/greycard-slint/ui/panel/mask.slint
 msgid "Depth"
-msgstr ""
+msgstr "깊이"
 
 #: crates/greycard-slint/ui/panel/match-sheet.slint
 msgid "Fit this camera's look"
@@ -3246,14 +3301,15 @@ msgstr ""
 msgid "Fit {}"
 msgstr "{} 맞추기"
 
+# draft
 #: crates/greycard-slint/ui/panel/match-sheet.slint
-#, fuzzy
 msgid "Name {}"
-msgstr "{} 또는 {}"
+msgstr "{} 이름 지정"
 
+# draft
 #: crates/greycard-slint/ui/panel/match-sheet.slint
 msgid "Name this recipe (optional)"
-msgstr ""
+msgstr "이 레시피의 이름(선택 사항)"
 
 #: crates/greycard-slint/ui/panel/match-sheet.slint
 msgid "Replace existing looks"
@@ -3282,9 +3338,10 @@ msgstr "제목"
 msgid "Frame title"
 msgstr "사진 제목"
 
+# draft
 #: crates/greycard-slint/ui/panel/meta.slint
 msgid "Caption"
-msgstr ""
+msgstr "캡션"
 
 #: crates/greycard-slint/ui/panel/meta.slint
 msgid "Keywords"
@@ -3295,40 +3352,35 @@ msgstr "키워드"
 msgid "Add keywords"
 msgstr "키워드 추가"
 
+# draft
 #: crates/greycard-slint/ui/panel/meta.slint
-#, fuzzy
 msgid "Sublocation"
-msgstr "선택 영역"
+msgstr "세부 위치"
 
+# draft
 #: crates/greycard-slint/ui/panel/meta.slint
 msgid "City"
-msgstr ""
+msgstr "도시"
 
+# draft
 #: crates/greycard-slint/ui/panel/meta.slint
 msgid "State/Province"
-msgstr ""
+msgstr "시/도"
 
+# draft
 #: crates/greycard-slint/ui/panel/meta.slint
-#, fuzzy
 msgid "Country"
-msgstr "양"
+msgstr "국가"
 
+# draft
 #. METADATA section: the read-only line of the frames' GPS position
 #: crates/greycard-slint/ui/panel/meta.slint
-#, fuzzy
-#| msgid "Position"
 msgctxt "metadata"
 msgid "Position"
 msgstr "위치"
 
+# draft
 #: crates/greycard-slint/ui/panel/meta.slint
-#, fuzzy
-#| msgid ""
-#| "What is typed goes on all {n} frame chosen; a dimmed word is on some of "
-#| "them."
-#| msgid_plural ""
-#| "What is typed goes on all {n} frames chosen; a dimmed word is on some of "
-#| "them."
 msgid ""
 "What is typed goes on all {n} frame selected; a dimmed keyword is on some of "
 "them."
@@ -3336,8 +3388,8 @@ msgid_plural ""
 "What is typed goes on all {n} frames selected; a dimmed keyword is on some "
 "of them."
 msgstr[0] ""
-"입력한 내용은 선택한 사진 {n}장 모두에 적용됩니다. 흐리게 표시된 단어는 일부 "
-"사진에만 있습니다."
+"입력한 내용은 선택한 사진 {n}장 모두에 적용됩니다. 흐리게 표시된 키워드는 일"
+"부 사진에만 있습니다."
 
 #: crates/greycard-slint/ui/panel/move-confirm-sheet.slint
 msgid "Move"
@@ -3347,20 +3399,23 @@ msgstr "이동"
 msgid "NAVIGATOR"
 msgstr "탐색기"
 
+# draft
 #: crates/greycard-slint/ui/panel/navigator.slint
 msgctxt "zoom"
 msgid "FILL"
-msgstr ""
+msgstr "채움"
 
+# draft
 #: crates/greycard-slint/ui/panel/navigator.slint
 msgctxt "zoom"
 msgid "FIT"
-msgstr ""
+msgstr "맞춤"
 
+# draft
 #: crates/greycard-slint/ui/panel/navigator.slint
 msgctxt "zoom"
 msgid "Fill"
-msgstr ""
+msgstr "채움"
 
 #: crates/greycard-slint/ui/panel/overwrite-sheet.slint
 msgid "Overwrite writes over this file:"
@@ -3378,22 +3433,23 @@ msgstr "'모두 유지'는 기존 파일 옆에 다음으로 비어 있는 이�
 msgid "Keep both"
 msgstr "모두 유지"
 
+# draft
 #. Preset import report: the heading over the presets that came in
 #: crates/greycard-slint/ui/panel/preset-report-sheet.slint
-#, fuzzy
 msgid "Imported"
-msgstr "가져오기"
+msgstr "가져옴"
 
+# draft
 #. Preset import report: the heading over presets imported in part
 #: crates/greycard-slint/ui/panel/preset-report-sheet.slint
-#, fuzzy
 msgid "Imported in part"
-msgstr "프리셋 {n}개를 가져왔습니다"
+msgstr "일부만 가져옴"
 
+# draft
 #. Preset import report: over a preset's left-out settings
 #: crates/greycard-slint/ui/panel/preset-report-sheet.slint
 msgid "Left out, not supported:"
-msgstr ""
+msgstr "지원되지 않아 제외됨:"
 
 #: crates/greycard-slint/ui/panel/preset-sheet.slint
 msgid "Save preset"
@@ -3435,14 +3491,15 @@ msgstr "그룹에서 제거"
 msgid "Group name"
 msgstr "그룹 이름"
 
+# draft
 #: crates/greycard-slint/ui/panel/presets.slint
-#, fuzzy
 msgid "Import preset..."
-msgstr "프리셋 가져오기"
+msgstr "프리셋 가져오기..."
 
+# draft
 #: crates/greycard-slint/ui/panel/presets.slint
 msgid "Save current settings as preset..."
-msgstr ""
+msgstr "현재 설정을 프리셋으로 저장..."
 
 #. Presets + menu: open the sync sheet for the current selection
 #: crates/greycard-slint/ui/panel/presets.slint
@@ -3462,23 +3519,23 @@ msgstr "편집을 저장하거나 Lightroom 프리셋을 가져오십시오."
 msgid "Remove {} from the list?"
 msgstr "목록에서 '{}'을(를) 제거하시겠습니까?"
 
+# draft
 #. RawTherapee import sheet: the heading over what a write would do, or did
 #: crates/greycard-slint/ui/panel/rawtherapee-sheet.slint
-#, fuzzy
 msgid "To write"
-msgstr "쓰기"
+msgstr "기록할 항목"
 
+# draft
 #. RawTherapee import sheet: the heading over what a write would do, or did
 #: crates/greycard-slint/ui/panel/rawtherapee-sheet.slint
-#, fuzzy
 msgid "Written"
-msgstr "쓰기"
+msgstr "기록됨"
 
+# draft
 #. RawTherapee import sheet: the heading over each frame's lines
 #: crates/greycard-slint/ui/panel/rawtherapee-sheet.slint
-#, fuzzy
 msgid "Frames"
-msgstr "모든 사진"
+msgstr "사진"
 
 #: crates/greycard-slint/ui/panel/rawtherapee-sheet.slint
 msgid "Write over the {n} frame developed or rated here already"
@@ -3542,19 +3599,20 @@ msgstr "완전한 제거"
 msgid "Generate"
 msgstr "생성"
 
+# draft
 #: crates/greycard-slint/ui/panel/retouch.slint
 msgid "This fill could not be made. Click to try again."
-msgstr ""
+msgstr "이 채우기를 만들 수 없습니다. 클릭하여 다시 시도하십시오."
 
+# draft
 #: crates/greycard-slint/ui/panel/retouch.slint
 msgid "This fill waits for its model. Click to fetch it."
-msgstr ""
+msgstr "이 채우기에는 모델이 필요합니다. 클릭하여 받으십시오."
 
+# draft
 #: crates/greycard-slint/ui/panel/retouch.slint
-#, fuzzy
-#| msgid "This fill cannot be made on this machine."
 msgid "This fill cannot be made on this machine"
-msgstr "이 컴퓨터에 룩 디렉터리가 없습니다."
+msgstr "이 컴퓨터에서는 이 채우기를 만들 수 없습니다"
 
 #. Fill: another variation of the fill
 #: crates/greycard-slint/ui/panel/retouch.slint
@@ -3565,11 +3623,10 @@ msgstr "다른 결과"
 msgid "Name this library folder"
 msgstr "이 라이브러리 폴더 이름 지정"
 
+# draft
 #: crates/greycard-slint/ui/panel/root-sheet.slint
-#, fuzzy
-#| msgid "Empty uses the folder's name. The folder isn't renamed."
 msgid "Empty uses the folder's name. The folder is not renamed."
-msgstr "비워 두면 폴더 이름을 사용합니다. 폴더 자체의 이름은 바뀌지 않습니다."
+msgstr "비워 두면 폴더 이름을 사용합니다. 폴더 이름은 바뀌지 않습니다."
 
 #. Spoken by a screen reader: a root's state; {} is its frame count
 #: crates/greycard-slint/ui/panel/roots.slint
@@ -3590,16 +3647,16 @@ msgstr "오프라인"
 msgid "Export queue"
 msgstr "내보내기 대기열"
 
+# draft
 #: crates/greycard-slint/ui/panel/roots.slint
-#, fuzzy
 msgid "Add this folder"
-msgstr "+ 이 폴더 추가"
+msgstr "이 폴더 추가"
 
+# draft
 #. Roots, empty: the + menu's first step
 #: crates/greycard-slint/ui/panel/roots.slint
-#, fuzzy
 msgid "Add a root..."
-msgstr "+ 루트 폴더 추가..."
+msgstr "루트 폴더 추가..."
 
 #: crates/greycard-slint/ui/panel/roots.slint
 msgid "ROOTS"
@@ -3617,10 +3674,11 @@ msgstr "라이브러리에서 제거"
 msgid "All roots"
 msgstr "모든 루트 폴더"
 
+# draft
 #. the frame's details and the scopes away
 #: crates/greycard-slint/ui/panel/scopes.slint
 msgid "Details and scopes"
-msgstr ""
+msgstr "세부 정보 및 스코프"
 
 #: crates/greycard-slint/ui/panel/scopes.slint
 msgid "Sync {n} frame to this one..."
@@ -3631,9 +3689,10 @@ msgstr[0] "사진 {n}장을 이 사진과 동기화..."
 msgid "Sync"
 msgstr "동기화"
 
+# draft
 #: crates/greycard-slint/ui/panel/scopes.slint
 msgid "Vectorscope 2× zoom"
-msgstr ""
+msgstr "벡터스코프 2배 확대"
 
 #. paints the shadows' clipping over the picture
 #: crates/greycard-slint/ui/panel/scopes.slint
@@ -3660,16 +3719,17 @@ msgstr "선택 영역"
 msgid "Press a key"
 msgstr "키를 누르십시오"
 
+# draft
 #. Settings: where a double-click on a photo in Library opens it
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Double-click opens"
-msgstr ""
+msgstr "두 번 클릭하여 열기"
 
+# draft
 #. Settings: the view Library comes back to from another module
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
-#, fuzzy
 msgid "Back to Library"
-msgstr "라이브러리"
+msgstr "라이브러리로 돌아갈 때"
 
 #. Sidecars: the move row's count
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
@@ -3708,9 +3768,10 @@ msgstr "인터페이스"
 msgid "Models"
 msgstr "모델"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "APPEARANCE"
-msgstr ""
+msgstr "외관"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Type and controls, on top of the system's own scaling."
@@ -3778,52 +3839,52 @@ msgstr "굵게"
 msgid "Language"
 msgstr "언어"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "WORKSPACE"
-msgstr ""
+msgstr "작업 공간"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Show actual pixels at 200% and above"
 msgstr "200% 이상에서 실제 픽셀 표시"
 
+# draft
 #. Cull opens at the zoom of the frame left
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
-#, fuzzy
 msgid "Keep the zoom between frames"
-msgstr "사진의 새 버전"
+msgstr "사진 간 확대/축소 유지"
 
 #. Interface: the develop panel's sections
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "One section open at a time"
 msgstr "한 번에 한 섹션만 열기"
 
+# draft
 #. Workspace: the menu bar drawn in the window (Linux)
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
-#, fuzzy
-#| msgid "Show the filter bar"
 msgid "Show the menu bar"
-msgstr "필터 막대 표시"
+msgstr "메뉴 막대 표시"
 
+# draft
 #. frame either side
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
-#, fuzzy
-#| msgid "Delete the selected frames, after a confirmation"
 msgid "Keep the selected frame centered in the filmstrip"
-msgstr "확인 후 선택한 사진 삭제"
+msgstr "선택한 사진을 필름 스트립 가운데에 유지"
 
 #. their first order, after dragging them
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Reset section order"
 msgstr "섹션 순서 재설정"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
-#, fuzzy
 msgid "COLOR MANAGEMENT"
-msgstr "컬러 그레이딩"
+msgstr "색상 관리"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "STARTUP"
-msgstr ""
+msgstr "시작"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Start in"
@@ -3837,9 +3898,10 @@ msgstr "지정한 폴더"
 msgid "Last folder"
 msgstr "마지막 폴더"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "GRID"
-msgstr ""
+msgstr "격자"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Show the filter bar"
@@ -3853,19 +3915,21 @@ msgstr "셀 크기"
 msgid "Resize with the wheel"
 msgstr "휠로 크기 조절"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Alt (Option on a Mac) and a double-click open it in Develop"
-msgstr ""
+msgstr "Alt(Mac에서는 Option)를 누르고 두 번 클릭하면 현상에서 엽니다"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Alt (Option on a Mac) and a double-click open it in the Loupe"
-msgstr ""
+msgstr "Alt(Mac에서는 Option)를 누르고 두 번 클릭하면 확대경에서 엽니다"
 
+# draft
 #. Settings: the view Library comes back to
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
-#, fuzzy
 msgid "Last view"
-msgstr "시작 보기"
+msgstr "마지막 보기"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "CULLING"
@@ -3934,39 +3998,37 @@ msgstr "{} 이동"
 msgid "Write XMP sidecars"
 msgstr "XMP 사이드카 쓰기"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
-#, fuzzy
-#| msgid "Rating, label and keywords, for Lightroom and darktable."
 msgid "Rating, label, and keywords, for Lightroom and darktable."
 msgstr "Lightroom과 darktable용 등급, 레이블, 키워드입니다."
 
+# draft
 #. Raw+JPEG: what the camera's JPEG beside a raw is
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
-#, fuzzy
 msgid "JPEG beside a raw"
-msgstr "RAW 옆으로"
+msgstr "RAW 옆의 JPEG"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
-#, fuzzy
 msgid "One frame"
-msgstr "사진 {n}장"
+msgstr "사진 한 장으로"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
-#, fuzzy
 msgid "Separate frames"
-msgstr "모든 사진"
+msgstr "별도의 사진으로"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
-#, fuzzy
-#| msgid "IMG_0001.JPG goes with IMG_0001.CR3: one frame, marked +JPEG."
 msgid "IMG_0001.JPG goes with IMG_0001.CR3: one frame, marked +JPEG"
-msgstr "IMG_0001.JPG는 IMG_0001.CR3과 한 장의 사진이 되며 +JPEG로 표시됩니다."
+msgstr ""
+"IMG_0001.JPG는 IMG_0001.CR3에 속합니다: 사진 한 장이며 +JPEG로 표시됩니다"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
-#, fuzzy
-#| msgid "IMG_0001.JPG is a frame of its own, with its own rating."
 msgid "IMG_0001.JPG is a frame of its own, with its own rating"
-msgstr "IMG_0001.JPG는 자체 등급을 가진 별도의 사진입니다."
+msgstr "IMG_0001.JPG는 별도의 사진이며 자체 등급을 가집니다"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "THUMBNAILS"
@@ -3986,27 +4048,26 @@ msgstr "MB, 0이면 보관 안 함"
 msgid "Previews up to"
 msgstr "미리 보기 최대"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
-#, fuzzy
-#| msgid "Previews let you cull offline drives; about 0.5 MB a frame."
 msgid "Previews allow culling on offline drives; about 0.5 MB a frame."
 msgstr ""
-"미리 보기가 있으면 오프라인 드라이브의 사진도 선별할 수 있습니다. 사진 1장에 "
-"약 0.5 MB입니다."
+"미리 보기가 있으면 오프라인 드라이브에서도 선별할 수 있습니다. 사진당 약 0.5 "
+"MB입니다."
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "NETWORK FOLDERS"
 msgstr "네트워크 폴더"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Rescan network folders"
-msgstr ""
+msgstr "네트워크 폴더 다시 검색"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
-#, fuzzy
-#| msgid "Shares can't be watched, so they're rescanned."
 msgid "Shares cannot be watched, so they are rescanned."
-msgstr "공유 폴더는 감시할 수 없으므로 다시 검색합니다."
+msgstr "공유 폴더는 변경을 감시할 수 없어 다시 검색합니다."
 
 #. Network folders: before the minutes field
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
@@ -4018,9 +4079,10 @@ msgstr "다시 검색 간격"
 msgid "minutes, 0 for never"
 msgstr "분, 0이면 안 함"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "NEW EDITS"
-msgstr ""
+msgstr "새 편집"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Lens corrections on new edits"
@@ -4058,43 +4120,49 @@ msgstr "자르지 않은 사진은 사진 본래의 모양으로 자르기를 �
 msgid "Restores removed built-in presets."
 msgstr "제거한 기본 제공 프리셋을 복원합니다."
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "DEFAULTS"
-msgstr ""
+msgstr "기본값"
 
+# draft
 #. Edit in: the name an app goes by, blank for its own
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
-#, fuzzy
 msgid "Name for {}"
-msgstr "{} 또는 {}"
+msgstr "{}의 이름"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Hands the app the frame rendered with its edit, as a 16-bit TIFF"
-msgstr ""
+msgstr "편집을 적용해 렌더링한 사진을 16비트 TIFF로 앱에 전달합니다"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid ""
 "Hands the app the raw itself, for a tool that develops raws, such as PureRAW"
-msgstr ""
+msgstr "PureRAW처럼 RAW를 현상하는 도구를 위해 RAW 자체를 앱에 전달합니다"
 
+# draft
 #. Edit in: the arguments an app is started with; {file} stands for the files
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
-#, fuzzy
 msgid "Arguments for {}"
-msgstr "조정 {n}"
+msgstr "{}의 인수"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "A desktop entry takes no arguments"
-msgstr ""
+msgstr "데스크톱 항목은 인수를 받지 않습니다"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Arguments; {{file}} for the files, else they come last"
-msgstr ""
+msgstr "인수. 파일 위치는 {{file}}, 없으면 파일이 맨 뒤에 옵니다"
 
+# draft
 #. Edit in: whether a raw tool corrects the lens distortion
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "The app corrects the lens"
-msgstr ""
+msgstr "앱에서 렌즈 교정"
 
 #. Export presets: the button that adds one
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
@@ -4111,47 +4179,53 @@ msgstr "작성자"
 msgid "Copyright"
 msgstr "저작권"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "DOWNLOADS"
-msgstr ""
+msgstr "다운로드"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
-#, fuzzy
 msgid "Use default"
-msgstr "기본값으로 재설정"
+msgstr "기본값 사용"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
-#, fuzzy
 msgid "Move the models there?"
-msgstr "제외한 사진을 이동하시겠습니까?"
+msgstr "모델을 그곳으로 이동하시겠습니까?"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Leave them"
-msgstr ""
+msgstr "그대로 두기"
 
+# draft
 #. Keys: a mouse's side buttons in the Loupe and Compare
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Mouse side buttons in Loupe and Compare views"
-msgstr ""
+msgstr "확대경 및 비교 보기의 마우스 측면 버튼"
 
+# draft
 #. Keys: what a mouse's side buttons do
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Go back or forward"
-msgstr ""
+msgstr "뒤로 또는 앞으로 이동"
 
 #. Keys: what a mouse's side buttons do
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Previous or next frame"
 msgstr "이전 또는 다음 사진"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Goes back or forward as {0} and {1} do, as in the other views"
-msgstr ""
+msgstr "다른 보기에서처럼 {0} 및 {1} 키와 같이 뒤로 또는 앞으로 이동합니다"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid ""
 "Steps the frames as the arrow keys do, adding to the selection with Shift"
-msgstr ""
+msgstr "화살표 키처럼 사진을 넘기며, Shift를 누르면 선택에 추가합니다"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Reset to defaults"
@@ -4166,9 +4240,10 @@ msgstr "업데이트"
 msgid "Version"
 msgstr "버전"
 
+# draft
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Support greycard"
-msgstr ""
+msgstr "greycard 후원"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Check for a new version at launch"
@@ -4192,35 +4267,39 @@ msgstr "캐시"
 msgid "Log"
 msgstr "로그"
 
+# draft
 #. The strip's bar: what the strip and the grid show
 #: crates/greycard-slint/ui/panel/strip-bar.slint
 msgid "Source: {}"
-msgstr ""
+msgstr "표시 대상: {}"
 
+# draft
 #: crates/greycard-slint/ui/panel/strip-bar.slint
 msgid "No folder open"
-msgstr ""
+msgstr "열린 폴더 없음"
 
+# draft
 #. The strip's source menu: every root's frames
 #: crates/greycard-slint/ui/panel/strip-bar.slint
-#, fuzzy
 msgid "All frames"
 msgstr "모든 사진"
 
+# draft
 #. The strip's source menu
 #: crates/greycard-slint/ui/panel/strip-bar.slint
 msgid "Clear recent folders"
-msgstr ""
+msgstr "최근 폴더 지우기"
 
+# draft
 #: crates/greycard-slint/ui/panel/strip-bar.slint
-#, fuzzy
 msgid "{} of {} frames"
-msgstr "{name}을(를) 사진 {n}장에 적용"
+msgstr "사진 {1}장 중 {0}장"
 
+# draft
 #: crates/greycard-slint/ui/panel/strip-bar.slint
 msgid "{n} selected"
 msgid_plural "{n} selected"
-msgstr[0] ""
+msgstr[0] "{n}장 선택됨"
 
 #. The filmstrip's bar: the button that shuts it
 #: crates/greycard-slint/ui/panel/strip-bar.slint
@@ -4246,14 +4325,14 @@ msgstr "증감"
 msgid "Sync settings"
 msgstr "설정 동기화"
 
+# draft
 #: crates/greycard-slint/ui/panel/sync-sheet.slint
-#, fuzzy
 msgid ""
 "Retouch spots are not copied. A camera profile only goes to frames from the "
 "same camera."
 msgstr ""
-"자르기와 리터치는 복사되지 않으며, 카메라 프로필은 같은 카메라에만 복사됩니"
-"다. 일부 항목만 복사하면 해당 섹션의 나머지는 각 사진의 설정 그대로 남습니다."
+"리터치 지점은 복사하지 않습니다. 카메라 프로필은 같은 카메라의 사진에만 적용"
+"됩니다."
 
 #: crates/greycard-slint/ui/panel/sync-sheet.slint
 msgid "Apply"
@@ -4293,34 +4372,34 @@ msgstr "도움말 메뉴"
 msgid "Not now: do not offer {} again"
 msgstr "나중에: {} 버전 다시 알리지 않기"
 
+# draft
 #. The Export menu: under Export..., what its dialog is for
 #: crates/greycard-slint/ui/panel/top-bar.slint
-#, fuzzy
-#| msgid "Choose format, size and more"
 msgid "Choose format, size, and more"
-msgstr "브러시 페더, 적게 및 많이"
+msgstr "형식, 크기 등을 선택합니다"
 
+# draft
 #. The Export menu: over the two exports that need no settings
 #: crates/greycard-slint/ui/panel/top-bar.slint
-#, fuzzy
 msgid "QUICK EXPORT"
-msgstr "내보내기"
+msgstr "빠른 내보내기"
 
+# draft
 #. The Export menu: opens the presets not listed in it
 #: crates/greycard-slint/ui/panel/top-bar.slint
-#, fuzzy
 msgid "More presets"
-msgstr "프리셋 가져오기"
+msgstr "프리셋 더 보기"
 
 #. Help menu: opens the keyboard shortcuts sheet
 #: crates/greycard-slint/ui/panel/top-bar.slint
 msgid "Keys (?)"
 msgstr "단축키 (?)"
 
+# draft
 #. Library's right panel: how the Loupe and Compare show the frames
 #: crates/greycard-slint/ui/panel/view-section.slint
 msgid "VIEW"
-msgstr ""
+msgstr "보기"
 
 #. VIEW's picture: the camera's own JPEG; the frame as greycard develops it
 #: crates/greycard-slint/ui/panel/view-section.slint
@@ -4332,11 +4411,10 @@ msgstr "카메라 JPEG"
 msgid "Developed"
 msgstr "현상됨"
 
+# draft
 #: crates/greycard-slint/ui/panel/view-section.slint
-#, fuzzy
-#| msgid "Pin this photo on the left"
 msgid "Pin this frame on the left"
-msgstr "이 사진의 시간 지정"
+msgstr "이 사진을 왼쪽에 고정"
 
 #. The word over the stand-in picture while the frame develops
 #: crates/greycard-slint/ui/panel/viewport.slint
@@ -4347,10 +4425,11 @@ msgstr "카메라 미리 보기"
 msgid "Soft proof on (S turns it off)"
 msgstr "소프트 교정 켬 (S로 끄기)"
 
+# draft
 #. Compare view: on the photo pinned on the left
 #: crates/greycard-slint/ui/panel/viewport.slint
 msgid "Pinned"
-msgstr ""
+msgstr "고정됨"
 
 #. People mask: the button over the picture that takes everyone in it
 #: crates/greycard-slint/ui/panel/viewport.slint
@@ -4369,21 +4448,22 @@ msgstr "수직이어야 할 두 선을 따라 드래그하십시오"
 msgid "Drag along two lines that should lie flat"
 msgstr "수평이어야 할 두 선을 따라 드래그하십시오"
 
+# draft
 #. The saved filters' button: keep the filter on show under a name
 #: crates/greycard-slint/ui/widgets/filter-presets.slint
-#, fuzzy
 msgid "Save current filter..."
-msgstr "이 폴더로:"
+msgstr "현재 필터 저장..."
 
+# draft
 #. Named for a screen reader: the saved filters' dropdown
 #: crates/greycard-slint/ui/widgets/filter-presets.slint
 msgid "Saved filter"
-msgstr ""
+msgstr "저장된 필터"
 
+# draft
 #: crates/greycard-slint/ui/widgets/rating-controls.slint
-#, fuzzy
 msgid "Picked"
-msgstr "채택"
+msgstr "채택됨"
 
 #: crates/greycard-slint/ui/widgets/rating-controls.slint
 msgid "Rejected"
@@ -4397,10 +4477,11 @@ msgstr "플래그 없음"
 msgid "No label"
 msgstr "레이블 없음"
 
+# draft
 #. The strip bar's button for the marks of the photos selected, on a narrow bar
 #: crates/greycard-slint/ui/widgets/rating-controls.slint
 msgid "Marks"
-msgstr ""
+msgstr "등급, 플래그, 레이블"
 
 #. Spoken by a screen reader for a thumbnail: its flag
 #: crates/greycard-slint/ui/widgets/thumb-chrome.slint
@@ -4437,47 +4518,46 @@ msgstr "파랑"
 msgid "purple"
 msgstr "자주"
 
+# draft
 #. A thumbnail's tip: the picture is made from the frame's edit
 #: crates/greycard-slint/ui/widgets/thumb-chrome.slint
-#, fuzzy
 msgid "Showing the edit"
-msgstr "필터 막대 표시"
+msgstr "편집 결과 표시 중"
 
+# draft
 #. A thumbnail's tip: the picture is the camera's own preview
 #: crates/greycard-slint/ui/widgets/thumb-chrome.slint
-#, fuzzy
 msgid "Showing the camera preview"
-msgstr "카메라 미리 보기"
+msgstr "카메라 미리 보기 표시 중"
 
+# draft
 #. A thumbnail's tip and badge: making the picture from the edit failed
 #: crates/greycard-slint/ui/widgets/thumb-chrome.slint
-#, fuzzy
-#| msgid "Couldn't render the edit"
 msgid "Could not render the edit"
-msgstr "GitHub에 연결할 수 없습니다"
+msgstr "편집 결과를 렌더링할 수 없음"
 
+# draft
 #. A thumbnail's tip and badge: the picture from the edit is on its way
 #: crates/greycard-slint/ui/widgets/thumb-chrome.slint
-#, fuzzy
 msgid "Updating to show the edit..."
-msgstr "편집에 포함되지 않습니다."
+msgstr "편집 결과를 표시하도록 업데이트 중..."
 
 #. Spoken by a screen reader: a thumbnail's badge
 #: crates/greycard-slint/ui/widgets/thumb-chrome.slint
 msgid "Edited"
 msgstr "편집됨"
 
+# draft
 #. Spoken by a screen reader: a thumbnail's badge
 #: crates/greycard-slint/ui/widgets/thumb-chrome.slint
-#, fuzzy
 msgid "Cropped"
-msgstr "자르기"
+msgstr "자르기됨"
 
+# draft
 #. Spoken by a screen reader: a thumbnail's badge, the learned denoiser on
 #: crates/greycard-slint/ui/widgets/thumb-chrome.slint
-#, fuzzy
 msgid "Denoised"
-msgstr "노이즈 제거"
+msgstr "노이즈 제거됨"
 
 #. Spoken by a screen reader: a thumbnail's badge
 #: crates/greycard-slint/ui/widgets/thumb-chrome.slint
@@ -4569,18 +4649,18 @@ msgstr "아카이브 경로가 없는 항목"
 msgid "the whole file, which is not a queue (set aside as {})"
 msgstr "대기열이 아닌 파일 전체 ({}(으)로 따로 보관함)"
 
+# draft
 #. Top bar: what the job running is doing, beside the ring
 #: crates/greycard-ui/src/capture.rs crates/greycard-ui/src/jobs.rs
-#, fuzzy
 msgid "Exporting"
-msgstr "내보내기"
+msgstr "내보내는 중"
 
+# draft
 #. Top bar: jobs waiting for others before they begin
 #: crates/greycard-ui/src/capture.rs crates/greycard-ui/src/jobs.rs
-#, fuzzy
 msgid "{n} pending"
 msgid_plural "{n} pending"
-msgstr[0] "섹션 {n}개"
+msgstr[0] "{n}개 대기 중"
 
 #: crates/greycard-ui/src/carry.rs
 msgid "Mask {}"
@@ -4607,10 +4687,10 @@ msgstr "세부"
 msgid "Color mixer"
 msgstr "색상 혼합"
 
+# draft
 #: crates/greycard-ui/src/carry.rs
-#, fuzzy
 msgid "Negative"
-msgstr "상대"
+msgstr "네거티브"
 
 #: crates/greycard-ui/src/carry.rs
 msgid "Color grading"
@@ -4628,33 +4708,35 @@ msgstr "룩"
 msgid "Vignette"
 msgstr "비네팅"
 
+# draft
 #: crates/greycard-ui/src/carry.rs
 msgid "Bloom"
-msgstr ""
+msgstr "블룸"
 
+# draft
 #: crates/greycard-ui/src/carry.rs
 msgid "Diffusion"
-msgstr ""
+msgstr "디퓨전"
 
+# draft
 #: crates/greycard-ui/src/carry.rs crates/greycard-ui/src/panel/viewport.rs
-#, fuzzy
 msgid "Lens blur"
-msgstr "렌즈"
+msgstr "렌즈 흐림"
 
 #: crates/greycard-ui/src/carry.rs
 msgid "Camera profile"
 msgstr "카메라 프로필"
 
+# draft
 #. Sync sheet: the Negative section's parts
 #: crates/greycard-ui/src/carry.rs
-#, fuzzy
 msgid "Film base"
-msgstr "필름 스트립"
+msgstr "필름 베이스"
 
+# draft
 #: crates/greycard-ui/src/carry.rs
-#, fuzzy
 msgid "Black and white points"
-msgstr "흑백"
+msgstr "검은 점과 흰 점"
 
 #. Sync sheet: the color mixer's parts
 #: crates/greycard-ui/src/carry.rs
@@ -4792,11 +4874,10 @@ msgid "; {n} frame not deleted ({name}: {why}{each})"
 msgid_plural "; {n} frames not deleted ({name}: {why}{each})"
 msgstr[0] "; 사진 {n}장을 삭제하지 않았습니다 ({name}: {why}{each})"
 
+# draft
 #: crates/greycard-ui/src/delete.rs
-#, fuzzy
-#| msgid "; the log has each"
 msgid "; see the log for each"
-msgstr "; 각 항목은 로그에 있습니다"
+msgstr "; 각각의 이유는 로그를 참조하십시오"
 
 #: crates/greycard-ui/src/delete.rs
 msgid "; {n} camera JPEG left where it was when its raw went ({name}: {why})"
@@ -4805,35 +4886,34 @@ msgid_plural ""
 msgstr[0] ""
 "; RAW를 삭제할 때 카메라 JPEG {n}장이 원래 위치에 남았습니다 ({name}: {why})"
 
+# draft
 #. Export menu: format and quality
 #: crates/greycard-ui/src/export_menu.rs
 msgid "{format}, quality {quality}"
-msgstr ""
+msgstr "{format}, 품질 {quality}"
 
+# draft
 #: crates/greycard-ui/src/export_menu.rs
-#, fuzzy
 msgid "{n} px"
-msgstr "항목 {n}개"
+msgstr "{n} px"
 
+# draft
 #. Export menu: subfolder destination next to each original
 #: crates/greycard-ui/src/export_menu.rs
-#, fuzzy
 msgid "{}, next to each original"
-msgstr "{sheet}, 각 원본 옆"
+msgstr "{}, 각 원본 옆"
 
+# draft
 #. Export menu: original/unresized output
 #: crates/greycard-ui/src/export_menu.rs
-#, fuzzy
 msgid "Full size"
-msgstr "셀 크기"
+msgstr "전체 크기"
 
+# draft
 #: crates/greycard-ui/src/export_queue.rs
-#, fuzzy
-#| msgid "{n} set"
-#| msgid_plural "{n} sets"
 msgid "{n} batch"
 msgid_plural "{n} batches"
-msgstr[0] "{n}세트"
+msgstr[0] "묶음 {n}개"
 
 #: crates/greycard-ui/src/export_queue.rs
 msgid "{}, {} queued"
@@ -4853,15 +4933,17 @@ msgstr "필터를 통과한 사진이 없습니다. '지우기'로 폴더 전체
 msgid "Camera"
 msgstr "카메라"
 
+# draft
 #. Filter bar: a facet's chip, the focal length
 #: crates/greycard-ui/src/filter.rs
 msgid "Focal length"
-msgstr ""
+msgstr "초점 거리"
 
+# draft
 #. Filter bar: a facet's chip, the capture day
 #: crates/greycard-ui/src/filter.rs
 msgid "Date"
-msgstr ""
+msgstr "날짜"
 
 #. Filter bar: a facet's chip
 #: crates/greycard-ui/src/filter.rs
@@ -4906,10 +4988,10 @@ msgstr "카메라: {}"
 msgid "lens {}"
 msgstr "렌즈: {}"
 
+# draft
 #: crates/greycard-ui/src/filter.rs
-#, fuzzy
 msgid "file type {}"
-msgstr "{}을(를) 삭제하시겠습니까?"
+msgstr "파일 형식: {}"
 
 #: crates/greycard-ui/src/filter.rs
 msgid "style {}"
@@ -4939,10 +5021,10 @@ msgstr "{}은(는) 폴더가 아닙니다"
 msgid "reading {}"
 msgstr "{} 읽는 중"
 
+# draft
 #: crates/greycard-ui/src/import.rs
-#, fuzzy
 msgid "the date sequence counter could not be read or saved"
-msgstr "삭제를 시작할 수 없습니다. 아무것도 삭제되지 않았습니다"
+msgstr "날짜별 일련번호를 읽거나 저장할 수 없습니다"
 
 #: crates/greycard-ui/src/import.rs
 msgid "import stopped: {done} of {n} frame imported"
@@ -4979,16 +5061,17 @@ msgstr ", {}장은 이미 있음"
 msgid ", {} with a Lightroom edit"
 msgstr ", Lightroom 편집 포함 {}장"
 
+# draft
 #: crates/greycard-ui/src/import.rs
 msgid ", {n} crop reaches past the picture's edge"
 msgid_plural ", {n} crops reach past the picture's edge"
-msgstr[0] ""
+msgstr[0] ", {n}장은 자르기가 이미지 가장자리를 벗어남"
 
+# draft
 #: crates/greycard-ui/src/import.rs
-#, fuzzy
 msgid ", {n} frame left out by its day"
 msgid_plural ", {n} frames left out by their days"
-msgstr[0] "사진 {n}장을 {stacks}에서 뺐습니다"
+msgstr[0] ", {n}장은 날짜 선택에서 제외"
 
 #: crates/greycard-ui/src/import.rs
 msgid ", {} renamed with -1 (the name was another file's)"
@@ -5015,19 +5098,19 @@ msgstr[0] "; 폴더 {n}개를 읽을 수 없어 그 안의 사진은 가져오�
 msgid "importing {} of {total}: {name}"
 msgstr "{total}장 중 {}번째 가져오는 중: {name}"
 
+# draft
 #: crates/greycard-ui/src/import.rs
-#, fuzzy
 msgid "checking the destination for existing frames"
-msgstr "백업 위치가 대상과 같거나 그 안에 있습니다"
+msgstr "대상에 이미 있는 사진 확인 중"
 
 #: crates/greycard-ui/src/import.rs
 msgid "reading {}..."
 msgstr "{} 읽는 중..."
 
+# draft
 #: crates/greycard-ui/src/import.rs
-#, fuzzy
 msgid "checking {} of {total}: {name}"
-msgstr "{total}장 중 {}번째 가져오는 중: {name}"
+msgstr "{total}장 중 {}번째 확인 중: {name}"
 
 #: crates/greycard-ui/src/import.rs
 msgid "reading it"
@@ -5069,9 +5152,10 @@ msgstr "사본 이름을 지정할 때"
 msgid "{} appeared while it was copied"
 msgstr "복사하는 동안 {}이(가) 나타났습니다"
 
+# draft
 #: crates/greycard-ui/src/import.rs
 msgid "an existing file changed after checking; start the import again"
-msgstr ""
+msgstr "확인한 뒤에 기존 파일이 변경되었습니다. 가져오기를 다시 시작하십시오"
 
 #: crates/greycard-ui/src/import.rs
 msgid "the source {} is not a folder"
@@ -5101,13 +5185,15 @@ msgstr "대상 {}이(가) 카드에 있습니다 ({})"
 msgid "the backup is the destination, or inside it"
 msgstr "백업 위치가 대상과 같거나 그 안에 있습니다"
 
+# draft
 #: crates/greycard-ui/src/import.rs
 msgid "the source changed after checking; start the import again"
-msgstr ""
+msgstr "확인한 뒤에 원본이 변경되었습니다. 가져오기를 다시 시작하십시오"
 
+# draft
 #: crates/greycard-ui/src/import.rs
 msgid "the duplicate check changed; start the import again"
-msgstr ""
+msgstr "중복 확인 결과가 바뀌었습니다. 가져오기를 다시 시작하십시오"
 
 #: crates/greycard-ui/src/import.rs
 msgid "the card read differently twice"
@@ -5121,109 +5207,121 @@ msgstr "{} ({} 포함)"
 msgid "the backup copy"
 msgstr "백업 사본"
 
+# draft
 #: crates/greycard-ui/src/jobs.rs
-#, fuzzy
 msgid "Importing"
-msgstr "가져오기"
+msgstr "가져오는 중"
 
+# draft
 #: crates/greycard-ui/src/jobs.rs
 msgid "Indexing"
-msgstr ""
+msgstr "색인 중"
 
+# draft
 #: crates/greycard-ui/src/jobs.rs
-#, fuzzy
 msgid "Writing catalog"
-msgstr "카탈로그를 가져오는 중..."
+msgstr "카탈로그 기록 중"
 
+# draft
 #: crates/greycard-ui/src/jobs.rs
-#, fuzzy
 msgid "Merging"
-msgstr "여백"
+msgstr "병합 중"
 
+# draft
 #: crates/greycard-ui/src/jobs.rs
 msgid "Fitting look"
-msgstr ""
+msgstr "룩 맞추는 중"
 
+# draft
 #: crates/greycard-ui/src/jobs.rs
 msgid "Archiving"
-msgstr ""
+msgstr "아카이브 작업 중"
 
+# draft
 #: crates/greycard-ui/src/jobs.rs
-#, fuzzy
 msgid "Downloading model"
-msgstr "{name} 다운로드 중"
+msgstr "모델 다운로드 중"
 
+# draft
 #: crates/greycard-ui/src/jobs.rs
-#, fuzzy
 msgid "Downloading film data"
-msgstr "{name} 다운로드 중"
+msgstr "필름 데이터 다운로드 중"
 
+# draft
 #: crates/greycard-ui/src/jobs.rs
-#, fuzzy
 msgid "Making local previews"
-msgstr "카메라 미리 보기"
+msgstr "로컬 미리 보기 만드는 중"
 
+# draft
 #: crates/greycard-ui/src/jobs.rs
-#, fuzzy
-#| msgid "finding the sky"
 msgid "Finding masks"
-msgstr "하늘 찾는 중"
+msgstr "마스크 찾는 중"
 
+# draft
 #. Top bar: jobs that ended failed, beside the ring
 #: crates/greycard-ui/src/jobs.rs
-#, fuzzy
 msgid "{n} failed"
 msgid_plural "{n} failed"
-msgstr[0] "파일 {n}개"
+msgstr[0] "{n}개 실패"
 
+# draft
+#. Jobs list: an export into one folder
 #: crates/greycard-ui/src/jobs.rs
-#, fuzzy
-msgid "Export {n} frame {place}"
-msgid_plural "Export {n} frames {place}"
-msgstr[0] "사진 {n}장 내보내기"
+msgid "Export {n} frame to {folder}"
+msgid_plural "Export {n} frames to {folder}"
+msgstr[0] "사진 {n}장을 {folder}(으)로 내보내기"
 
+# draft
+#. Jobs list: an export into a subfolder of each file's own folder
 #: crates/greycard-ui/src/jobs.rs
-#, fuzzy
+msgid "Export {n} frame into {folder} beside their files"
+msgid_plural "Export {n} frames into {folder} beside their files"
+msgstr[0] "사진 {n}장을 각 파일 옆의 {folder}(으)로 내보내기"
+
+# draft
+#: crates/greycard-ui/src/jobs.rs
+msgid "Export {n} frame beside their files"
+msgid_plural "Export {n} frames beside their files"
+msgstr[0] "사진 {n}장을 각 파일 옆에 내보내기"
+
+# draft
+#: crates/greycard-ui/src/jobs.rs
 msgid "Index {name}"
-msgstr "{name}을(를) 만들었습니다"
+msgstr "{name} 색인"
 
+# draft
 #: crates/greycard-ui/src/jobs.rs
-#, fuzzy
 msgid "Index the folder"
-msgstr "이 폴더 내"
+msgstr "폴더 색인"
 
 #: crates/greycard-ui/src/jobs.rs crates/greycard-ui/src/panel/delete.rs
 msgid "{n} folder"
 msgid_plural "{n} folders"
 msgstr[0] "폴더 {n}개"
 
+# draft
 #: crates/greycard-ui/src/jobs.rs
-#, fuzzy
 msgid "{done} of {total} files"
-msgstr "{total}장 중 {}번째 가져오는 중: {name}"
+msgstr "파일 {total}개 중 {done}개"
 
+# draft
 #: crates/greycard-ui/src/jobs.rs
-#, fuzzy
-#| msgid "From {from} onto {n} other frame."
-#| msgid_plural "From {from} onto {n} other frames."
 msgid "Find masks on other frames"
-msgstr "{from}에서 다른 사진 {n}장으로."
+msgstr "다른 사진에서 마스크 찾기"
 
+# draft
 #. Jobs list: the masks of other frames, by frames, held back by the frame being edited
 #: crates/greycard-ui/src/jobs.rs
-#, fuzzy
-#| msgid "{index} of {n} frame · {group}"
-#| msgid_plural "{index} of {n} frames · {group}"
 msgid "{done} of {n} frame · waiting while a frame is open"
 msgid_plural "{done} of {n} frames · waiting while a frame is open"
-msgstr[0] "{n}장 중 {index}번째 · {group}"
+msgstr[0] "사진 {n}장 중 {done}장 · 사진이 열려 있는 동안 대기 중"
 
+# draft
 #. Jobs list: the masks of other frames, by frames
 #: crates/greycard-ui/src/jobs.rs
-#, fuzzy
 msgid "{done} of {n} frame"
 msgid_plural "{done} of {n} frames"
-msgstr[0] "{name}을(를) 사진 {n}장에 적용"
+msgstr[0] "사진 {n}장 중 {done}장"
 
 #: crates/greycard-ui/src/keys.rs
 msgid "Add a frame to the selection, or remove it"
@@ -5233,13 +5331,12 @@ msgstr "사진을 선택에 추가하거나 선택에서 빼기"
 msgid "Select every frame from the open one to this one (with Ctrl, added)"
 msgstr "열린 사진부터 이 사진까지 모두 선택 (Ctrl을 누르면 추가)"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
-#, fuzzy
-#| msgid "The first or the last frame (with Shift, added)"
 msgid ""
 "In the Loupe, Compare, and Develop, previous or next frame (with Shift, "
 "added)"
-msgstr "첫 번째 또는 마지막 사진 (Shift를 누르면 추가)"
+msgstr "확대경, 비교, 현상에서 이전 또는 다음 사진 (Shift를 누르면 추가)"
 
 #. Keys sheet: a heading
 #: crates/greycard-ui/src/keys.rs
@@ -5254,15 +5351,17 @@ msgstr "이전 또는 다음 사진을 선택에 추가"
 msgid "In the grid, the frame above or below (with Shift, added)"
 msgstr "격자에서 위 또는 아래 사진 (Shift를 누르면 추가)"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
 msgid "In Compare, swap the pinned frame with the one beside it"
-msgstr ""
+msgstr "비교에서 고정된 사진과 옆의 사진 바꾸기"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
 msgid ""
 "In Compare, pin the frame on the right in place of the left one, and bring "
 "in the next"
-msgstr ""
+msgstr "비교에서 왼쪽 사진 대신 오른쪽 사진을 고정하고 다음 사진 불러오기"
 
 #: crates/greycard-ui/src/keys.rs
 msgid "The first or the last frame (with Shift, added)"
@@ -5272,38 +5371,39 @@ msgstr "첫 번째 또는 마지막 사진 (Shift를 누르면 추가)"
 msgid "Select every frame shown"
 msgstr "표시된 사진 모두 선택"
 
+# draft
 #. Keys sheet: a heading
 #: crates/greycard-ui/src/keys.rs
-#, fuzzy
-#| msgid "Views"
 msgid "Modules and views"
-msgstr "보기"
+msgstr "모듈 및 보기"
 
 #: crates/greycard-ui/src/keys.rs
 msgid "Library (the grid), and back to the Loupe as it was left"
 msgstr "라이브러리(격자), 다시 누르면 이전 확대경으로"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
 msgid "In Library, the Loupe on one frame; in Develop, the Edit tab"
-msgstr ""
+msgstr "라이브러리에서는 사진 한 장을 확대경으로, 현상에서는 편집 탭으로"
 
 #: crates/greycard-ui/src/keys.rs
 msgid "Develop: the Loupe with the edit panel"
 msgstr "현상: 편집 패널이 있는 확대경"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
 msgid "Library, as it was left: the grid, the Loupe, or Compare"
-msgstr ""
+msgstr "라이브러리의 마지막 상태로: 격자, 확대경 또는 비교"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
-#, fuzzy
 msgid "Develop, on the open frame"
-msgstr "사진의 새 버전"
+msgstr "열린 사진을 현상에서 보기"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
-#, fuzzy
 msgid "Info: the frame's metadata, and back"
-msgstr "편집 전 사진 표시, 다시 누르면 돌아가기"
+msgstr "정보: 사진의 메타데이터, 다시 누르면 돌아가기"
 
 #: crates/greycard-ui/src/keys.rs
 msgid "The lightbox, and back"
@@ -5313,18 +5413,16 @@ msgstr "라이트 박스, 다시 누르면 돌아가기"
 msgid "In the lightbox, the rating, flag, and label on the tiles, or not"
 msgstr "라이트 박스에서 타일의 등급, 플래그, 레이블 표시 전환"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
-#, fuzzy
 msgid "In Compare, two or four frames side by side"
-msgstr "선별에서 사진 2장 또는 4장 비교"
+msgstr "비교에서 사진 두 장 또는 네 장을 나란히"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
-#, fuzzy
-#| msgid ""
-#| "Open the frame chosen in the grid or the lightbox; from the Loupe, Develop"
 msgid ""
 "Open the frame selected in the grid or the lightbox; from the Loupe, Develop"
-msgstr "격자나 라이트 박스에서 고른 사진 열기, 선별에서는 현상으로"
+msgstr "격자나 라이트 박스에서 선택한 사진 열기, 확대경에서는 현상으로"
 
 #: crates/greycard-ui/src/keys.rs
 msgid ""
@@ -5334,39 +5432,39 @@ msgstr ""
 "격자에서 타일 크게 또는 작게, 라이트 박스에서 한 줄의 사진 수 줄이기 또는 늘"
 "리기, 확대경에서 확대 또는 축소"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
-#, fuzzy
-#| msgid ""
-#| "Hide the panels and the filmstrip, and bring them back (in the grid, the "
-#| "left pane)"
 msgid ""
 "Hide the panels, the filmstrip, the top bar, and the side strips, and bring "
 "them back (in the lightbox, the left panel)"
-msgstr "패널과 필름 스트립 숨기기, 다시 누르면 표시 (격자에서는 왼쪽 창)"
+msgstr ""
+"패널, 필름 스트립, 상단 막대, 측면 막대 숨기기, 다시 누르면 표시 (라이트 박스"
+"에서는 왼쪽 패널)"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
-#, fuzzy
 msgid "Toggle top bar"
-msgstr "오른쪽 위"
+msgstr "상단 막대 표시 전환"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
-#, fuzzy
-#| msgid "The filmstrip, the left pane or the develop panel alone"
 msgid "The filmstrip, the left panel, or the develop panel alone"
-msgstr "필름 스트립, 왼쪽 창, 현상 패널을 각각 표시 전환"
+msgstr "필름 스트립, 왼쪽 패널 또는 현상 패널만"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
 msgid "Toggle side strips"
-msgstr ""
+msgstr "측면 막대 표시 전환"
 
 #. Not on a Mac (`NOT_MAC`).
 #: crates/greycard-ui/src/keys.rs
 msgid "Full screen, and back"
 msgstr "전체 화면, 다시 누르면 돌아가기"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
 msgid "Hide the menu bar, and bring it back"
-msgstr ""
+msgstr "메뉴 막대 숨기기, 다시 누르면 표시"
 
 #: crates/greycard-ui/src/keys.rs
 msgid "Fit or 1:1"
@@ -5380,27 +5478,29 @@ msgstr "맞춤 또는 3:1"
 msgid "A mat of the canvas around the picture at Fit, or none"
 msgstr "맞춤에서 이미지 둘레의 캔버스 여백 표시 전환"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
 msgid "The next canvas: black, the three greys, or white"
-msgstr ""
+msgstr "다음 캔버스: 검정, 회색 세 가지, 흰색"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
 msgid "A white canvas, and back to the one before"
-msgstr ""
+msgstr "흰색 캔버스, 다시 누르면 이전 캔버스로"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
 msgid "A black canvas, and back to the one before"
-msgstr ""
+msgstr "검정 캔버스, 다시 누르면 이전 캔버스로"
 
 #: crates/greycard-ui/src/keys.rs
 msgid "In the Loupe, shadow and highlight clipping warnings"
 msgstr "확대경에서 어두운 영역 및 밝은 영역 클리핑 경고"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
-#, fuzzy
-#| msgid "Fold or show the frame details and scopes"
 msgid "Fold or unfold the frame details and scopes"
-msgstr "편집 전 사진 표시, 다시 누르면 돌아가기"
+msgstr "사진 세부 정보와 스코프 접기 또는 펼치기"
 
 #: crates/greycard-ui/src/keys.rs
 msgid ""
@@ -5434,11 +5534,10 @@ msgstr "채택, 제외, 플래그 해제"
 msgid "6 to 9"
 msgstr "6~9"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
-#, fuzzy
-#| msgid "Red, yellow, green or blue label (again to clear)"
 msgid "Red, yellow, green, or blue label (again to clear)"
-msgstr "빨강, 노랑, 초록, 파랑 레이블 (다시 누르면 지우기)"
+msgstr "빨강, 노랑, 초록 또는 파랑 레이블 (다시 누르면 지움)"
 
 #: crates/greycard-ui/src/keys.rs
 msgid "Turn the frame a quarter left or right; not part of the edit"
@@ -5456,11 +5555,10 @@ msgstr "선택한 사진을 스택으로 묶기"
 msgid "Unstack them"
 msgstr "스택 해제"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
-#, fuzzy
-#| msgid "In the grid, open or close a stack; make the frame its top"
 msgid "In the grid, fold or unfold a stack; make the frame its top"
-msgstr "격자에서 스택 펼치기 또는 접기, 사진을 스택 맨 위로"
+msgstr "격자에서 스택 접기 또는 펼치기, 사진을 스택 맨 위로 설정"
 
 #: crates/greycard-ui/src/keys.rs
 msgid "In the grid, move the frame up or down in its stack"
@@ -5490,41 +5588,47 @@ msgstr "선택한 사진을 열린 사진과 동기화"
 msgid "Crop, and Done"
 msgstr "자르기, 그리고 완료"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
 msgid ""
 "In Library, Compare with the open frame pinned; in Compare, unpin or pin it"
 msgstr ""
+"라이브러리에서는 열린 사진을 고정하여 비교, 비교에서는 고정 해제 또는 고정"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
 msgid "Retouch: heal, clone, and fill, and back"
-msgstr ""
+msgstr "리터치: 복구, 복제, 채우기, 다시 누르면 돌아가기"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
 msgid ""
 "Effects: vignette, grain, bloom, halation, diffusion, and lens blur, and back"
 msgstr ""
+"효과: 비네팅, 그레인, 블룸, 할레이션, 디퓨전, 렌즈 흐림, 다시 누르면 돌아가기"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
 msgid "Film: the negative and the paper it is printed on, and back"
-msgstr ""
+msgstr "필름: 네거티브와 인화할 인화지, 다시 누르면 돌아가기"
 
 #: crates/greycard-ui/src/keys.rs
 msgid "White balance from a neutral patch: the pipette"
 msgstr "중립 영역으로 화이트 밸런스 지정: 스포이트"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
-#, fuzzy
-#| msgid "Show the mask"
 msgid "Show or hide the Masks tab"
-msgstr "마스크 표시"
+msgstr "마스크 탭 표시 또는 숨기기"
 
 #: crates/greycard-ui/src/keys.rs
 msgid "New mask with a Radial, placed by the next drag"
 msgstr "방사형 모양의 새 마스크, 다음 드래그로 배치"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
 msgid "On the Masks tab, remove the selected shape, or a mask with no shapes"
-msgstr ""
+msgstr "마스크 탭에서 선택한 모양 또는 모양이 없는 마스크 제거"
 
 #: crates/greycard-ui/src/keys.rs
 msgid "Brush size, smaller and bigger"
@@ -5538,9 +5642,10 @@ msgstr "브러시 페더, 적게 및 많이"
 msgid "Brush opacity, less and more"
 msgstr "브러시 불투명도, 낮게 및 높게"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
 msgid "In Develop, black and white on and off"
-msgstr ""
+msgstr "현상에서 흑백 켜기 및 끄기"
 
 #: crates/greycard-ui/src/keys.rs
 msgid "Show the mask"
@@ -5560,19 +5665,20 @@ msgstr "자르기에서 황금 나선 또는 삼각형 돌리기"
 msgid "Show the frame as it was, and back"
 msgstr "편집 전 사진 표시, 다시 누르면 돌아가기"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
 msgid "In Compare, open the pinned frame or the one beside it"
-msgstr ""
+msgstr "비교에서 고정된 사진 또는 옆의 사진 열기"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
-#, fuzzy
-#| msgid "Show the Original beside the edit, and back"
 msgid "Show the original beside the edit, and back"
-msgstr "편집 전 사진 표시, 다시 누르면 돌아가기"
+msgstr "편집 결과 옆에 원본 표시, 다시 누르면 돌아가기"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
 msgid "Side by side or split"
-msgstr ""
+msgstr "나란히 또는 분할"
 
 #. Keys sheet: a heading
 #: crates/greycard-ui/src/keys.rs
@@ -5596,18 +5702,16 @@ msgstr "이전 또는 다음 슬라이더"
 msgid "In a slider's typed value, the next or the previous one"
 msgstr "슬라이더 값을 입력하는 중 다음 또는 이전 슬라이더로"
 
+# draft
 #. Keys sheet: a heading
 #: crates/greycard-ui/src/keys.rs
-#, fuzzy
-#| msgid "Files, sheets and help"
 msgid "Files, menus, and help"
-msgstr "파일, 시트, 도움말"
+msgstr "파일, 메뉴, 도움말"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
-#, fuzzy
-#| msgid "Filter the folder by rating, flag, label or words"
 msgid "Filter the folder by rating, flag, label, name, or keyword"
-msgstr "등급, 플래그, 레이블, 단어로 폴더 필터링"
+msgstr "등급, 플래그, 레이블, 이름 또는 키워드로 폴더 필터링"
 
 #: crates/greycard-ui/src/keys.rs crates/greycard-ui/src/panel/startup.rs
 msgid "Open a folder"
@@ -5617,28 +5721,25 @@ msgstr "폴더 열기"
 msgid "Import from a card"
 msgstr "카드에서 가져오기"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
-#, fuzzy
-#| msgid "The keys sheet"
 msgid "The list of keys"
 msgstr "단축키 목록"
 
+# draft
 #. Not on a Mac (`NOT_MAC`).
 #: crates/greycard-ui/src/keys.rs
 msgid "Quit"
-msgstr ""
+msgstr "종료"
 
+# draft
 #: crates/greycard-ui/src/keys.rs
-#, fuzzy
-#| msgid ""
-#| "Close a sheet, put a tool down, leave the crop, let go of a set, or go "
-#| "back to one frame"
 msgid ""
 "Close a menu, put a tool down, leave the crop, let go of a selection, or go "
 "back to one frame"
 msgstr ""
-"시트 닫기, 도구 내려놓기, 자르기 끝내기, 선택 해제, 또는 사진 1장 보기로 돌아"
-"가기"
+"메뉴 닫기, 도구 내려놓기, 자르기 나가기, 선택 해제 또는 사진 한 장으로 돌아가"
+"기"
 
 #. Keys sheet: two keys that do the same
 #: crates/greycard-ui/src/keys.rs crates/greycard-ui/src/keys/tests.rs
@@ -5650,17 +5751,17 @@ msgstr "{} 또는 {}"
 msgid "click"
 msgstr "클릭"
 
+# draft
 #. The mouse wheel's word, after its chord: "Alt+wheel".
 #: crates/greycard-ui/src/keys.rs
-#, fuzzy
-#| msgid "{} wheel"
 msgid "wheel"
-msgstr "{} 휠"
+msgstr "휠"
 
+# draft
 #. A mouse's back and forward buttons, after a chord.
 #: crates/greycard-ui/src/keys.rs
 msgid "side buttons"
-msgstr ""
+msgstr "측면 버튼"
 
 #. What the sheets write for an action bound to no key.
 #: crates/greycard-ui/src/keys.rs crates/greycard-ui/src/keys/tests.rs
@@ -5709,9 +5810,8 @@ msgstr "라이브러리 색인을 읽을 수 없습니다"
 msgid "Indexing the folder: {done} of {total}"
 msgstr "폴더 색인 중: {total}개 중 {done}개"
 
+# draft
 #: crates/greycard-ui/src/library.rs
-#, fuzzy
-#| msgid "No camera, lens or date in these files' EXIF"
 msgid "No camera, lens, or date in these files' EXIF"
 msgstr "이 파일들의 EXIF에 카메라, 렌즈, 날짜 정보가 없습니다"
 
@@ -5727,35 +5827,34 @@ msgstr "라이브러리 색인 사용 중; 다시 시도합니다({e})"
 msgid "Library index unavailable: {e}"
 msgstr "라이브러리 색인을 사용할 수 없습니다: {e}"
 
+# draft
 #: crates/greycard-ui/src/library.rs
-#, fuzzy
-#| msgid "{name} isn't reachable; showing its last indexed frames"
 msgid "{name} is offline; showing its last indexed frames"
-msgstr "{name}에 연결할 수 없습니다. 마지막으로 색인한 사진을 표시합니다"
+msgstr "{name}은(는) 오프라인입니다. 마지막으로 색인한 사진을 표시합니다"
 
+# draft
 #: crates/greycard-ui/src/move_frames.rs
-#, fuzzy
 msgid "{} does not exist"
-msgstr "{}이(가) 더 이상 없습니다"
+msgstr "{}이(가) 없습니다"
 
 #: crates/greycard-ui/src/move_frames.rs crates/greycard-ui/src/rejects.rs
 msgid "no file name"
 msgstr "파일 이름 없음"
 
+# draft
 #: crates/greycard-ui/src/move_frames.rs
-#, fuzzy
 msgid "it is in this folder already"
-msgstr "이미 제외 폴더에 있습니다"
+msgstr "이미 이 폴더에 있습니다"
 
+# draft
 #: crates/greycard-ui/src/move_frames.rs
-#, fuzzy
 msgid "it is a link"
-msgstr "{}은(는) 링크입니다"
+msgstr "링크입니다"
 
+# draft
 #: crates/greycard-ui/src/move_frames.rs
-#, fuzzy
 msgid "it is not a file"
-msgstr "{}은(는) 파일이 아닙니다"
+msgstr "파일이 아닙니다"
 
 #: crates/greycard-ui/src/move_frames.rs crates/greycard-ui/src/rejects.rs
 msgid "{} is in {} already"
@@ -5765,23 +5864,24 @@ msgstr "{}은(는) 이미 {}에 있습니다"
 msgid "{owner} there answers to {} too"
 msgstr "그곳의 {owner}도 '{}' 이름에 해당합니다"
 
+# draft
 #: crates/greycard-ui/src/move_frames.rs
 msgid "{name} cannot be removed from source ({why})"
-msgstr ""
+msgstr "{name}을(를) 원래 위치에서 제거할 수 없습니다({why})"
 
+# draft
 #: crates/greycard-ui/src/move_frames.rs
-#, fuzzy
 msgid "source could not be removed ({why})"
-msgstr "제외한 사진을 이동할 수 없습니다: {why}"
+msgstr "원래 위치의 파일을 제거할 수 없습니다({why})"
 
 #: crates/greycard-ui/src/move_frames.rs crates/greycard-ui/src/rejects.rs
 msgid "{} (it cannot be read)"
 msgstr "{}(읽을 수 없음)"
 
+# draft
 #: crates/greycard-ui/src/move_frames.rs
-#, fuzzy
 msgid "read-only"
-msgstr "RAW 전용"
+msgstr "읽기 전용"
 
 #: crates/greycard-ui/src/panel/archive.rs
 msgid "backing up to {label}: {done} of {total}"
@@ -5873,11 +5973,10 @@ msgstr "백업이 아직 진행 중입니다"
 msgid ": nothing to copy"
 msgstr ": 복사할 항목이 없습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/archive.rs
-#, fuzzy
-#| msgid "nothing is chosen to copy"
 msgid "nothing is selected to copy"
-msgstr "복사할 항목이 선택되지 않았습니다"
+msgstr "복사할 사진을 선택하지 않았습니다"
 
 #: crates/greycard-ui/src/panel/archive.rs
 msgid "there is no archive to copy to: mark a root as one from its menu"
@@ -5932,11 +6031,10 @@ msgid_plural ""
 msgstr[0] ""
 "폴더가 더 이상 {archive}에 없는 백업 기록 {n}건을 지웠습니다: {names}"
 
+# draft
 #: crates/greycard-ui/src/panel/archive.rs
-#, fuzzy
-#| msgid "{name} isn't reachable; nothing was copied"
 msgid "{name} is offline; nothing was copied"
-msgstr "{name}에 연결할 수 없습니다. 아무것도 복사하지 않았습니다"
+msgstr "{name}은(는) 오프라인입니다. 아무것도 복사하지 않았습니다"
 
 #: crates/greycard-ui/src/panel/archive.rs
 #: crates/greycard-ui/src/panel/archive/rejects.rs
@@ -5949,48 +6047,47 @@ msgstr ""
 "{label}의 응답이 {seconds}초 후 시간 초과되었습니다. 아무것도 복사하지 않았습"
 "니다"
 
+# draft
 #: crates/greycard-ui/src/panel/archive.rs
 #: crates/greycard-ui/src/panel/archive/rejects.rs
-#, fuzzy
-#| msgid "the look at the archive failed; the log has why"
 msgid "the look at the archive failed; see the log"
-msgstr "아카이브 확인에 실패했습니다. 원인은 로그에 있습니다"
+msgstr "아카이브 확인에 실패했습니다. 로그를 참조하십시오"
 
 #: crates/greycard-ui/src/panel/archive.rs
 msgid "and {n} more"
 msgstr "외 {n}개"
 
+# draft
 #: crates/greycard-ui/src/panel/archive.rs
 #: crates/greycard-ui/src/panel/delete.rs
 #: crates/greycard-ui/src/panel/import.rs
 #: crates/greycard-ui/src/panel/lightroom.rs
-#, fuzzy
 msgid "Frame"
 msgid_plural "Frames"
-msgstr[0] "사진 제목"
+msgstr[0] "사진"
 
+# draft
 #. Archive sheet: under the count of frames already at the other end
 #: crates/greycard-ui/src/panel/archive.rs
-#, fuzzy
 msgid "Already in archive"
-msgstr "이미 {name}에 있습니다"
+msgstr "이미 아카이브에 있음"
 
+# draft
 #: crates/greycard-ui/src/panel/archive.rs
-#, fuzzy
 msgid "Already here"
-msgstr "{n}장은 이미 있음"
+msgstr "이미 여기에 있음"
 
+# draft
 #. Archive sheet: the sidecars go along with the frames
 #: crates/greycard-ui/src/panel/archive.rs
-#, fuzzy
 msgid "With sidecars"
-msgstr "XMP 사이드카 쓰기"
+msgstr "사이드카 포함"
 
+# draft
 #. Archive sheet: the sidecars are left out of this run
 #: crates/greycard-ui/src/panel/archive.rs
-#, fuzzy
 msgid "No sidecars"
-msgstr "별 없음"
+msgstr "사이드카 제외"
 
 #: crates/greycard-ui/src/panel/archive.rs
 msgid ""
@@ -6058,10 +6155,10 @@ msgstr "건너뜀(대상에 같은 이름이 있음): {names}."
 msgid "Could not be read: {names}."
 msgstr "읽을 수 없음: {names}."
 
+# draft
 #: crates/greycard-ui/src/panel/archive.rs
-#, fuzzy
 msgid "Inside {label}. Used again for this folder next time."
-msgstr "{label} 안. 이 폴더에 대해 기억합니다."
+msgstr "{label} 안의 위치입니다. 다음에도 이 폴더에 사용합니다."
 
 #: crates/greycard-ui/src/panel/archive.rs
 msgid "Not from {label}: choose a place under it."
@@ -6098,9 +6195,8 @@ msgstr ""
 "복사하지 않았습니다: 그동안 아카이브에서 다른 작업이 시작되었습니다. 끝난 후 "
 "다시 실행하십시오"
 
+# draft
 #: crates/greycard-ui/src/panel/archive.rs
-#, fuzzy
-#| msgid "not copied: a capture, an export or a timing run never copies"
 msgid "not copied: a capture, an export, or a timing run never copies"
 msgstr ""
 "복사하지 않았습니다: 캡처, 내보내기, 시간 측정 실행에서는 복사하지 않습니다"
@@ -6115,19 +6211,19 @@ msgid "bringing back {n} frame to {label}..."
 msgid_plural "bringing back {n} frames to {label}..."
 msgstr[0] "사진 {n}장을 {label}에 복원하는 중..."
 
+# draft
 #. Jobs list: a copy to an archive, by how many frames and the archive's name
 #: crates/greycard-ui/src/panel/archive.rs
-#, fuzzy
 msgid "Back up {n} frame to {label}"
 msgid_plural "Back up {n} frames to {label}"
-msgstr[0] "사진 {n}장을 {label}에 백업하는 중..."
+msgstr[0] "사진 {n}장을 {label}에 백업"
 
+# draft
 #. Jobs list: a copy from an archive, by how many frames and the archive's name
 #: crates/greycard-ui/src/panel/archive.rs
-#, fuzzy
 msgid "Bring back {n} frame from {label}"
 msgid_plural "Bring back {n} frames from {label}"
-msgstr[0] "사진 {n}장을 {label}에 복원하는 중..."
+msgstr[0] "{label}에서 사진 {n}장 복원"
 
 #: crates/greycard-ui/src/panel/archive.rs
 msgid "the copy could not be started; nothing was copied"
@@ -6186,13 +6282,11 @@ msgstr "건너뜀(상대 쪽 사이드카가 더 새로움): {names}"
 msgid "left, another file has the name: {names}"
 msgstr "남겨 둠(같은 이름의 다른 파일이 있음): {names}"
 
+# draft
 #: crates/greycard-ui/src/panel/archive.rs
-#, fuzzy
-#| msgid "{n} failed: {name} ({why}; the log has the rest)"
-#| msgid_plural "{n} failed: {name} ({why}; the log has the rest)"
 msgid "{n} failed: {name} ({why}; see the log for the rest)"
 msgid_plural "{n} failed: {name} ({why}; see the log for the rest)"
-msgstr[0] "{n}건 실패: {name}({why}; 나머지는 로그에 있음)"
+msgstr[0] "{n}건 실패: {name}({why}; 나머지는 로그 참조)"
 
 #: crates/greycard-ui/src/panel/archive.rs
 msgid "{n} failed: {name} ({why})"
@@ -6205,13 +6299,11 @@ msgid_plural ""
 "removed {n} temporary files left by an earlier copy that did not finish"
 msgstr[0] "끝나지 않은 이전 복사가 남긴 임시 파일 {n}개를 제거함"
 
+# draft
 #: crates/greycard-ui/src/panel/archive.rs
-#, fuzzy
-#| msgid "canceled, {n} frame not copied"
-#| msgid_plural "canceled, {n} frames not copied"
 msgid "stopped, {n} frame not copied"
 msgid_plural "stopped, {n} frames not copied"
-msgstr[0] "취소됨, 사진 {n}장은 복사하지 않음"
+msgstr[0] "중지했습니다. 사진 {n}장은 복사하지 않았습니다"
 
 #: crates/greycard-ui/src/panel/archive.rs
 msgid "It is on no other root."
@@ -6230,11 +6322,10 @@ msgstr "다른 루트 폴더에서 이 사진들의 사본을 찾는 중..."
 msgid "Looking for these on the archives..."
 msgstr "아카이브에서 이 사진들을 찾는 중..."
 
+# draft
 #: crates/greycard-ui/src/panel/archive.rs
-#, fuzzy
-#| msgid "An archive isn't reachable; unknown whether these are on it."
 msgid "An archive is offline; unknown whether these are on it."
-msgstr "연결할 수 없는 아카이브가 있어 그곳에 있는지 알 수 없습니다."
+msgstr "오프라인인 아카이브가 있어 이 사진들이 그곳에 있는지 알 수 없습니다."
 
 #: crates/greycard-ui/src/panel/archive.rs
 msgid "It is also on {label}."
@@ -6292,11 +6383,10 @@ msgid " {n} unsure; Back up checks them fully."
 msgid_plural " {n} unsure; Back up checks them fully."
 msgstr[0] " {n}장은 확실하지 않습니다. '백업'에서 완전히 확인합니다."
 
+# draft
 #: crates/greycard-ui/src/panel/archive.rs
-#, fuzzy
-#| msgid " Not reachable: {names}."
 msgid " Offline: {names}."
-msgstr " 연결할 수 없음: {names}."
+msgstr " 오프라인: {names}."
 
 #: crates/greycard-ui/src/panel/archive.rs
 msgid "{folder} is not in the library"
@@ -6365,39 +6455,38 @@ msgstr "{}의 응답이 {}초 후 시간 초과되었습니다. 아무것도 하
 msgid "{} has no frames in it"
 msgstr "{}에 사진이 없습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/archive/rejects.rs
-#, fuzzy
 msgid "Reject here"
 msgid_plural "Rejects here"
-msgstr[0] "제외됨"
+msgstr[0] "여기의 제외한 사진"
 
+# draft
 #: crates/greycard-ui/src/panel/archive/rejects.rs
-#, fuzzy
 msgid "Copy in archive"
 msgid_plural "Copies in archive"
-msgstr[0] "일치하는 아카이브가 없습니다."
+msgstr[0] "아카이브의 사본"
 
+# draft
 #: crates/greycard-ui/src/panel/archive/rejects.rs
-#, fuzzy
 msgid "Backup copies of this folder's rejects on {label}:"
-msgstr "{label}의 제외 폴더로 이동"
+msgstr "{label}에 있는 이 폴더의 제외한 사진 백업 사본:"
 
 #: crates/greycard-ui/src/panel/archive/rejects.rs
 msgid "and {} more"
 msgstr "외 {}개"
 
+# draft
 #: crates/greycard-ui/src/panel/archive/rejects.rs
-#, fuzzy
 msgid "The {n} reject in this folder has no backup copy on {label}."
 msgid_plural "The {n} rejects in this folder have no backup copy on {label}."
-msgstr[0] "{dir}의 제외한 사진 {n}장의 사본을 {label}에서 찾지 못했습니다."
+msgstr[0] "이 폴더의 제외한 사진 {n}장은 {label}에 백업 사본이 없습니다."
 
+# draft
 #: crates/greycard-ui/src/panel/archive/rejects.rs
-#, fuzzy
-#| msgid "{label} isn't reachable: moves will queue, deletes can't run."
 msgid "{label} is offline: moves will queue, deletes cannot run."
 msgstr ""
-"{label}에 연결할 수 없습니다: 이동은 대기열에 들어가고, 삭제는 실행할 수 없습"
+"{label}은(는) 오프라인입니다: 이동은 대기열에 추가되며 삭제는 실행할 수 없습"
 "니다."
 
 #: crates/greycard-ui/src/panel/archive/rejects.rs
@@ -6416,14 +6505,13 @@ msgstr "읽을 수 없음: {}."
 msgid "Delete uses the trash."
 msgstr "삭제하면 휴지통으로 옮깁니다."
 
+# draft
 #: crates/greycard-ui/src/panel/archive/rejects.rs
-#, fuzzy
-#| msgid ""
-#| "The trash failed on {label} earlier; a permanent delete can't be undone."
 msgid ""
 "The trash failed on {label} earlier; a permanent delete cannot be undone."
 msgstr ""
-"이전에 {label}에서 휴지통을 쓰지 못했습니다. 영구 삭제는 되돌릴 수 없습니다."
+"이전에 {label}에서 휴지통 이동이 실패했습니다. 영구 삭제는 실행 취소할 수 없"
+"습니다."
 
 #: crates/greycard-ui/src/panel/archive/rejects.rs
 msgid "No trash on {label}: deletes are permanent."
@@ -6461,16 +6549,13 @@ msgstr ""
 "아무것도 하지 않았습니다: 아카이브에서 다른 작업이 진행 중입니다. 끝난 후 다"
 "시 실행하십시오"
 
+# draft
 #: crates/greycard-ui/src/panel/archive/rejects.rs
-#, fuzzy
-#| msgid "not deleted: {} isn't reachable"
 msgid "not deleted: {} is offline"
-msgstr "삭제하지 않았습니다: {}에 연결할 수 없습니다"
+msgstr "삭제하지 않았습니다: {}은(는) 오프라인입니다"
 
+# draft
 #: crates/greycard-ui/src/panel/archive/rejects.rs
-#, fuzzy
-#| msgid ""
-#| "nothing done: a capture, an export or a timing run never moves or deletes"
 msgid ""
 "nothing done: a capture, an export, or a timing run never moves or deletes"
 msgstr ""
@@ -6505,14 +6590,8 @@ msgstr "시간 초과된 작업이 끝났습니다: {words}"
 msgid "there is no library to keep the queue beside"
 msgstr "대기열을 보관할 라이브러리가 없습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/archive/rejects.rs
-#, fuzzy
-#| msgid ""
-#| "{label} isn't reachable; the move of {n} reject is queued until it's "
-#| "back{dropped}"
-#| msgid_plural ""
-#| "{label} isn't reachable; the move of {n} rejects is queued until it's "
-#| "back{dropped}"
 msgid ""
 "{label} is offline; the move of {n} reject is queued until it is "
 "back{dropped}"
@@ -6520,28 +6599,25 @@ msgid_plural ""
 "{label} is offline; the move of {n} rejects is queued until it is "
 "back{dropped}"
 msgstr[0] ""
-"{label}에 연결할 수 없습니다. 제외한 사진 {n}장의 이동은 다시 연결될 때까지 "
-"대기열에 있습니다{dropped}"
+"{label}은(는) 오프라인입니다. 제외한 사진 {n}장의 이동을 다시 연결될 때까지 "
+"대기열에 넣었습니다{dropped}"
 
+# draft
 #: crates/greycard-ui/src/panel/archive/rejects.rs
-#, fuzzy
-#| msgid "{label} isn't reachable, and the move couldn't be queued: {e}"
 msgid "{label} is offline, and the move could not be queued: {e}"
-msgstr "{label}에 연결할 수 없고, 이동을 대기열에 넣지 못했습니다: {e}"
+msgstr "{label}은(는) 오프라인이며, 이동을 대기열에 넣지 못했습니다: {e}"
 
+# draft
 #: crates/greycard-ui/src/panel/archive/rejects.rs
-#, fuzzy
-#| msgid "not deleted: {label} isn't reachable; try again when it's back"
 msgid "not deleted: {label} is offline; try again when it is back"
 msgstr ""
-"삭제하지 않았습니다: {label}에 연결할 수 없습니다. 다시 연결되면 다시 시도하"
+"삭제하지 않았습니다: {label}은(는) 오프라인입니다. 다시 연결되면 다시 시도하"
 "십시오"
 
+# draft
 #: crates/greycard-ui/src/panel/archive/rejects.rs
-#, fuzzy
-#| msgid "{label} isn't reachable after all; its queued moves wait"
 msgid "{label} is offline after all; its queued moves wait"
-msgstr "결국 {label}에 연결할 수 없습니다. 대기열의 이동은 계속 기다립니다"
+msgstr "{label}은(는) 여전히 오프라인입니다. 대기열의 이동은 계속 대기합니다"
 
 #: crates/greycard-ui/src/panel/archive/rejects.rs
 msgid "; the {n} frame not reached are queued until {label} is back{dropped}"
@@ -6572,14 +6648,8 @@ msgstr "; 대기열에 남음: {}{}"
 msgid "; dropped from the archive queue as malformed: {one}"
 msgstr "; 형식이 잘못되어 아카이브 대기열에서 삭제함: {one}"
 
+# draft
 #: crates/greycard-ui/src/panel/archive/rejects.rs
-#, fuzzy
-#| msgid ""
-#| "; dropped from the archive queue as malformed: {n} entry ({first}; the "
-#| "log has the rest)"
-#| msgid_plural ""
-#| "; dropped from the archive queue as malformed: {n} entries ({first}; the "
-#| "log has the rest)"
 msgid ""
 "; dropped from the archive queue as malformed: {n} entry ({first}; see the "
 "log for the rest)"
@@ -6587,8 +6657,8 @@ msgid_plural ""
 "; dropped from the archive queue as malformed: {n} entries ({first}; see the "
 "log for the rest)"
 msgstr[0] ""
-"; 형식이 잘못되어 아카이브 대기열에서 {n}건 삭제함({first}; 나머지는 로그에 "
-"있음)"
+"; 형식이 잘못되어 아카이브 대기열에서 삭제함: 항목 {n}개({first}; 나머지는 로"
+"그 참조)"
 
 #: crates/greycard-ui/src/panel/archive/rejects.rs
 msgid "nothing was moved on {label}"
@@ -6615,13 +6685,11 @@ msgstr "남겨 둠: {}({why})"
 msgid "a copy not known, left alone: {}"
 msgstr "알 수 없는 사본이라 그대로 둠: {}"
 
+# draft
 #: crates/greycard-ui/src/panel/archive/rejects.rs
-#, fuzzy
-#| msgid "canceled, {n} frame not reached"
-#| msgid_plural "canceled, {n} frames not reached"
 msgid "stopped, {n} frame not reached"
 msgid_plural "stopped, {n} frames not reached"
-msgstr[0] "취소됨, 사진 {n}장은 처리하지 않음"
+msgstr[0] "중지했습니다. 사진 {n}장은 처리하지 않았습니다"
 
 #: crates/greycard-ui/src/panel/archive/rejects.rs
 msgid "on {label}, {summary}"
@@ -6639,11 +6707,10 @@ msgstr "; 알 수 없는 사본이라 그대로 둠: {}"
 msgid "after the refusal"
 msgstr "거부된 후"
 
+# draft
 #: crates/greycard-ui/src/panel/archive/rejects.rs
-#, fuzzy
-#| msgid "canceled,"
 msgid "stopped,"
-msgstr "취소되어"
+msgstr "중지되어"
 
 #: crates/greycard-ui/src/panel/archive/rejects.rs
 msgid "; {why} {n} frame not reached"
@@ -6656,24 +6723,27 @@ msgid_plural "{label} is back: moving its {n} rejects queued..."
 msgstr[0] ""
 "{label}에 다시 연결되었습니다: 대기열의 제외한 사진 {n}장을 옮기는 중..."
 
+# draft
 #: crates/greycard-ui/src/panel/assets.rs
 msgid ""
 "Lens profiles correct distortion, dark corners, and color fringes. None are "
 "installed yet."
 msgstr ""
+"렌즈 프로필은 왜곡, 어두운 모서리, 색 언저리를 교정합니다. 아직 설치된 프로필"
+"이 없습니다."
 
 #: crates/greycard-ui/src/panel/assets.rs
 msgid "Download the lens profiles?"
 msgstr "렌즈 프로필을 다운로드하시겠습니까?"
 
+# draft
 #: crates/greycard-ui/src/panel/assets.rs
-#, fuzzy
 msgid ""
 "The lensfun database: about {size} KB from {host}.\n"
 "License: {license} ({url}).\n"
 "Kept in {kept_in}."
 msgstr ""
-"lensfun 데이터베이스, {host}에서 약 {size} KB.\n"
+"lensfun 데이터베이스: {host}에서 약 {size} KB.\n"
 "라이선스: {license}({url}).\n"
 "저장 위치: {kept_in}."
 
@@ -6681,19 +6751,20 @@ msgstr ""
 msgid "its site"
 msgstr "해당 사이트"
 
+# draft
 #: crates/greycard-ui/src/panel/assets.rs
-#, fuzzy
-#| msgid "no cache directory"
 msgid "no cache folder"
-msgstr "캐시 디렉터리 없음"
+msgstr "캐시 폴더 없음"
 
+# draft
 #: crates/greycard-ui/src/panel/assets.rs
 msgid "They can also be downloaded later, in the Lens section."
-msgstr ""
+msgstr "나중에 렌즈 섹션에서도 다운로드할 수 있습니다."
 
+# draft
 #: crates/greycard-ui/src/panel/assets.rs
 msgid "Do not ask again"
-msgstr ""
+msgstr "다시 묻지 않기"
 
 #: crates/greycard-ui/src/panel/assets.rs
 msgid "greycard's faster copy; {license} license."
@@ -6703,16 +6774,12 @@ msgstr "greycard의 더 빠른 버전. {license} 라이선스."
 msgid "Its own license."
 msgstr "고유한 라이선스입니다."
 
+# draft
 #: crates/greycard-ui/src/panel/assets.rs
-#, fuzzy
-#| msgid ""
-#| "Your Subject model runs on the CPU here; a GPU version is {size} MB. "
-#| "{note}"
 msgid ""
 "The Subject model runs on the CPU here; a GPU version is {size} MB. {note}"
 msgstr ""
-"이 컴퓨터에서는 피사체 모델이 CPU에서 실행됩니다. GPU 버전은 {size} MB입니"
-"다. {note}"
+"여기서는 피사체 모델이 CPU에서 실행됩니다. GPU 버전은 {size} MB입니다. {note}"
 
 #: crates/greycard-ui/src/panel/assets.rs
 msgid "Download {name}?"
@@ -6761,21 +6828,13 @@ msgstr ""
 "Microsoft가 배포한 빌드 그대로입니다. '나중에'를 누르면 이번 세션에서는 AI 기"
 "능이 꺼진 채로 유지됩니다."
 
+# draft
 #: crates/greycard-ui/src/panel/assets.rs
-#, fuzzy
-#| msgid "Download ONNX Runtime for the CPU?"
 msgid "Download OpenVINO for the NPU?"
-msgstr "CPU용 ONNX Runtime을 다운로드하시겠습니까?"
+msgstr "NPU용 OpenVINO를 다운로드하시겠습니까?"
 
+# draft
 #: crates/greycard-ui/src/panel/assets.rs
-#, fuzzy
-#| msgid ""
-#| "{reason}, so the AI features are off.\n"
-#| "\n"
-#| "{name} runs them on the CPU only, slower: {download} MB from {host}, "
-#| "{kept} MB kept.\n"
-#| "License: {license} ({url}).\n"
-#| "Kept in {kept_in}."
 msgid ""
 "The learned denoiser can run on this machine's NPU, and does where it is "
 "quicker than the GPU.\n"
@@ -6784,30 +6843,27 @@ msgid ""
 "License: {license} ({url}).\n"
 "Kept in {kept_in}."
 msgstr ""
-"{reason}. 따라서 AI 기능이 꺼져 있습니다.\n"
+"AI 노이즈 제거는 이 컴퓨터의 NPU에서 실행할 수 있으며, GPU보다 빠른 경우 NPU"
+"를 사용합니다.\n"
 "\n"
-"{name}을(를) 사용하면 CPU에서만, 더 느리게 실행됩니다: {host}에서 {download} "
-"MB, 저장 용량 {kept} MB.\n"
+"{name}이(가) NPU에서 실행합니다: {host}에서 {download} MB, 저장 용량 {kept} "
+"MB.\n"
 "라이선스: {license}({url}).\n"
 "저장 위치: {kept_in}."
 
+# draft
 #: crates/greycard-ui/src/panel/assets.rs
-#, fuzzy
-#| msgid ""
-#| "Microsoft's own build, as published. Not now keeps the AI features off "
-#| "this session."
 msgid ""
 "Intel's own build, as published. Not now keeps the denoiser on the GPU this "
 "session."
 msgstr ""
-"Microsoft가 배포한 빌드 그대로입니다. '나중에'를 누르면 이번 세션에서는 AI 기"
-"능이 꺼진 채로 유지됩니다."
+"Intel이 배포한 빌드 그대로입니다. '나중에'를 누르면 이번 세션에서는 노이즈 제"
+"거가 GPU에서 실행됩니다."
 
+# draft
 #: crates/greycard-ui/src/panel/assets.rs
-#, fuzzy
-#| msgid "without the model the engine's own denoise stands in"
 msgid "without OpenVINO the learned denoiser stays on the GPU"
-msgstr "모델이 없으면 엔진 자체의 노이즈 제거를 대신 사용합니다"
+msgstr "OpenVINO가 없으면 AI 노이즈 제거는 계속 GPU에서 실행됩니다"
 
 #: crates/greycard-ui/src/panel/assets.rs
 msgid "Whole person keeps its coarser edge without the Subject model"
@@ -6821,11 +6877,10 @@ msgstr ""
 "'사람 전체'의 가장자리(하늘을 배경으로 한 머리카락 등)를 더 정밀하게 합니다. "
 "그동안에는 더 거친 가장자리로 마스크를 만듭니다. {note}"
 
+# draft
 #: crates/greycard-ui/src/panel/assets.rs
-#, fuzzy
-#| msgid "No configuration directory to keep presets in."
 msgid "No configuration folder to keep presets in."
-msgstr "프리셋을 보관할 설정 디렉터리가 없습니다."
+msgstr "프리셋을 보관할 구성 폴더가 없습니다."
 
 #: crates/greycard-ui/src/panel/assets.rs
 msgid "Every default preset is in the list."
@@ -6839,12 +6894,11 @@ msgstr "{name}은(는) 목록에 없습니다."
 msgid "{names} and {last} are not in the list."
 msgstr "{names} 및 {last}은(는) 목록에 없습니다."
 
+# draft
 #: crates/greycard-ui/src/panel/assets.rs
 #: crates/greycard-ui/src/panel/preset_list.rs
-#, fuzzy
-#| msgid "no configuration directory to keep presets in"
 msgid "no configuration folder to keep presets in"
-msgstr "프리셋을 보관할 설정 디렉터리가 없습니다"
+msgstr "프리셋을 보관할 구성 폴더가 없습니다"
 
 #: crates/greycard-ui/src/panel/assets.rs
 msgid "{file} could not be read: {why}."
@@ -6870,10 +6924,10 @@ msgstr "{file}을(를) 가져오지 못했습니다: '{name}' 프리셋이 이�
 msgid "{file} could not be written into the list: {why}."
 msgstr "{file}을(를) 목록에 쓸 수 없습니다: {why}."
 
+# draft
 #: crates/greycard-ui/src/panel/assets.rs
-#, fuzzy
 msgid "; not supported: {names}"
-msgstr "내보내기 프리셋 '{name}'"
+msgstr "; 지원되지 않음: {names}"
 
 #: crates/greycard-ui/src/panel/assets.rs
 msgid "imported {what}"
@@ -6950,16 +7004,15 @@ msgstr "내장"
 msgid "{name} (missing)"
 msgstr "{name}(없음)"
 
+# draft
 #: crates/greycard-ui/src/panel/assets.rs
-#, fuzzy
 msgid "No profiles yet. Put DCP files in this folder: {folder}"
-msgstr "아직 프로필이 없습니다: DCP 파일을 {folder}에 넣으십시오."
+msgstr "아직 프로필이 없습니다. DCP 파일을 이 폴더에 넣으십시오: {folder}"
 
+# draft
 #: crates/greycard-ui/src/panel/assets.rs
-#, fuzzy
-#| msgid "No profile directory on this machine."
 msgid "No profile folder on this machine."
-msgstr "이 컴퓨터에 프로필 디렉터리가 없습니다."
+msgstr "이 컴퓨터에 프로필 폴더가 없습니다."
 
 #: crates/greycard-ui/src/panel/assets.rs
 msgid "{n} more there, for other cameras."
@@ -6974,17 +7027,17 @@ msgstr "{curve} 기준으로 다시 맞추기..."
 msgid "Refit..."
 msgstr "다시 맞추기..."
 
+# draft
 #: crates/greycard-ui/src/panel/assets.rs
-#, fuzzy
 msgid "No looks yet. Add .cube or HaldCLUT .png files to this folder: {folder}"
 msgstr ""
-"아직 룩이 없습니다. .cube 또는 HaldCLUT .png 파일을 {folder}에 추가하십시오."
+"아직 룩이 없습니다. .cube 또는 HaldCLUT .png 파일을 이 폴더에 추가하십시오: "
+"{folder}"
 
+# draft
 #: crates/greycard-ui/src/panel/assets.rs
-#, fuzzy
-#| msgid "No look directory on this machine."
 msgid "No look folder on this machine."
-msgstr "이 컴퓨터에 룩 디렉터리가 없습니다."
+msgstr "이 컴퓨터에 룩 폴더가 없습니다."
 
 #: crates/greycard-ui/src/panel/assets.rs
 msgid "without the People model a People shape masks nothing"
@@ -7002,10 +7055,10 @@ msgstr "모델이 없으면 채우기가 그대로 남습니다"
 msgid "without the model the engine's own denoise stands in"
 msgstr "모델이 없으면 엔진 자체의 노이즈 제거를 대신 사용합니다"
 
+# draft
 #: crates/greycard-ui/src/panel/assets.rs
-#, fuzzy
 msgid "without the model the shape is not added"
-msgstr "모델이 없으면 이 모양은 아무것도 마스크하지 않습니다"
+msgstr "모델이 없으면 모양을 추가하지 않습니다"
 
 #: crates/greycard-ui/src/panel/assets.rs
 msgid "without the model the shape masks nothing"
@@ -7035,11 +7088,10 @@ msgstr "{name}({carried})을(를) {path}에 저장했습니다"
 msgid "saving {name}: {why}"
 msgstr "{name} 저장 실패: {why}"
 
+# draft
 #: crates/greycard-ui/src/panel/assets.rs
-#, fuzzy
-#| msgid "no configuration directory to save into"
 msgid "no configuration folder to save into"
-msgstr "저장할 설정 디렉터리가 없습니다"
+msgstr "저장할 구성 폴더가 없습니다"
 
 #: crates/greycard-ui/src/panel/assets.rs
 msgid "{name} removed; Settings can restore it"
@@ -7066,11 +7118,10 @@ msgstr "{names}을(를) 복원했습니다"
 msgid "restoring the default presets: {why}"
 msgstr "기본 프리셋 복원 실패: {why}"
 
+# draft
 #: crates/greycard-ui/src/panel/assets.rs
-#, fuzzy
-#| msgid "no configuration directory to restore into"
 msgid "no configuration folder to restore into"
-msgstr "복원할 설정 디렉터리가 없습니다"
+msgstr "복원할 구성 폴더가 없습니다"
 
 #: crates/greycard-ui/src/panel/assets.rs
 msgid "choosing presets to import..."
@@ -7170,14 +7221,13 @@ msgstr "이 그룹을 마치고 중지합니다..."
 msgid "stopping after this frame..."
 msgstr "이 사진을 마치고 중지합니다..."
 
+# draft
 #: crates/greycard-ui/src/panel/camera_match.rs
-#, fuzzy
-#| msgid ""
-#| "Done. Change a group, the scope or Replace existing looks to fit again."
 msgid ""
 "Done. Change a group, the scope, or Replace existing looks to fit again."
 msgstr ""
-"완료했습니다. 다시 맞추려면 그룹, 범위 또는 '기존 룩 바꾸기'를 변경하십시오."
+"완료했습니다. 다시 맞추려면 그룹이나 범위 또는 '기존 룩 바꾸기'를 변경하십시"
+"오."
 
 #: crates/greycard-ui/src/panel/camera_match.rs
 msgid "Fits under {curve}; the look applies only there."
@@ -7277,19 +7327,19 @@ msgstr[0] "RAW {n}장은 고정된 픽처 스타일이 없어 그룹에 넣지 �
 msgid "There is a look called \"{new}\" already."
 msgstr "'{new}' 룩이 이미 있습니다."
 
+# draft
 #: crates/greycard-ui/src/panel/camera_match.rs
 msgid "Another group is already named \"{new}\"."
-msgstr ""
+msgstr "다른 그룹의 이름이 이미 '{new}'입니다."
 
 #: crates/greycard-ui/src/panel/camera_match.rs
 msgid "No library yet: this folder only."
 msgstr "아직 라이브러리가 없습니다: 이 폴더만 사용합니다."
 
+# draft
 #: crates/greycard-ui/src/panel/camera_match.rs
-#, fuzzy
-#| msgid "There is no look directory on this machine."
 msgid "There is no look folder on this machine."
-msgstr "이 컴퓨터에 룩 디렉터리가 없습니다."
+msgstr "이 컴퓨터에 룩 폴더가 없습니다."
 
 #: crates/greycard-ui/src/panel/camera_match.rs
 msgid "starting..."
@@ -7445,32 +7495,32 @@ msgstr "{}을(를) 삭제하시겠습니까?"
 msgid "Its file is deleted. The frames in it are not touched."
 msgstr "해당 파일이 삭제됩니다. 안의 사진은 변경되지 않습니다."
 
+# draft
 #: crates/greycard-ui/src/panel/collections.rs
-#, fuzzy
-#| msgid "Take {n} frame out of the queue?"
-#| msgid_plural "Take {n} frames out of the queue?"
 msgid "Remove {n} frame from the queue?"
 msgid_plural "Remove {n} frames from the queue?"
-msgstr[0] "사진 {n}장을 대기열에서 빼시겠습니까?"
+msgstr[0] "대기열에서 사진 {n}장을 제거하시겠습니까?"
 
+# draft
 #: crates/greycard-ui/src/panel/collections.rs
-#, fuzzy
 msgid "Save filter"
-msgstr "필터 막대 표시"
+msgstr "필터 저장"
 
+# draft
 #: crates/greycard-ui/src/panel/collections.rs
-#, fuzzy
 msgid "Delete saved filter {}?"
-msgstr "필터를 {name}(으)로 저장했습니다"
+msgstr "저장된 필터 {}을(를) 삭제하시겠습니까?"
 
+# draft
 #: crates/greycard-ui/src/panel/collections.rs
 msgid "The frames will not be affected."
-msgstr ""
+msgstr "사진은 영향을 받지 않습니다."
 
+# draft
 #: crates/greycard-ui/src/panel/collections.rs
 #: crates/greycard-ui/src/panel/filter_presets/tests.rs
 msgid "Name is already in use by a saved filter."
-msgstr ""
+msgstr "저장된 다른 필터가 이미 이 이름을 사용합니다."
 
 #: crates/greycard-ui/src/panel/collections.rs
 msgid "made {name}"
@@ -7493,9 +7543,8 @@ msgstr "{}의 이름을 바꿨습니다"
 msgid "deleted {name}; no frame was touched"
 msgstr "{name}을(를) 삭제했습니다. 사진은 바뀌지 않았습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/collections.rs
-#, fuzzy
-#| msgid "nothing chosen to add to a collection"
 msgid "nothing selected to add to a collection"
 msgstr "컬렉션에 추가할 사진을 선택하지 않았습니다"
 
@@ -7512,27 +7561,33 @@ msgstr "저장할 것이 없습니다: 필터가 모든 사진을 표시합니�
 msgid "a smart collection is saved from a root's view, not a collection's"
 msgstr "스마트 컬렉션은 컬렉션 보기가 아니라 루트 폴더 보기에서 저장합니다"
 
+# draft
 #. Perspective section: Auto found nothing to set the perspective by
 #: crates/greycard-ui/src/panel/crop.rs
 msgid ""
 "perspective not set: no long straight lines found; trace them with Four lines"
 msgstr ""
+"원근 보정을 설정하지 않았습니다: 긴 직선을 찾지 못했습니다. '선 네 개'로 직"
+"접 따라 그리십시오"
 
 #: crates/greycard-ui/src/panel/crop.rs
 msgid "the guide needs two different lines"
 msgstr "안내선에는 서로 다른 선 두 개가 필요합니다"
 
+# draft
 #. The Four lines guide, past what Angle or Shear can do.
 #: crates/greycard-ui/src/panel/crop.rs
 msgid ""
 "these lines need more rotation or shear than there is; draw the two upright "
 "ones first"
 msgstr ""
+"이 선들에는 가능한 범위보다 더 큰 회전이나 기울이기가 필요합니다. 수직선 두 "
+"개를 먼저 그리십시오"
 
+# draft
 #: crates/greycard-ui/src/panel/cull.rs
-#, fuzzy
 msgid "{name} pinned on the left"
-msgstr "{name}은(는) 목록에 없습니다."
+msgstr "{name}을(를) 왼쪽에 고정했습니다"
 
 #: crates/greycard-ui/src/panel/cull.rs
 msgid "{said}; {status}"
@@ -7581,12 +7636,12 @@ msgstr[0] "사진이 있는 폴더 {n}개 각각의 제외 폴더"
 msgid "a delete is still under way"
 msgstr "삭제가 아직 진행 중입니다"
 
+# draft
 #: crates/greycard-ui/src/panel/cull.rs crates/greycard-ui/src/panel/delete.rs
 #: crates/greycard-ui/src/panel/move_frames.rs
 #: crates/greycard-ui/src/panel/versions.rs
-#, fuzzy
 msgid "a move is still under way"
-msgstr "삭제가 아직 진행 중입니다"
+msgstr "이동이 아직 진행 중입니다"
 
 #: crates/greycard-ui/src/panel/cull.rs
 msgid "no frames are flagged reject"
@@ -7610,14 +7665,12 @@ msgid_plural "moved {n} frames{companions} and {sidecars} to {folder}"
 msgstr[0] ""
 "사진 {n}장{companions} 및 {sidecars}을(를) {folder}(으)로 이동했습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/cull.rs
 #: crates/greycard-ui/src/panel/move_frames.rs
-#, fuzzy
-#| msgid "; {n} left where it was ({why})"
-#| msgid_plural "; {n} left where they were ({why}; the log has each)"
 msgid "; {n} left where it was ({why})"
 msgid_plural "; {n} left where they were ({why}; see the log for each)"
-msgstr[0] "; {n}장은 원래 위치에 남았습니다({why}; 각 항목은 로그에 있습니다)"
+msgstr[0] "; {n}장은 원래 위치에 남았습니다({why}; 각각의 이유는 로그 참조)"
 
 #: crates/greycard-ui/src/panel/cull.rs
 #: crates/greycard-ui/src/panel/move_frames.rs
@@ -7629,11 +7682,10 @@ msgstr[0] "; 카메라 JPEG {n}장이 RAW와 함께 이동하지 않았습니다
 msgid "their folders"
 msgstr "각 폴더"
 
+# draft
 #: crates/greycard-ui/src/panel/cull.rs
-#, fuzzy
-#| msgid "no frame chosen is in a rejects folder"
 msgid "no frame selected is in a rejects folder"
-msgstr "선택한 사진 중 제외 폴더에 있는 사진이 없습니다"
+msgstr "선택한 사진 중 제외 폴더에 있는 것이 없습니다"
 
 #: crates/greycard-ui/src/panel/cull.rs
 msgid "nothing moved back"
@@ -7663,13 +7715,12 @@ msgstr "선별할 사진이 없습니다: 폴더를 여십시오"
 msgid "The files go to the system trash, where they can be restored from."
 msgstr "파일은 시스템 휴지통으로 이동하며, 거기서 복원할 수 있습니다."
 
+# draft
 #: crates/greycard-ui/src/panel/delete.rs
-#, fuzzy
-#| msgid "The trash failed here earlier; a permanent delete can't be undone."
 msgid "The trash failed here earlier; a permanent delete cannot be undone."
 msgstr ""
-"이전에 이곳에서 휴지통을 사용하지 못했습니다. 영구 삭제는 실행 취소할 수 없습"
-"니다."
+"이전에 여기에서 휴지통 이동이 실패했습니다. 영구 삭제는 실행 취소할 수 없습니"
+"다."
 
 #: crates/greycard-ui/src/panel/delete.rs
 msgid "No trash here: this is permanent."
@@ -7694,9 +7745,8 @@ msgstr ": 삭제할 것이 없습니다"
 msgid ": its frames are left out"
 msgstr ": 그 사진은 제외됩니다"
 
+# draft
 #: crates/greycard-ui/src/panel/delete.rs
-#, fuzzy
-#| msgid "nothing is chosen to delete"
 msgid "nothing is selected to delete"
 msgstr "삭제할 사진을 선택하지 않았습니다"
 
@@ -7751,29 +7801,29 @@ msgid "{n} rejects folder"
 msgid_plural "{n} rejects folders"
 msgstr[0] "제외 폴더 {n}개"
 
+# draft
 #: crates/greycard-ui/src/panel/delete.rs
-#, fuzzy
 msgctxt "count"
 msgid "Camera JPEG"
 msgid_plural "Camera JPEGs"
 msgstr[0] "카메라 JPEG"
 
+# draft
 #: crates/greycard-ui/src/panel/delete.rs
-#, fuzzy
 msgid "Sidecar"
 msgid_plural "Sidecars"
-msgstr[0] "사이드카 {n}개"
+msgstr[0] "사이드카"
 
+# draft
 #: crates/greycard-ui/src/panel/delete.rs
-#, fuzzy
 msgid "Rejects folders"
-msgstr "제외 폴더 {n}개"
+msgstr "제외 폴더"
 
+# draft
 #: crates/greycard-ui/src/panel/delete.rs
-#, fuzzy
 msgid "{n} left where it is ({why})."
 msgid_plural "{n} left where they are ({why})."
-msgstr[0] " {n}장은 원래 위치에 남습니다({why})."
+msgstr[0] "{n}장은 원래 위치에 남습니다({why})."
 
 #: crates/greycard-ui/src/panel/delete.rs
 msgid " {n} rejects folder left alone: it is a link."
@@ -7789,13 +7839,12 @@ msgid_plural ""
 msgstr[0] ""
 " 아카이브에 있는 사진 {n}장은 그대로 둡니다: 아카이브 보기에서 삭제하십시오."
 
+# draft
 #: crates/greycard-ui/src/panel/delete.rs
 #: crates/greycard-ui/src/panel/look_remove.rs
-#, fuzzy
-#| msgid "not removed: a capture, an export or a timing run never deletes"
 msgid "not deleted: a capture, an export, or a timing run never deletes"
 msgstr ""
-"제거하지 않았습니다: 캡처, 내보내기, 시간 측정 실행에서는 삭제하지 않습니다"
+"삭제하지 않았습니다: 캡처, 내보내기, 시간 측정 실행에서는 삭제하지 않습니다"
 
 #: crates/greycard-ui/src/panel/delete.rs
 msgid "deleting {n} frame..."
@@ -7807,14 +7856,8 @@ msgstr[0] "사진 {n}장 삭제 중..."
 msgid "the delete could not be started; nothing was deleted"
 msgstr "삭제를 시작할 수 없습니다. 아무것도 삭제되지 않았습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/delete.rs
-#, fuzzy
-#| msgid ""
-#| "the delete failed, and nothing more was deleted ({n} frame went before it "
-#| "did; the log has why)"
-#| msgid_plural ""
-#| "the delete failed, and nothing more was deleted ({n} frames went before "
-#| "it did; the log has why)"
 msgid ""
 "the delete failed, and nothing more was deleted ({n} frame went before it "
 "did; see the log)"
@@ -7822,33 +7865,31 @@ msgid_plural ""
 "the delete failed, and nothing more was deleted ({n} frames went before it "
 "did; see the log)"
 msgstr[0] ""
-"삭제에 실패하여 더 이상 삭제하지 않았습니다(실패 전에 사진 {n}장 삭제됨; 이유"
-"는 로그에 있습니다)"
+"삭제에 실패하여 더 이상 삭제하지 않았습니다(실패하기 전에 사진 {n}장이 삭제"
+"됨; 로그 참조)"
 
+# draft
 #: crates/greycard-ui/src/panel/deliver.rs
-#, fuzzy
-#| msgid "making {n} picture..."
-#| msgid_plural "making {n} pictures..."
 msgid "making {n} thumbnail..."
 msgid_plural "making {n} thumbnails..."
-msgstr[0] "이미지 {n}장 만드는 중..."
+msgstr[0] "축소판 {n}장 만드는 중..."
 
+# draft
 #: crates/greycard-ui/src/panel/deliver.rs
-#, fuzzy
-#| msgid "making pictures..."
 msgid "making thumbnails..."
-msgstr "이미지 만드는 중..."
+msgstr "축소판 만드는 중..."
 
 #: crates/greycard-ui/src/panel/deliver.rs
 msgid "{first} and {last}"
 msgstr "{first} 및 {last}"
 
+# draft
 #. Status line: a Best or Fast fill made by Patch's model
 #. instead: a long thin stroke across a window past the remove's
 #. largest, or a window past it the remove cannot make here.
 #: crates/greycard-ui/src/panel/deliver.rs
 msgid "developing... {name} is too large for remove, using Patch instead"
-msgstr ""
+msgstr "현상 중... {name}은(는) 제거하기에 너무 커서 패치를 대신 사용합니다"
 
 #: crates/greycard-ui/src/panel/deliver.rs
 msgid "developing... the fill model is at work on {name}, {at} of {of}"
@@ -7867,9 +7908,10 @@ msgstr "현상 중... 하이라이트 보완 처리 중"
 msgid "learned: not on this graphics card"
 msgstr "AI: 이 그래픽 카드에서 사용 불가"
 
+# draft
 #: crates/greycard-ui/src/panel/deliver.rs
 msgid "learned: failed to run"
-msgstr ""
+msgstr "AI: 실행하지 못했습니다"
 
 #: crates/greycard-ui/src/panel/deliver.rs
 msgid "{bits}-bit {kind} read as {space}; already rendered"
@@ -7884,10 +7926,10 @@ msgstr "이미지"
 msgid "the engine's denoise until the model is fetched"
 msgstr "모델을 받을 때까지 엔진의 노이즈 제거"
 
+# draft
 #: crates/greycard-ui/src/panel/deliver.rs
-#, fuzzy
 msgid "learned denoise failed"
-msgstr "이 그래픽 카드에서는 AI 노이즈 제거를 사용할 수 없습니다"
+msgstr "AI 노이즈 제거에 실패했습니다"
 
 #: crates/greycard-ui/src/panel/deliver.rs
 msgid "no denoise: {why}"
@@ -7902,26 +7944,28 @@ msgstr[0] "채우기 모델을 받을 때까지 {names}은(는) 그대로입니�
 msgid "{name} left as it was: the remove needs a GPU"
 msgstr "{name}은(는) 그대로입니다: 제거에는 GPU가 필요합니다"
 
+# draft
 #: crates/greycard-ui/src/panel/deliver.rs
 #: crates/greycard-ui/src/panel/lens_blur.rs
 msgid "Lens blur needs the Depth model"
-msgstr ""
+msgstr "렌즈 흐림에는 깊이 모델이 필요합니다"
 
+# draft
 #. Why is the log's.
 #: crates/greycard-ui/src/panel/deliver.rs
-#, fuzzy
 msgid "{name} left as it was: the fill model failed"
-msgstr "{name}은(는) 그대로입니다: 채우기 모델 실패({why})"
+msgstr "{name}은(는) 그대로입니다: 채우기 모델이 실패했습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/deliver.rs
 #: crates/greycard-ui/src/panel/lens_blur.rs
 msgid "Making the depth map..."
-msgstr ""
+msgstr "깊이 맵 만드는 중..."
 
+# draft
 #: crates/greycard-ui/src/panel/deliver.rs
-#, fuzzy
 msgid "failed: {message}; {why}"
-msgstr "실패: {message}"
+msgstr "실패: {message}; {why}"
 
 #: crates/greycard-ui/src/panel/deliver.rs
 msgid "{name} found on {provider} in {seconds} s"
@@ -8114,61 +8158,69 @@ msgstr "RAW를 읽을 때"
 msgid "Global"
 msgstr "전체"
 
+# draft
 #: crates/greycard-ui/src/panel/edit_in.rs crates/greycard-ui/src/rows.rs
-#, fuzzy
 msgid "not sent"
 msgid_plural "not sent"
-msgstr[0] " — 선택 안 됨"
+msgstr[0] "보내지 않음"
 
+# draft
 #: crates/greycard-ui/src/panel/edit_in.rs
 msgid "not sent: {app} takes a camera raw"
-msgstr ""
+msgstr "보내지 않았습니다: {app}은(는) 카메라 RAW를 받습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/edit_in.rs
-#, fuzzy
 msgid "{app} would not start"
-msgstr ", {failed}장은 기록할 수 없음"
+msgstr "{app}을(를) 시작할 수 없습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/edit_in.rs
-#, fuzzy
 msgid "{n} raw sent to {app}"
 msgid_plural "{n} raws sent to {app}"
-msgstr[0] "{label}에 없는 사진 {n}장"
+msgstr[0] "RAW {n}장을 {app}(으)로 보냈습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/edit_in.rs
 msgid "{n} raw sent to {app}; it would not start for the rest"
 msgid_plural "{n} raws sent to {app}; it would not start for the rest"
 msgstr[0] ""
+"RAW {n}장을 {app}(으)로 보냈습니다. 나머지는 앱을 시작할 수 없었습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/edit_in.rs
 msgid "{app} output not watched: too many raws"
-msgstr ""
+msgstr "{app}의 출력을 감시하지 않습니다: RAW가 너무 많습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/edit_in.rs
 msgid "{app} output not watched: too many folders"
-msgstr ""
+msgstr "{app}의 출력을 감시하지 않습니다: 폴더가 너무 많습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/edit_in.rs
-#, fuzzy
 msgid "{file} back from {app}"
-msgstr "{}({}에서)"
+msgstr "{app}에서 {file}이(가) 돌아왔습니다"
 
+# draft
 #. Export menu: JPEG with 2048 px long edge
 #: crates/greycard-ui/src/panel/export_menu.rs
-#, fuzzy
 msgid "Small JPEG"
-msgstr "카메라 JPEG"
+msgstr "작은 JPEG"
 
+# draft
 #. Export menu: JPEG at original size
 #: crates/greycard-ui/src/panel/export_menu.rs
 msgid "Full-size JPEG"
-msgstr ""
+msgstr "전체 크기 JPEG"
 
+# draft
 #. A profile file the export cannot use
 #: crates/greycard-ui/src/panel/export_profiles.rs
 #: crates/greycard-ui/src/panel/export_profiles/tests.rs
 msgid "not loaded: {file} is not a profile an export can use"
 msgstr ""
+"불러오지 않았습니다: {file}은(는) 내보내기에 사용할 수 있는 프로필이 아닙니다"
 
 #: crates/greycard-ui/src/panel/export_queue.rs
 msgid "; {n} frame not there, left queued"
@@ -8253,44 +8305,46 @@ msgstr "대기열이 실행 중입니다. 먼저 중지하십시오"
 msgid "export queue cleared ({sets})"
 msgstr "내보내기 대기열을 비웠습니다({sets})"
 
+# draft
 #. Film tab: a heading in the film stock menu over the color negative films
 #: crates/greycard-ui/src/panel/film.rs
 #: crates/greycard-ui/src/panel/film/tests.rs
-#, fuzzy
-#| msgid "COLOR GRADING"
 msgid "COLOR NEGATIVE"
-msgstr "컬러 그레이딩"
+msgstr "컬러 네거티브"
 
+# draft
 #. Film tab: a heading in the film stock menu over the slide films
 #: crates/greycard-ui/src/panel/film.rs
 #: crates/greycard-ui/src/panel/film/tests.rs
 msgid "SLIDE"
-msgstr ""
+msgstr "슬라이드"
 
+# draft
 #. Film tab: a heading in the paper menu over the color papers
 #: crates/greycard-ui/src/panel/film.rs
 msgid "PAPER"
-msgstr ""
+msgstr "인화지"
 
+# draft
 #. Film tab: a heading in the paper menu over the color print films
 #: crates/greycard-ui/src/panel/film.rs
 msgid "PRINT FILM"
-msgstr ""
+msgstr "프린트 필름"
 
+# draft
 #. Film tab: a heading in the film stock and paper menus over the black and white stocks
 #: crates/greycard-ui/src/panel/film.rs
-#, fuzzy
-#| msgid "BLACK & WHITE"
 msgid "BLACK AND WHITE"
 msgstr "흑백"
 
+# draft
 #. Settings, Models: the film data's licenses. The first is
 #. the film and paper profiles' own; the second is the
 #. license of the repository the other files sit in, which
 #. state none of their own
 #: crates/greycard-ui/src/panel/film_data.rs
 msgid "Profiles {profiles}; the rest under the repository's {rest}"
-msgstr ""
+msgstr "프로필은 {profiles}, 나머지는 저장소의 {rest}에 따릅니다"
 
 #. Models list: a model's state
 #: crates/greycard-ui/src/panel/film_data.rs
@@ -8310,256 +8364,280 @@ msgstr "저장됨"
 msgid "failed: {why}"
 msgstr "실패: {why}"
 
+# draft
 #. Settings, Models: what the film data is, and the site it
 #. comes from
 #: crates/greycard-ui/src/panel/film_data.rs
 msgid "Film and paper stocks for the Film section, from {host}"
-msgstr ""
+msgstr "필름 섹션에서 쓰는 필름 및 인화지, {host}에서 제공"
 
+# draft
 #: crates/greycard-ui/src/panel/film_data.rs
 msgid "Film and paper stocks, from {host}"
-msgstr ""
+msgstr "필름 및 인화지, {host}에서 제공"
 
+# draft
 #. Jobs list: a model or runtime's download, by its name
 #: crates/greycard-ui/src/panel/film_data.rs
 #: crates/greycard-ui/src/panel/models.rs
-#, fuzzy
 msgid "Download {}"
-msgstr "다운로드"
+msgstr "{} 다운로드"
 
+# draft
 #. Jobs list: a download that is done, by the model's name
 #: crates/greycard-ui/src/panel/film_data.rs
 #: crates/greycard-ui/src/panel/models.rs
-#, fuzzy
 msgid "{} downloaded"
-msgstr "다운로드 안 됨"
+msgstr "{} 다운로드 완료"
 
+# draft
 #. Jobs list: a download that failed: the model's name, and why
 #: crates/greycard-ui/src/panel/film_data.rs
 #: crates/greycard-ui/src/panel/models.rs
-#, fuzzy
 msgid "{} did not download: {}"
-msgstr "다운로드 안 됨"
+msgstr "{}을(를) 다운로드하지 못했습니다: {}"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_columns.rs
-#, fuzzy
 msgid "January"
-msgstr "수동"
+msgstr "1월"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_columns.rs
 msgid "February"
-msgstr ""
+msgstr "2월"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_columns.rs
 msgid "March"
-msgstr ""
+msgstr "3월"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_columns.rs
 msgid "April"
-msgstr ""
+msgstr "4월"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_columns.rs
-#, fuzzy
 msgid "May"
-msgstr "촬영일"
+msgstr "5월"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_columns.rs
 msgid "June"
-msgstr ""
+msgstr "6월"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_columns.rs
 msgid "July"
-msgstr ""
+msgstr "7월"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_columns.rs
 msgid "August"
-msgstr ""
+msgstr "8월"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_columns.rs
 msgid "September"
-msgstr ""
+msgstr "9월"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_columns.rs
 msgid "October"
-msgstr ""
+msgstr "10월"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_columns.rs
 msgid "November"
-msgstr ""
+msgstr "11월"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_columns.rs
 msgid "December"
-msgstr ""
+msgstr "12월"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_columns.rs
 msgid "Monday"
-msgstr ""
+msgstr "월요일"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_columns.rs
 msgid "Tuesday"
-msgstr ""
+msgstr "화요일"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_columns.rs
 msgid "Wednesday"
-msgstr ""
+msgstr "수요일"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_columns.rs
 msgid "Thursday"
-msgstr ""
+msgstr "목요일"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_columns.rs
 msgid "Friday"
-msgstr ""
+msgstr "금요일"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_columns.rs
-#, fuzzy
 msgid "Saturday"
-msgstr "채도"
+msgstr "토요일"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_columns.rs
 msgid "Sunday"
-msgstr ""
+msgstr "일요일"
 
+# draft
 #. The Date column's day row: the day of the month, and its weekday
 #: crates/greycard-ui/src/panel/filter_columns.rs
 msgid "{day} · {weekday}"
-msgstr ""
+msgstr "{day}일 · {weekday}"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_presets.rs
 #: crates/greycard-ui/src/panel/filter_presets/tests.rs
-#, fuzzy
 msgid "No filter"
-msgstr "필터"
+msgstr "필터 없음"
 
+# draft
 #. The saved filters' dropdown: a filter set that no saved one is
 #: crates/greycard-ui/src/panel/filter_presets.rs
 #: crates/greycard-ui/src/panel/filter_presets/tests.rs
-#, fuzzy
 msgid "Custom filter"
-msgstr "사용자 지정"
+msgstr "사용자 지정 필터"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_presets.rs
-#, fuzzy
 msgid "Save as smart collection..."
-msgstr "필터를 스마트 컬렉션으로 저장"
+msgstr "스마트 컬렉션으로 저장..."
 
+# draft
 #: crates/greycard-ui/src/panel/filter_presets.rs
-#, fuzzy
 msgid "Delete {}..."
-msgstr "삭제..."
+msgstr "{} 삭제..."
 
+# draft
 #: crates/greycard-ui/src/panel/filter_presets.rs
-#, fuzzy
 msgid "filter saved as {name}"
 msgstr "필터를 {name}(으)로 저장했습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/filter_presets.rs
-#, fuzzy
 msgid "deleted the saved filter {name}"
-msgstr "버전 '{name}'을(를) 삭제했습니다"
+msgstr "저장된 필터 {name}을(를) 삭제했습니다"
 
+# draft
 #. Geotag from GPX menu: a distance along the ground, in meters
 #: crates/greycard-ui/src/panel/geotag.rs
 msgid "{meters} m"
-msgstr ""
+msgstr "{meters} m"
 
+# draft
 #. Geotag from GPX menu: a distance along the ground, in
 #. kilometers to a tenth
 #: crates/greycard-ui/src/panel/geotag.rs
 msgid "{km} km"
-msgstr ""
+msgstr "{km} km"
 
+# draft
 #. Camera time zone list: the first entry, the zone this machine's
 #. clock is set to, its summer time on each frame's own date
 #: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-#| msgid "checking this machine..."
 msgid "Same as this machine"
-msgstr "이 컴퓨터 확인 중..."
+msgstr "이 컴퓨터와 같음"
 
+# draft
 #. Geotag from GPX menu: a time in whole minutes, in the Match within
 #. list and in a frame's line
 #: crates/greycard-ui/src/panel/geotag.rs
 msgid "{minutes} min"
-msgstr ""
+msgstr "{minutes}분"
 
+# draft
 #. Geotag from GPX menu: a frame's line, how far in time it was
 #. taken from the track's nearest point
 #: crates/greycard-ui/src/panel/geotag.rs
 msgid "{seconds} s from the nearest point"
-msgstr ""
+msgstr "가장 가까운 지점과 {seconds}초 차이"
 
+# draft
 #. Geotag from GPX menu: a frame's line, how far in time it was
 #. taken from the track's nearest point, in minutes
 #: crates/greycard-ui/src/panel/geotag.rs
 msgid "{minutes} min from the nearest point"
-msgstr ""
+msgstr "가장 가까운 지점과 {minutes}분 차이"
 
+# draft
 #. Geotag from GPX menu: its title over one frame, by name
 #: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-#| msgid "Remove {n} frame from {}"
-#| msgid_plural "Remove {n} frames from {}"
 msgid "Geotag {name} from GPX"
-msgstr "{}에서 사진 {n}장 제거"
+msgstr "GPX로 {name}에 지오태그 지정"
 
+# draft
 #. Geotag from GPX menu: its title over several frames
 #: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-#| msgid "Remove {n} frame from {}"
-#| msgid_plural "Remove {n} frames from {}"
 msgid "Geotag {n} frame from GPX"
 msgid_plural "Geotag {n} frames from GPX"
-msgstr[0] "{}에서 사진 {n}장 제거"
+msgstr[0] "GPX로 사진 {n}장에 지오태그 지정"
 
+# draft
 #. Geotag from GPX menu: why Geotag is off, in red under the fields
 #: crates/greycard-ui/src/panel/geotag.rs
 msgid "Choose a GPX track to match the frames to."
-msgstr ""
+msgstr "사진과 맞춰 볼 GPX 트랙을 선택하십시오."
 
 #: crates/greycard-ui/src/panel/geotag.rs
 #: crates/greycard-ui/src/panel/time_shift.rs
 msgid "Type the difference as +1:00:00 or -0:05:00, or as 1h, 5m, -30s"
 msgstr "차이를 +1:00:00, -0:05:00 또는 1h, 5m, -30s 형식으로 입력하십시오"
 
+# draft
 #. Geotag from GPX menu: the summary's first line, how many of
 #. the frames chosen fall on the track
 #: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
 msgid "{n} of {m} frames matches."
 msgid_plural "{n} of {m} frames match."
-msgstr[0] "{name}을(를) 사진 {n}장에 적용"
+msgstr[0] "사진 {m}장 중 {n}장이 일치합니다."
 
+# draft
 #. Geotag from GPX menu: the summary's first line, after
 #. the count above: the frames no point of the track is
 #. near enough to
 #: crates/greycard-ui/src/panel/geotag.rs
 msgid "{n} is outside the track and stays as it is."
 msgid_plural "{n} are outside the track and stay as they are."
-msgstr[0] ""
+msgstr[0] "{n}장은 트랙 범위를 벗어나 그대로 둡니다."
 
+# draft
 #. Geotag from GPX menu: a summary line; of the frames
 #. that match, those that have a position and keep it
 #: crates/greycard-ui/src/panel/geotag.rs
 msgid "{n} of them has a position already and keeps it."
 msgid_plural "{n} of them have positions already and keep them."
-msgstr[0] ""
+msgstr[0] "그중 {n}장은 이미 위치가 있어 그대로 유지합니다."
 
+# draft
 #. Geotag from GPX menu: a summary line; of the frames
 #. that match, those whose position the track's replaces
 #: crates/greycard-ui/src/panel/geotag.rs
 msgid "{n} of them has a position already, which will be replaced."
 msgid_plural "{n} of them have positions already, which will be replaced."
-msgstr[0] ""
+msgstr[0] "그중 {n}장은 이미 위치가 있으며, 이 위치는 바뀝니다."
 
+# draft
 #. Geotag from GPX menu: a summary line, the frames whose
 #. lines were clicked to leave them out
 #: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
 msgid "{n} frame left out by hand stays as it is."
 msgid_plural "{n} frames left out by hand stay as they are."
-msgstr[0] "사진 {n}장을 {stacks}에서 뺐습니다"
+msgstr[0] "직접 제외한 사진 {n}장은 그대로 둡니다."
 
+# draft
 #. Geotag from GPX menu: a summary line, the positions the
 #. track's would move further than a distance ({d}, as
 #. "50 m"); their frames' lines turn red
@@ -8568,116 +8646,120 @@ msgid "{n} replaced position moves more than {d}; its line is in red."
 msgid_plural ""
 "{n} replaced positions move more than {d}; their lines are in red."
 msgstr[0] ""
+"바뀌는 위치 {n}개가 {d} 넘게 이동합니다. 해당 줄은 빨간색으로 표시됩니다."
 
+# draft
 #. Geotag from GPX menu: a frame's line; {gap} is the time
 #. from the nearest point, {d} a distance
 #: crates/greycard-ui/src/panel/geotag.rs
 msgid "{gap}; moves its position {d}"
-msgstr ""
+msgstr "{gap}; 위치가 {d} 이동함"
 
+# draft
 #. Geotag from GPX menu: a frame's line; {gap} is the time
 #. from the nearest point
 #: crates/greycard-ui/src/panel/geotag.rs
 msgid "{gap}; replaces its position"
-msgstr ""
+msgstr "{gap}; 위치를 바꿈"
 
+# draft
 #. Geotag from GPX menu: a frame's line, a frame that keeps
 #. the position it has, a distance ({d}) from the track's
 #: crates/greycard-ui/src/panel/geotag.rs
 msgid "keeps its position, {d} from the track's"
-msgstr ""
+msgstr "기존 위치 유지, 트랙의 위치와 {d} 차이"
 
+# draft
 #. Geotag from GPX menu: a frame's line, a frame that keeps
 #. the position it has
 #: crates/greycard-ui/src/panel/geotag.rs
 msgid "keeps its position"
-msgstr ""
+msgstr "기존 위치 유지"
 
+# draft
 #. Geotag from GPX menu: a frame's line, a frame left out by
 #. a click on its line
 #: crates/greycard-ui/src/panel/geotag.rs
 msgid "left out; click to put back"
-msgstr ""
+msgstr "제외됨; 클릭하여 다시 포함"
 
+# draft
 #. Geotag from GPX menu: a frame's line; {t} is the Match
 #. within time, as "5 min"
 #: crates/greycard-ui/src/panel/geotag.rs
 msgid "no point within {t}"
-msgstr ""
+msgstr "{t} 이내에 지점 없음"
 
+# draft
 #. Geotag from GPX menu: a frame's line, a frame whose camera
 #. wrote no time it was taken
 #: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-#| msgid "capture time"
 msgid "no capture time"
-msgstr "촬영 시간"
+msgstr "촬영 시간 없음"
 
+# draft
 #. The file chooser's title, from the Geotag from GPX menu
 #: crates/greycard-ui/src/panel/geotag.rs
 msgid "Choose GPX tracks"
-msgstr ""
+msgstr "GPX 트랙 선택"
 
+# draft
 #. The file chooser's filter name for GPX files
 #: crates/greycard-ui/src/panel/geotag.rs
 msgid "GPX tracks"
-msgstr ""
+msgstr "GPX 트랙"
 
+# draft
 #. Geotag from GPX menu: the line beside Choose files...,
 #. a GPX file that could not be read
 #: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-#| msgid "The sidecars couldn't be moved; see the log."
 msgid "{name} could not be read; see the log"
-msgstr "사이드카를 이동할 수 없습니다. 로그를 확인하십시오."
+msgstr "{name}을(를) 읽을 수 없습니다. 로그를 참조하십시오"
 
+# draft
 #. Geotag from GPX menu: the line beside Choose files...; the
 #. GPX files read, by name, their points, and the time they
 #. span ({span})
 #: crates/greycard-ui/src/panel/geotag.rs
 msgid "{names} · {n} point · {span}"
 msgid_plural "{names} · {n} points · {span}"
-msgstr[0] ""
+msgstr[0] "{names} · 지점 {n}개 · {span}"
 
+# draft
 #. Geotag from GPX menu: the time a GPX track spans; {from} is a date
 #. and time, {to} a time, or a date and time on another day
 #: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-#| msgid "; {} to {t}"
 msgid "{from} to {to} UTC"
-msgstr "; {}: 새 시간 {t}"
+msgstr "{from}~{to} UTC"
 
+# draft
 #. Status line, after a geotag: the frames given a position
 #: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-#| msgid "imported {n} frame"
-#| msgid_plural "imported {n} frames"
 msgid "geotagged {n} frame"
 msgid_plural "geotagged {n} frames"
-msgstr[0] "사진 {n}장 가져오기 완료"
+msgstr[0] "사진 {n}장에 지오태그를 지정했습니다"
 
+# draft
 #. Status line, after a geotag, glued after the count: of the
 #. frames geotagged, those whose position was replaced
 #: crates/greycard-ui/src/panel/geotag.rs
 msgid "; {n} had a position, now replaced"
 msgid_plural "; {n} had positions, now replaced"
-msgstr[0] ""
+msgstr[0] "; {n}장은 기존 위치를 바꿨습니다"
 
+# draft
 #. Status line, after a geotag, glued after the count: the
 #. frames on the track that kept the position they had
 #: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-#| msgid "; {n} kept its own person"
-#| msgid_plural "; {n} kept its own person"
 msgid "; {n} kept the position it had"
 msgid_plural "; {n} kept the positions they had"
-msgstr[0] "; {n}장은 원래 사람을 유지했습니다"
+msgstr[0] "; {n}장은 기존 위치를 유지했습니다"
 
+# draft
 #. History: the raw handed to another app by Edit in
 #: crates/greycard-ui/src/panel/history.rs
-#, fuzzy
 msgid "Sent to {app}"
-msgstr " (대상: {})"
+msgstr "{app}(으)로 보냄"
 
 #. History: the first step kept once earlier ones were dropped
 #: crates/greycard-ui/src/panel/history.rs
@@ -8719,13 +8801,12 @@ msgid ""
 msgstr ""
 "{file}, {when}에 내보냄{preset}; 클릭하면 내보낼 때의 상태로 돌아갑니다"
 
+# draft
 #: crates/greycard-ui/src/panel/history.rs
-#, fuzzy
 msgid ""
 "the raw, sent to {app} {when}; click to go back to the state it was sent "
 "under"
-msgstr ""
-"{file}, {when}에 내보냄{preset}; 클릭하면 내보낼 때의 상태로 돌아갑니다"
+msgstr "RAW, {when}에 {app}(으)로 보냄; 클릭하면 보낼 때의 상태로 돌아갑니다"
 
 #: crates/greycard-ui/src/panel/history.rs
 msgid "the current state: {name}"
@@ -8747,53 +8828,54 @@ msgstr "{name}을(를) 복원했습니다"
 msgid "{name} is the current state"
 msgstr "{name}이(가) 현재 상태입니다"
 
+# draft
 #: crates/greycard-ui/src/panel/import.rs
-#, fuzzy
 msgctxt "count"
 msgid "File"
 msgid_plural "Files"
 msgstr[0] "파일"
 
+# draft
 #. Import sheet: under the count of files that stay on the card
 #: crates/greycard-ui/src/panel/import.rs
-#, fuzzy
 msgid "Left on the card"
-msgstr "카드와 대조 검증"
+msgstr "카드에 남음"
 
 #: crates/greycard-ui/src/panel/import.rs
 msgid "no frames here the editor opens"
 msgstr "이곳에는 열 수 있는 사진이 없습니다"
 
+# draft
 #. Import sheet: Raws only chosen on a card with none
 #: crates/greycard-ui/src/panel/import.rs
-#, fuzzy
 msgid "no raws here"
-msgstr "{n}장은 이미 있음"
+msgstr "여기에 RAW가 없습니다"
 
+# draft
 #. Import sheet: while the frames' capture days are read, which can move a frame to another day
 #: crates/greycard-ui/src/panel/import.rs
 msgid "reading the capture days; the counts are checked when import starts"
-msgstr ""
+msgstr "촬영 날짜를 읽는 중입니다. 수는 가져오기를 시작할 때 다시 확인합니다"
 
+# draft
 #: crates/greycard-ui/src/panel/import.rs
-#, fuzzy
 msgctxt "count"
 msgid "Subfolder"
 msgid_plural "Subfolders"
 msgstr[0] "하위 폴더"
 
+# draft
 #: crates/greycard-ui/src/panel/import.rs
-#, fuzzy
 msgid "{n} folder could not be read"
 msgid_plural "{n} folders could not be read"
-msgstr[0] "; 폴더 {n}개를 읽을 수 없습니다"
+msgstr[0] "폴더 {n}개를 읽을 수 없습니다"
 
+# draft
 #. Import sheet: a day the card's frames were taken on, and how many
 #: crates/greycard-ui/src/panel/import.rs
-#, fuzzy
 msgid "{day}, {n} frame"
 msgid_plural "{day}, {n} frames"
-msgstr[0] "{name}: 사진 {n}장"
+msgstr[0] "{day}, 사진 {n}장"
 
 #: crates/greycard-ui/src/panel/import.rs
 msgid "{} becomes {}"
@@ -8803,9 +8885,10 @@ msgstr "{}은(는) {}(으)로 바뀝니다"
 msgid "Not a pattern: {e}"
 msgstr "패턴이 아닙니다: {e}"
 
+# draft
 #: crates/greycard-ui/src/panel/import.rs
 msgid "The total is checked when import starts."
-msgstr ""
+msgstr "합계는 가져오기를 시작할 때 확인합니다."
 
 #: crates/greycard-ui/src/panel/import.rs
 msgid "Destination missing; is the drive connected?"
@@ -8876,11 +8959,10 @@ msgstr "진행 중인 다운로드가 끝나면 풍경을 찾습니다"
 msgid "without the Sky model no landscape can be found"
 msgstr "하늘 모델 없이는 풍경을 찾을 수 없습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/landscape.rs
-#, fuzzy
-#| msgid "finding the landscape"
 msgid "finding the landscape..."
-msgstr "풍경 찾는 중"
+msgstr "풍경 찾는 중..."
 
 #: crates/greycard-ui/src/panel/landscape.rs
 msgid "Landscape: {e}"
@@ -8891,36 +8973,31 @@ msgid "{n} shape found on {provider} in {seconds} s"
 msgid_plural "{n} shapes found on {provider} in {seconds} s"
 msgstr[0] "{provider}에서 모양 {n}개 찾음({seconds}초)"
 
+# draft
 #: crates/greycard-ui/src/panel/landscape.rs
 #: crates/greycard-ui/src/panel/mask.rs
-#, fuzzy
-#| msgid "finding the sky"
 msgid "finding the sky..."
-msgstr "하늘 찾는 중"
+msgstr "하늘 찾는 중..."
 
+# draft
 #: crates/greycard-ui/src/panel/landscape.rs
-#, fuzzy
-#| msgid "finding the water"
 msgid "finding the water..."
-msgstr "물 찾는 중"
+msgstr "물 찾는 중..."
 
+# draft
 #: crates/greycard-ui/src/panel/landscape.rs
-#, fuzzy
-#| msgid "finding the foliage"
 msgid "finding the foliage..."
-msgstr "초목 찾는 중"
+msgstr "초목 찾는 중..."
 
+# draft
 #: crates/greycard-ui/src/panel/landscape.rs
-#, fuzzy
-#| msgid "finding the mountain"
 msgid "finding the mountain..."
-msgstr "산 찾는 중"
+msgstr "산 찾는 중..."
 
+# draft
 #: crates/greycard-ui/src/panel/landscape.rs
-#, fuzzy
-#| msgid "finding the building"
 msgid "finding the building..."
-msgstr "건물 찾는 중"
+msgstr "건물 찾는 중..."
 
 #: crates/greycard-ui/src/panel/lightroom.rs
 #: crates/greycard-ui/src/panel/rawtherapee.rs
@@ -8947,43 +9024,45 @@ msgstr "카탈로그 읽는 중..."
 msgid "the import failed: {}"
 msgstr "가져오기 실패: {}"
 
+# draft
 #: crates/greycard-ui/src/panel/lightroom.rs
-#, fuzzy
 msgid "There is nothing to import: this catalog lists no folders."
-msgstr "가져올 라이브러리가 없습니다: 이 설치에는 데이터 폴더가 없습니다."
+msgstr "가져올 것이 없습니다: 이 카탈로그에는 폴더가 없습니다."
 
 #: crates/greycard-ui/src/panel/lightroom.rs
 msgid "{} at {at}"
 msgstr "{}({at})"
 
+# draft
 #. Lightroom import sheet: under the count of the catalog's frames not found on disk
 #: crates/greycard-ui/src/panel/lightroom.rs
 msgid "Missing"
-msgstr ""
+msgstr "찾을 수 없음"
 
+# draft
 #. Lightroom import sheet: under the count of frames that carry edits
 #: crates/greycard-ui/src/panel/lightroom.rs
-#, fuzzy
 msgid "With edits"
-msgstr "필터 막대 표시"
+msgstr "편집 있음"
 
+# draft
 #: crates/greycard-ui/src/panel/lightroom.rs
-#, fuzzy
 msgid "Collection"
 msgid_plural "Collections"
 msgstr[0] "컬렉션"
 
+# draft
 #: crates/greycard-ui/src/panel/lightroom.rs
-#, fuzzy
 msgid "Stack"
 msgid_plural "Stacks"
-msgstr[0] "스택 해제"
+msgstr[0] "스택"
 
+# draft
 #: crates/greycard-ui/src/panel/lightroom.rs
 msgctxt "count"
 msgid "Version"
 msgid_plural "Versions"
-msgstr[0] ""
+msgstr[0] "버전"
 
 #: crates/greycard-ui/src/panel/lightroom.rs
 #: crates/greycard-ui/src/panel/rawtherapee.rs
@@ -9041,162 +9120,183 @@ msgstr "Lightroom 카탈로그"
 msgid "Where the catalog's folder is now"
 msgstr "카탈로그 폴더의 현재 위치"
 
+# draft
 #. Sheet title: making the local previews of a folder, by its name
 #: crates/greycard-ui/src/panel/local_previews.rs
-#, fuzzy
 msgid "Make local previews of {name}"
-msgstr "로컬 미리 보기, {w} × {h}"
+msgstr "{name}의 로컬 미리 보기 만들기"
 
+# draft
 #: crates/greycard-ui/src/panel/local_previews.rs
-#, fuzzy
 msgid "Counting the frames..."
-msgstr "사이드카 이동 중..."
+msgstr "사진을 세는 중..."
 
+# draft
 #. Sheet figure: the frames whose local preview is kept already
 #: crates/greycard-ui/src/panel/local_previews.rs
-#, fuzzy
 msgid "Kept already"
-msgstr " ({}개는 이미 없음)"
+msgstr "이미 보관됨"
 
+# draft
 #. Sheet figure: the previews a run would make
 #: crates/greycard-ui/src/panel/local_previews.rs
 msgid "To make"
-msgstr ""
+msgstr "만들 항목"
 
+# draft
 #: crates/greycard-ui/src/panel/local_previews.rs
 msgid "The folder can no longer be read. Is the share still there?"
-msgstr ""
+msgstr "폴더를 더 이상 읽을 수 없습니다. 공유 폴더가 아직 연결되어 있습니까?"
 
+# draft
 #. Sheet: the count under way, by frames looked at
 #: crates/greycard-ui/src/panel/local_previews.rs
-#, fuzzy
 msgid "Counting... {done} of {total}"
-msgstr "{total}장 중 {}번째 가져오는 중: {name}"
+msgstr "세는 중... {total}장 중 {done}장"
 
+# draft
 #: crates/greycard-ui/src/panel/local_previews.rs
 msgid "There are no frames here."
-msgstr ""
+msgstr "이곳에는 사진이 없습니다."
 
+# draft
 #: crates/greycard-ui/src/panel/local_previews.rs
 msgid "Every frame here has its local preview already."
-msgstr ""
+msgstr "이곳의 모든 사진에 이미 로컬 미리 보기가 있습니다."
 
+# draft
 #: crates/greycard-ui/src/panel/local_previews.rs
 msgid "Every preview is kept; {n} frame is owed its thumbnails, made from it."
 msgid_plural ""
 "Every preview is kept; {n} frames are owed their thumbnails, made from them."
 msgstr[0] ""
+"미리 보기는 모두 보관되어 있습니다. 사진 {n}장은 미리 보기로 축소판을 만들어"
+"야 합니다."
 
+# draft
 #: crates/greycard-ui/src/panel/local_previews.rs
 msgid ""
 "The cache is still being counted after the start, so the room left is not "
 "known yet; the run waits for the count."
 msgstr ""
+"시작 후 아직 캐시를 세는 중이라 남은 공간을 알 수 없습니다. 셈이 끝날 때까지 "
+"작업이 대기합니다."
 
+# draft
 #: crates/greycard-ui/src/panel/local_previews.rs
 msgid "The previews' cache is full, or off in Settings: nothing would be kept."
 msgstr ""
+"미리 보기 캐시가 가득 찼거나 설정에서 꺼져 있습니다: 아무것도 보관되지 않습니"
+"다."
 
+# draft
 #: crates/greycard-ui/src/panel/local_previews.rs
 msgid ""
 "The previews' cache has room for {fits} of them ({room} left); the run stops "
 "when it is full."
 msgstr ""
+"미리 보기 캐시에는 이 중 {fits}장이 들어갑니다({room} 남음). 가득 차면 작업"
+"을 중지합니다."
 
+# draft
 #: crates/greycard-ui/src/panel/local_previews.rs
 msgid "They fit the room left in the previews' cache ({room})."
-msgstr ""
+msgstr "미리 보기 캐시의 남은 공간({room})에 모두 들어갑니다."
 
+# draft
 #: crates/greycard-ui/src/panel/local_previews.rs
 msgid "{n} frame is under no root that is there now, and gets none."
 msgid_plural "{n} frames are under no root that is there now, and get none."
 msgstr[0] ""
+"사진 {n}장은 현재 연결된 루트 폴더에 속하지 않아 미리 보기를 만들지 않습니다."
 
+# draft
 #. Sheet button: make the previews counted, by how many
 #: crates/greycard-ui/src/panel/local_previews.rs
-#, fuzzy
 msgid "Make {n} preview"
 msgid_plural "Make {n} previews"
-msgstr[0] "카메라 미리 보기"
+msgstr[0] "미리 보기 {n}장 만들기"
 
+# draft
 #. Sheet button: make the thumbnails owed from the previews kept
 #: crates/greycard-ui/src/panel/local_previews.rs
 msgid "Make the thumbnails"
-msgstr ""
+msgstr "축소판 만들기"
 
+# draft
 #: crates/greycard-ui/src/panel/local_previews.rs
 msgid "Local previews are being made already; stop that run first."
-msgstr ""
+msgstr "이미 로컬 미리 보기를 만드는 중입니다. 먼저 그 작업을 중지하십시오."
 
+# draft
 #. Jobs list: making the local previews of a folder, by its name
 #: crates/greycard-ui/src/panel/local_previews.rs
-#, fuzzy
 msgid "Local previews of {name}"
-msgstr "카메라 미리 보기"
+msgstr "{name}의 로컬 미리 보기"
 
+# draft
 #: crates/greycard-ui/src/panel/local_previews.rs
-#, fuzzy
 msgid "stopped: the folder does not answer"
-msgstr "없음: 아래 폴더"
+msgstr "중지됨: 폴더가 응답하지 않습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/local_previews.rs
 msgid "waiting for the cache to be counted"
-msgstr ""
+msgstr "캐시 집계를 기다리는 중"
 
+# draft
 #. Jobs list: the local previews' run, by frames looked at
 #: crates/greycard-ui/src/panel/local_previews.rs
 msgid "{done} of {total}: {made} made, {kept} kept already"
-msgstr ""
+msgstr "{total}장 중 {done}장: {made}장 만듦, {kept}장은 이미 보관됨"
 
+# draft
 #. Jobs list: a local previews' run ended, by previews made and their size
 #: crates/greycard-ui/src/panel/local_previews.rs
 msgid "{made} made ({size}), {kept} kept already"
-msgstr ""
+msgstr "{made}장 만듦({size}), {kept}장은 이미 보관됨"
 
+# draft
 #: crates/greycard-ui/src/panel/local_previews.rs
-#, fuzzy
 msgid "{n} could not be read"
 msgid_plural "{n} could not be read"
-msgstr[0] "; 폴더 {n}개를 읽을 수 없습니다"
+msgstr[0] "{n}장을 읽을 수 없음"
 
+# draft
 #: crates/greycard-ui/src/panel/local_previews.rs
 msgid "The previews' cache is off in Settings; nothing was made."
-msgstr ""
+msgstr "설정에서 미리 보기 캐시가 꺼져 있습니다. 아무것도 만들지 않았습니다."
 
+# draft
 #. Jobs list: a local previews' run made no more thumbnails,
 #. since more would evict its first ones; its previews went on
 #: crates/greycard-ui/src/panel/local_previews.rs
 msgid "thumbnails stopped: the thumbnails' cache is full"
-msgstr ""
+msgstr "축소판 중지됨: 축소판 캐시가 가득 찼습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/local_previews.rs
-#, fuzzy
 msgid "stopped: the folder can no longer be read"
-msgstr "제외 폴더를 읽을 수 없습니다: {e}"
+msgstr "중지됨: 폴더를 더 이상 읽을 수 없습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/local_previews.rs
 msgid "stopped: the previews' cache is full"
-msgstr ""
+msgstr "중지됨: 미리 보기 캐시가 가득 찼습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/local_previews.rs
 msgid "stopped"
-msgstr ""
+msgstr "중지됨"
 
+# draft
 #: crates/greycard-ui/src/panel/look_remove.rs
 #: crates/greycard-ui/src/panel/look_rename.rs
-#, fuzzy
-#| msgid "No picture {place} uses it."
 msgid "No frame {place} uses it."
-msgstr "{place} 이미지 중 이 룩을 사용하는 이미지가 없습니다."
+msgstr "{place}에 이 룩을 사용하는 사진이 없습니다."
 
+# draft
 #: crates/greycard-ui/src/panel/look_remove.rs
-#, fuzzy
-#| msgid ""
-#| "{n} picture {place} uses it; it will show the look as missing and render "
-#| "without it."
-#| msgid_plural ""
-#| "{n} pictures {place} use it; they will show the look as missing and "
-#| "render without it."
 msgid ""
 "{n} frame {place} uses it; it will show the look as missing and render "
 "without it."
@@ -9204,17 +9304,15 @@ msgid_plural ""
 "{n} frames {place} use it; they will show the look as missing and render "
 "without it."
 msgstr[0] ""
-"{place} 이미지 {n}장이 이 룩을 사용합니다. 해당 이미지에는 룩이 없다고 표시되"
-"고 룩 없이 렌더링됩니다."
+"{place} 사진 {n}장이 이 룩을 사용합니다. 해당 사진에는 룩이 없는 것으로 표시"
+"되고, 룩 없이 렌더링됩니다."
 
+# draft
 #: crates/greycard-ui/src/panel/look_remove.rs
 #: crates/greycard-ui/src/panel/look_rename.rs
-#, fuzzy
-#| msgid "Reading the edits of {n} more picture to count them..."
-#| msgid_plural "Reading the edits of {n} more pictures to count them..."
 msgid "Reading the edits of {n} more frame to count them..."
 msgid_plural "Reading the edits of {n} more frames to count them..."
-msgstr[0] "수를 세기 위해 이미지 {n}장의 편집을 더 읽는 중..."
+msgstr[0] "나머지 사진 {n}장의 편집을 읽어 세는 중..."
 
 #: crates/greycard-ui/src/panel/look_remove.rs
 msgid "The file goes to the system trash, where it can be restored from."
@@ -9244,40 +9342,34 @@ msgstr ""
 "이곳에는 시스템 휴지통이 없으므로 파일이 영구 삭제됩니다. 실행 취소할 수 없습"
 "니다."
 
+# draft
 #: crates/greycard-ui/src/panel/look_remove.rs
 #: crates/greycard-ui/src/panel/look_rename.rs
-#, fuzzy
-#| msgid "a look is still being removed"
 msgid "a look is still being deleted"
-msgstr "룩을 아직 제거하는 중입니다"
+msgstr "룩을 아직 삭제하는 중입니다"
 
+# draft
 #: crates/greycard-ui/src/panel/look_remove.rs
-#, fuzzy
-#| msgid "no look is chosen to remove"
 msgid "no look is chosen to delete"
-msgstr "제거할 룩을 선택하지 않았습니다"
+msgstr "삭제할 룩을 선택하지 않았습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/look_remove.rs
 #: crates/greycard-ui/src/panel/look_rename.rs
-#, fuzzy
-#| msgid "there is no look directory on this machine"
 msgid "there is no look folder on this machine"
-msgstr "이 컴퓨터에는 룩 디렉터리가 없습니다"
+msgstr "이 컴퓨터에 룩 폴더가 없습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/look_remove.rs
-#, fuzzy
-#| msgid "{name} has no file in the look directory to remove"
 msgid "{name} has no file in the look folder to delete"
-msgstr "룩 디렉터리에 제거할 {name} 파일이 없습니다"
+msgstr "룩 폴더에 삭제할 {name} 파일이 없습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/look_remove.rs
-#, fuzzy
-#| msgid "{names} is a link and stays; nothing is removed through one"
-#| msgid_plural "{names} are links and stay; nothing is removed through one"
 msgid "{names} is a link and stays; nothing is deleted through one"
 msgid_plural "{names} are links and stay; nothing is deleted through one"
 msgstr[0] ""
-"{names}은(는) 링크이므로 남습니다. 링크를 통해서는 아무것도 제거하지 않습니다"
+"{names}은(는) 링크이므로 남습니다. 링크를 통해서는 아무것도 삭제하지 않습니다"
 
 #: crates/greycard-ui/src/panel/look_remove.rs
 #: crates/greycard-ui/src/panel/look_rename.rs
@@ -9296,39 +9388,34 @@ msgid "{names} is a link and stays. {note}"
 msgid_plural "{names} are links and stay. {note}"
 msgstr[0] "{names}은(는) 링크이므로 남습니다. {note}"
 
+# draft
 #: crates/greycard-ui/src/panel/look_remove.rs
-#, fuzzy
-#| msgid "Remove {} of {shown}'s {} tables?"
 msgid "Delete {} of {shown}'s {} tables?"
-msgstr "{shown}의 테이블 {1}개 중 {0}개를 제거하시겠습니까?"
+msgstr "{shown}의 테이블 {1}개 중 {0}개를 삭제하시겠습니까?"
 
+# draft
 #: crates/greycard-ui/src/panel/look_remove.rs
-#, fuzzy
-#| msgid ""
-#| "The look stays for pictures through {}, so none of them shows it as "
-#| "missing."
 msgid ""
 "The look stays for frames through {}, so none of them shows it as missing."
 msgstr ""
-"{}을(를) 통해 룩이 이미지에 남으므로, 룩이 없다고 표시되는 이미지는 없습니다."
+"{}을(를) 통해 사진에서 룩을 계속 사용할 수 있으므로, 룩이 없는 것으로 표시되"
+"는 사진은 없습니다."
 
+# draft
 #: crates/greycard-ui/src/panel/look_remove.rs
-#, fuzzy
-#| msgid "Remove the look {shown}?"
 msgid "Delete the look {shown}?"
-msgstr "룩 '{shown}'을(를) 제거하시겠습니까?"
+msgstr "룩 '{shown}'을(를) 삭제하시겠습니까?"
 
+# draft
 #: crates/greycard-ui/src/panel/look_remove.rs
-#, fuzzy
-#| msgid "removing {}..."
 msgid "deleting {}..."
-msgstr "{} 제거 중..."
+msgstr "{} 삭제 중..."
 
+# draft
 #: crates/greycard-ui/src/panel/look_remove.rs
-#, fuzzy
-#| msgid "the removal of {} failed ({why}); {} of {} went before it did"
 msgid "the delete of {} failed ({why}); {} of {} went before it did"
-msgstr "{0} 제거 실패({why}); 실패 전에 {2} 중 {1} 제거됨"
+msgstr ""
+"{0}을(를) 삭제하지 못했습니다({why}). 그 전에 {2} 중 {1}개가 삭제되었습니다"
 
 #: crates/greycard-ui/src/panel/look_remove.rs
 msgid "moved to the trash"
@@ -9338,11 +9425,10 @@ msgstr "휴지통으로 이동함"
 msgid "deleted permanently"
 msgstr "영구 삭제함"
 
+# draft
 #: crates/greycard-ui/src/panel/look_remove.rs
-#, fuzzy
-#| msgid "removed {}: {} {how}"
 msgid "deleted {}: {} {how}"
-msgstr "{}을(를) 제거했습니다: {} {how}"
+msgstr "{} 삭제: {} {how}"
 
 #: crates/greycard-ui/src/panel/look_remove.rs
 msgid "{}: {} of {} {how}"
@@ -9353,11 +9439,10 @@ msgid "; the trash refused {}: {}; ask again to delete permanently"
 msgstr ""
 "; 휴지통이 {}을(를) 거부했습니다: {}; 영구 삭제하려면 다시 실행하십시오"
 
+# draft
 #: crates/greycard-ui/src/panel/look_remove.rs
-#, fuzzy
-#| msgid "; {} not removed: {why}"
 msgid "; {} not deleted: {why}"
-msgstr "; {}은(는) 제거되지 않았습니다: {why}"
+msgstr "; {}은(는) 삭제하지 못했습니다: {why}"
 
 #: crates/greycard-ui/src/panel/look_remove.rs
 #: crates/greycard-ui/src/panel/look_rename.rs
@@ -9382,17 +9467,15 @@ msgstr "'{name}'이(가) 이미 룩 폴더에 있습니다."
 msgid "a look is still being renamed"
 msgstr "룩 이름을 아직 바꾸는 중입니다"
 
+# draft
 #: crates/greycard-ui/src/panel/look_rename.rs
-#, fuzzy
-#| msgid "pictures are being deleted; rename the look when that is done"
 msgid "frames are being deleted; rename the look when that is done"
-msgstr "이미지를 삭제하는 중입니다. 완료된 후 룩 이름을 바꾸십시오"
+msgstr "사진을 삭제하는 중입니다. 완료된 후 룩 이름을 바꾸십시오"
 
+# draft
 #: crates/greycard-ui/src/panel/look_rename.rs
-#, fuzzy
-#| msgid "pictures are being moved; rename the look when that is done"
 msgid "frames are being moved; rename the look when that is done"
-msgstr "이미지를 삭제하는 중입니다. 완료된 후 룩 이름을 바꾸십시오"
+msgstr "사진을 이동하는 중입니다. 완료된 후 룩 이름을 바꾸십시오"
 
 #: crates/greycard-ui/src/panel/look_rename.rs
 msgid "the camera match is running; rename the look when it is done"
@@ -9416,14 +9499,8 @@ msgid "{n} preset"
 msgid_plural "{n} presets"
 msgstr[0] "프리셋 {n}개"
 
+# draft
 #: crates/greycard-ui/src/panel/look_rename.rs
-#, fuzzy
-#| msgid ""
-#| "{n} picture {place} uses it; its edit, history, and snapshots will use "
-#| "the new name."
-#| msgid_plural ""
-#| "{n} pictures {place} use it; their edits, history, and snapshots will use "
-#| "the new name."
 msgid ""
 "{n} frame {place} uses it; its edit, history, and snapshots will use the new "
 "name."
@@ -9431,14 +9508,14 @@ msgid_plural ""
 "{n} frames {place} use it; their edits, history, and snapshots will use the "
 "new name."
 msgstr[0] ""
-"{place} 이미지 {n}장이 이 룩을 지정합니다. 그 편집, 작업 내역, 스냅숏은 새 이"
-"름을 지정하게 됩니다."
+"{place} 사진 {n}장이 이 룩을 사용합니다. 해당 사진의 편집, 작업 내역, 스냅숏"
+"은 새 이름을 사용하게 됩니다."
 
+# draft
 #: crates/greycard-ui/src/panel/look_rename.rs
-#, fuzzy
 msgid "{n} preset uses it and will use the new name."
 msgid_plural "{n} presets use it and will use the new name."
-msgstr[0] "프리셋 {n}개가 이 룩을 지정하며, 새 이름을 지정하게 됩니다."
+msgstr[0] "프리셋 {n}개가 이 룩을 사용하며, 새 이름을 사용하게 됩니다."
 
 #: crates/greycard-ui/src/panel/look_rename.rs
 msgid "{} {place}"
@@ -9459,14 +9536,14 @@ msgstr[0] ""
 "{who}은(는) 이미 폴더에 없는 룩 '{new}'을(를) 지정하고 있으므로, 이 룩을 사용"
 "하게 됩니다."
 
+# draft
 #: crates/greycard-ui/src/panel/look_rename.rs
-#, fuzzy
 msgid ""
 "Edits in other folders that use {old} will show it as missing; renaming it "
 "back to {old} brings them back."
 msgstr ""
-"다른 폴더에서 {old}을(를) 지정한 편집에는 룩이 없다고 표시됩니다. 이름을 다"
-"시 {old}(으)로 바꾸면 돌아옵니다."
+"다른 폴더에서 {old}을(를) 사용하는 편집에는 룩이 없는 것으로 표시됩니다. 이름"
+"을 {old}(으)로 되돌리면 다시 나타납니다."
 
 #: crates/greycard-ui/src/panel/look_rename.rs
 msgid ""
@@ -9478,11 +9555,10 @@ msgstr ""
 msgid "no look is chosen to rename"
 msgstr "이름을 바꿀 룩을 선택하지 않았습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/look_rename.rs
-#, fuzzy
-#| msgid "{name} has no file in the look directory to rename"
 msgid "{name} has no file in the look folder to rename"
-msgstr "룩 디렉터리에 이름을 바꿀 {name} 파일이 없습니다"
+msgstr "룩 폴더에 이름을 바꿀 {name} 파일이 없습니다"
 
 #: crates/greycard-ui/src/panel/look_rename.rs
 msgid "{} is a link; rename the look in its folder by hand"
@@ -9504,13 +9580,11 @@ msgstr "새 사본이 완전하지 않습니다"
 msgid "renamed {old} to {new}: {}"
 msgstr "{old}의 이름을 {new}(으)로 바꿨습니다: {}"
 
+# draft
 #: crates/greycard-ui/src/panel/look_rename.rs
-#, fuzzy
-#| msgid "{n} picture's edit"
-#| msgid_plural "{n} pictures' edits"
 msgid "{n} frame's edit"
 msgid_plural "{n} frames' edits"
-msgstr[0] "이미지 {n}장의 편집"
+msgstr[0] "사진 {n}장의 편집"
 
 #: crates/greycard-ui/src/panel/look_rename.rs crates/greycard-ui/src/rows.rs
 msgid "{} and {}"
@@ -9528,43 +9602,35 @@ msgstr ""
 "{}에 연결할 수 없어(오프라인, 아직 읽지 않은 아카이브에 있음, 또는 사이드카 "
 "꺼짐) 아직 {old}을(를) 지정하고 있을 수 있습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/look_rename.rs
-#, fuzzy
-#| msgid "{n} picture's sidecar"
-#| msgid_plural "{n} pictures' sidecars"
 msgid "{n} frame's sidecar"
 msgid_plural "{n} frames' sidecars"
-msgstr[0] "이미지 {n}장의 사이드카"
+msgstr[0] "사진 {n}장의 사이드카"
 
 #: crates/greycard-ui/src/panel/look_rename.rs
 msgid "{} to an archive's copy, which is written later"
 msgstr "{}은(는) 나중에 기록되는 아카이브 사본으로 갑니다"
 
+# draft
 #: crates/greycard-ui/src/panel/look_rename.rs
-#, fuzzy
-#| msgid "{n} picture's edit goes"
-#| msgid_plural "{n} pictures' edits go"
 msgid "{n} frame's edit goes"
 msgid_plural "{n} frames' edits go"
-msgstr[0] "이미지 {n}장의 편집"
+msgstr[0] "사진 {n}장의 편집"
 
+# draft
 #: crates/greycard-ui/src/panel/look_rename.rs
-#, fuzzy
-#| msgid ""
-#| "; {}, so {old}'s files stay under that name too until you remove them"
 msgid "; {}, so {old}'s files stay under that name too until they are deleted"
-msgstr "; {}, 따라서 {old}의 파일도 제거할 때까지 그 이름으로 남습니다"
+msgstr "; {}. 따라서 {old} 파일은 삭제할 때까지 그 이름으로도 남습니다"
 
 #: crates/greycard-ui/src/panel/look_rename.rs
 msgid "; {} stays under the old name ({why})"
 msgstr "; {}은(는) 이전 이름으로 남습니다({why})"
 
+# draft
 #: crates/greycard-ui/src/panel/look_rename.rs
-#, fuzzy
-#| msgid "{old} has no file in the look directory now; nothing was renamed"
 msgid "{old} has no file in the look folder now; nothing was renamed"
-msgstr ""
-"{old}은(는) 이제 룩 디렉터리에 파일이 없습니다. 이름을 바꾼 것이 없습니다"
+msgstr "이제 룩 폴더에 {old} 파일이 없습니다. 이름을 바꾸지 않았습니다"
 
 #: crates/greycard-ui/src/panel/look_rename.rs
 msgid "{old} is its name already"
@@ -9586,9 +9652,8 @@ msgstr "{old}의 이름을 바꾸지 않았습니다: {why}; 아무것도 바뀌
 msgid "renaming {old} to {new}..."
 msgstr "{old}의 이름을 {new}(으)로 바꾸는 중..."
 
+# draft
 #: crates/greycard-ui/src/panel/look_rename.rs
-#, fuzzy
-#| msgid "not renamed: a capture, an export or a timing run never renames"
 msgid "not renamed: a capture, an export, or a timing run never renames"
 msgstr ""
 "이름을 바꾸지 않았습니다: 캡처, 내보내기, 시간 측정 실행에서는 이름을 바꾸지 "
@@ -9606,17 +9671,15 @@ msgstr "이름 바꾸는 중: 편집을 읽고 쓰는 중..."
 msgid "Adjustment {n}"
 msgstr "조정 {n}"
 
+# draft
 #: crates/greycard-ui/src/panel/mask.rs
-#, fuzzy
-#| msgid "finding the subject"
 msgid "finding the subject..."
-msgstr "피사체 찾는 중"
+msgstr "피사체 찾는 중..."
 
+# draft
 #: crates/greycard-ui/src/panel/mask.rs
-#, fuzzy
-#| msgid "finding the background"
 msgid "finding the background..."
-msgstr "배경 찾는 중"
+msgstr "배경 찾는 중..."
 
 #: crates/greycard-ui/src/panel/mask.rs
 msgid ""
@@ -9652,25 +9715,23 @@ msgstr ""
 msgid "click to add sky, right-click to remove; Esc to finish"
 msgstr "클릭하여 하늘 추가, 오른쪽 클릭하여 제거; Esc로 끝내기"
 
+# draft
 #: crates/greycard-ui/src/panel/mask.rs
-#, fuzzy
-#| msgid ""
-#| "drag to place; drag an end line to turn and stretch, Alt to move just "
-#| "that end"
 msgid ""
 "drag to place, then drag an end line to move it (Alt or Ctrl+Alt for both) "
 "or the ring to rotate"
-msgstr "드래그하여 배치; 끝 선을 드래그하여 회전 및 늘이기, Alt로 그 끝만 이동"
+msgstr ""
+"드래그하여 배치한 다음 끝 선을 드래그하여 이동(양쪽 모두는 Alt 또는 Ctrl+Alt)"
+"하거나 고리를 드래그하여 회전"
 
+# draft
 #: crates/greycard-ui/src/panel/mask.rs
-#, fuzzy
-#| msgid ""
-#| "drag to place; drag an end line to turn and stretch, Alt to move just "
-#| "that end"
 msgid ""
 "drag to place, then drag an end line to move that end (Alt for both) or the "
 "ring to rotate"
-msgstr "드래그하여 배치; 끝 선을 드래그하여 회전 및 늘이기, Alt로 그 끝만 이동"
+msgstr ""
+"드래그하여 배치한 다음 끝 선을 드래그하여 그 끝을 이동(양쪽 모두는 Alt)하거"
+"나 고리를 드래그하여 회전"
 
 #: crates/greycard-ui/src/panel/mask.rs
 msgid "drag to place"
@@ -9698,37 +9759,36 @@ msgstr "배치된 것이 없습니다"
 msgid "could not show {}: {e}"
 msgstr "{}을(를) 표시할 수 없습니다: {e}"
 
+# draft
 #: crates/greycard-ui/src/panel/merge.rs
-#, fuzzy
-#| msgid "choose two frames or more to merge"
 msgid "select two frames or more to merge"
-msgstr "병합하려면 사진을 2장 이상 선택하십시오"
+msgstr "병합하려면 사진을 두 장 이상 선택하십시오"
 
+# draft
 #. Jobs list: a merge, by how many frames and what it makes
 #: crates/greycard-ui/src/panel/merge.rs
-#, fuzzy
 msgid "Merge {n} frame to HDR"
 msgid_plural "Merge {n} frames to HDR"
-msgstr[0] "사진 {n}장을 {}(으)로 되돌리기"
+msgstr[0] "사진 {n}장을 HDR로 병합"
 
+# draft
 #: crates/greycard-ui/src/panel/merge.rs
-#, fuzzy
 msgid "Merge {n} frame to a panorama"
 msgid_plural "Merge {n} frames to a panorama"
-msgstr[0] "사진 {n}장을 {name}(으)로 병합했습니다"
+msgstr[0] "사진 {n}장을 파노라마로 병합"
 
+# draft
 #: crates/greycard-ui/src/panel/merge.rs
-#, fuzzy
 msgid "Merge {n} frame to a focus stack"
 msgid_plural "Merge {n} frames to a focus stack"
-msgstr[0] "초점 합성"
+msgstr[0] "사진 {n}장을 초점 합성"
 
+# draft
 #. Jobs list: a merged file made again from its frames
 #: crates/greycard-ui/src/panel/merge.rs
-#, fuzzy
 msgid "Merge {n} frame again"
 msgid_plural "Merge {n} frames again"
-msgstr[0] "사진 {n}장을 {name}(으)로 병합했습니다"
+msgstr[0] "사진 {n}장 다시 병합"
 
 #: crates/greycard-ui/src/panel/merge.rs
 msgid "these frames are merged once the merge in hand is done"
@@ -9799,34 +9859,33 @@ msgid "Each under its own license, kept beside it in the store."
 msgstr ""
 "각 모델은 자체 라이선스를 따르며, 라이선스는 저장소의 모델 옆에 있습니다."
 
+# draft
 #: crates/greycard-ui/src/panel/models.rs
-#, fuzzy
-#| msgid "No cache directory, so nothing can be downloaded."
 msgid "No cache folder, so nothing can be downloaded."
-msgstr "캐시 디렉터리가 없어 아무것도 다운로드할 수 없습니다."
+msgstr "캐시 폴더가 없어 아무것도 다운로드할 수 없습니다."
 
 #: crates/greycard-ui/src/panel/models.rs
 msgid "Download all ({})"
 msgstr "모두 다운로드({})"
 
+# draft
 #. Settings, Models: the folder's line while a move runs
 #: crates/greycard-ui/src/panel/models.rs
-#, fuzzy
 msgid "Moving the models..."
-msgstr "사이드카 이동 중..."
+msgstr "모델 이동 중..."
 
+# draft
 #. Settings, Models: the folder's line when a chosen folder is
 #. not there (a drive unplugged)
 #: crates/greycard-ui/src/panel/models.rs
-#, fuzzy
 msgid "Cannot find {}"
-msgstr "{name}에 없습니다"
+msgstr "{}을(를) 찾을 수 없음"
 
+# draft
 #. Status line: a move of the models' folder left some behind
 #: crates/greycard-ui/src/panel/models.rs
-#, fuzzy
 msgid "some models could not be moved"
-msgstr "제외한 사진을 이동할 수 없습니다: {why}"
+msgstr "일부 모델을 이동할 수 없습니다"
 
 #: crates/greycard-ui/src/panel/models.rs
 msgid "downloading {}"
@@ -9836,14 +9895,8 @@ msgstr "{} 다운로드 중"
 msgid "Download every model now?"
 msgstr "지금 모든 모델을 다운로드하시겠습니까?"
 
+# draft
 #: crates/greycard-ui/src/panel/models.rs
-#, fuzzy
-#| msgid ""
-#| "{n} model, {size} from {host}. Or each comes as needed, the first time "
-#| "it's used."
-#| msgid_plural ""
-#| "{n} models, {size} from {host}. Or each comes as needed, the first time "
-#| "it's used."
 msgid ""
 "{n} model, {size} from {host}. Or each comes as needed, the first time it is "
 "used."
@@ -9851,8 +9904,8 @@ msgid_plural ""
 "{n} models, {size} from {host}. Or each comes as needed, the first time it "
 "is used."
 msgstr[0] ""
-"모델 {n}개, {host}에서 {size}. 또는 각 모델을 처음 사용할 때 필요에 따라 받습"
-"니다."
+"모델 {n}개, {host}에서 {size}. 또는 필요할 때 각 모델을 처음 사용하는 시점에 "
+"받습니다."
 
 #: crates/greycard-ui/src/panel/models.rs
 msgid " {} comes first."
@@ -9876,9 +9929,8 @@ msgstr ""
 "라이선스: {}; 각 전문은 저장소의 모델 옆에 있습니다. 한 번만 묻습니다. '모두 "
 "다운로드'는 설정의 모델에도 있습니다."
 
+# draft
 #: crates/greycard-ui/src/panel/models.rs
-#, fuzzy
-#| msgid "each model comes the first time it's used"
 msgid "each model comes the first time it is used"
 msgstr "각 모델은 처음 사용할 때 받습니다"
 
@@ -9892,110 +9944,199 @@ msgstr "지금"
 msgid "As needed"
 msgstr "필요할 때"
 
+# draft
 #: crates/greycard-ui/src/panel/move_frames.rs
-#, fuzzy
 msgid "finishing the move... the window closes once it has landed"
-msgstr "{} 마무리 중... 완료되면 창이 닫힙니다"
+msgstr "이동을 마무리하는 중... 완료되면 창이 닫힙니다"
 
+# draft
 #: crates/greycard-ui/src/panel/move_frames.rs
 msgid "frames cannot be moved out of an archive root"
-msgstr ""
+msgstr "아카이브 루트 폴더의 사진은 밖으로 이동할 수 없습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/move_frames.rs
 msgid "frames cannot be moved into an archive root"
-msgstr ""
+msgstr "아카이브 루트 폴더로 사진을 이동할 수 없습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/move_frames.rs
-#, fuzzy
 msgid "destination is outside the library roots"
-msgstr "대상 {}이(가) 카드에 있습니다 ({})"
+msgstr "대상이 라이브러리의 루트 폴더 밖에 있습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/move_frames.rs
-#, fuzzy
 msgid "Move {n} frame to another drive?"
 msgid_plural "Move {n} frames to another drive?"
-msgstr[0] "사진 {n}장을 대기열에서 빼시겠습니까?"
+msgstr[0] "사진 {n}장을 다른 드라이브로 이동하시겠습니까?"
 
+# draft
 #: crates/greycard-ui/src/panel/move_frames.rs
 msgid ""
 "Moving across drives copies and verifies each file before removing the "
 "original, and cannot be undone."
 msgstr ""
+"드라이브 간 이동은 각 파일을 복사하고 검증한 뒤 원본을 제거하며, 실행 취소할 "
+"수 없습니다."
 
+# draft
 #: crates/greycard-ui/src/panel/move_frames.rs
-#, fuzzy
 msgid "move canceled"
-msgstr "가져오기를 취소했습니다"
+msgstr "이동을 취소했습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/move_frames.rs
-#, fuzzy
 msgid "no frame to move"
-msgstr "비교할 사진이 없습니다"
+msgstr "이동할 사진이 없습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/move_frames.rs
-#, fuzzy
 msgid "choosing a folder to move to..."
-msgstr "열 폴더 선택 중..."
+msgstr "이동할 폴더 선택 중..."
 
+# draft
 #: crates/greycard-ui/src/panel/move_frames.rs
-#, fuzzy
 msgid "Move to folder"
-msgstr "이 폴더로:"
+msgstr "폴더로 이동"
 
+# draft
 #: crates/greycard-ui/src/panel/move_frames.rs
-#, fuzzy
 msgid "that folder is offline"
-msgstr "열린 폴더가 없습니다"
+msgstr "그 폴더는 오프라인입니다"
 
+# draft
 #: crates/greycard-ui/src/panel/move_frames.rs
-#, fuzzy
 msgid "moving {done} of {total} frames..."
-msgstr "{total}장 중 {}번째 가져오는 중: {name}"
+msgstr "사진 {total}장 중 {done}장 이동 중..."
 
+# draft
 #: crates/greycard-ui/src/panel/move_frames.rs
-#, fuzzy
 msgid "moving {n} frame..."
 msgid_plural "moving {n} frames..."
-msgstr[0] "사진 {n}장 가져오는 중..."
+msgstr[0] "사진 {n}장 이동 중..."
 
+# draft
 #: crates/greycard-ui/src/panel/move_frames.rs
-#, fuzzy
 msgid "the move could not be started; nothing was moved"
-msgstr "제거를 시작할 수 없습니다. 아무것도 제거되지 않았습니다"
+msgstr "이동을 시작할 수 없습니다. 아무것도 이동하지 않았습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/move_frames.rs
-#, fuzzy
 msgid "the move stopped on an error"
-msgstr "브라우저에서 가이드를 열었습니다"
+msgstr "오류로 이동이 중지되었습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/move_frames.rs
-#, fuzzy
 msgid "nothing moved"
-msgstr "되돌린 사진이 없습니다"
+msgstr "이동한 항목이 없습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/move_frames.rs
-#, fuzzy
 msgid "; {n} sidecar stayed behind ({name}: {why})"
 msgid_plural "; {n} sidecars stayed behind ({name}: {why})"
-msgstr[0] "; 카메라 JPEG {n}장이 RAW와 함께 이동하지 않았습니다({name}: {why})"
+msgstr[0] "; 사이드카 {n}개가 함께 이동하지 않았습니다({name}: {why})"
 
+# draft
 #: crates/greycard-ui/src/panel/move_frames.rs
-#, fuzzy
 msgid "; {n} source file stayed behind ({name}: {why})"
 msgid_plural "; {n} source files stayed behind ({name}: {why})"
-msgstr[0] "; 카메라 JPEG {n}장이 RAW와 함께 이동하지 않았습니다({name}: {why})"
+msgstr[0] "; 원본 파일 {n}개가 원래 위치에 남았습니다({name}: {why})"
 
+# draft
 #: crates/greycard-ui/src/panel/move_frames.rs
-#, fuzzy
 msgid ""
 "; {n} file stayed at the destination after rollback failed ({name}: {why})"
 msgid_plural ""
 "; {n} files stayed at the destination after rollback failed ({name}: {why})"
-msgstr[0] "; 카메라 JPEG {n}장이 RAW와 함께 이동하지 않았습니다({name}: {why})"
+msgstr[0] "; 되돌리기에 실패하여 파일 {n}개가 대상에 남았습니다({name}: {why})"
 
+# draft
 #: crates/greycard-ui/src/panel/move_frames.rs
 msgid "; stopped early"
-msgstr ""
+msgstr "; 도중에 중지했습니다"
+
+# draft
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the whole person..."
+msgstr "사람 전체 찾는 중..."
+
+# draft
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the face..."
+msgstr "얼굴 찾는 중..."
+
+# draft
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the facial skin..."
+msgstr "얼굴 피부 찾는 중..."
+
+# draft
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the eyebrows..."
+msgstr "눈썹 찾는 중..."
+
+# draft
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the eyes..."
+msgstr "눈 찾는 중..."
+
+# draft
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the iris..."
+msgstr "홍채 찾는 중..."
+
+# draft
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the lips..."
+msgstr "입술 찾는 중..."
+
+# draft
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the teeth..."
+msgstr "치아 찾는 중..."
+
+# draft
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the skin..."
+msgstr "피부 찾는 중..."
+
+# draft
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the hair..."
+msgstr "머리카락 찾는 중..."
+
+# draft
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the hands..."
+msgstr "손 찾는 중..."
+
+# draft
+#. Status line: the clothing on the upper body
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the top..."
+msgstr "상의 찾는 중..."
+
+# draft
+#. Status line: the clothing on the lower body, trousers or a skirt
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the bottoms..."
+msgstr "하의 찾는 중..."
+
+# draft
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the shoes..."
+msgstr "신발 찾는 중..."
+
+# draft
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the all clothing..."
+msgstr "옷 전체 찾는 중..."
+
+# draft
+#. Status line: a part of a person this version has no name for
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the part..."
+msgstr "부위 찾는 중..."
 
 #: crates/greycard-ui/src/panel/parts.rs
 msgid "{label} is not on the People menu"
@@ -10005,11 +10146,10 @@ msgstr "{label}은(는) 사람 메뉴에 없습니다"
 msgid "the People model is not downloaded"
 msgstr "사람 모델을 다운로드하지 않았습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/parts.rs
-#, fuzzy
-#| msgid "finding the people"
 msgid "finding the people..."
-msgstr "사람 찾는 중"
+msgstr "사람 찾는 중..."
 
 #: crates/greycard-ui/src/panel/parts.rs
 msgid "without the People model no person or part can be found"
@@ -10024,30 +10164,20 @@ msgid "click the person, or All people"
 msgstr "사람을 클릭하거나 '모든 사람'을 선택하십시오"
 
 #: crates/greycard-ui/src/panel/parts.rs
-#, fuzzy
-#| msgid "finding the {part}"
-msgid "finding the {part}..."
-msgstr "{part} 찾는 중"
-
-#: crates/greycard-ui/src/panel/parts.rs
 msgid "no one there: click a person, or All people"
 msgstr "사람이 없습니다: 사람을 클릭하거나 '모든 사람'을 선택하십시오"
 
+# draft
 #: crates/greycard-ui/src/panel/parts_all.rs
-#, fuzzy
-#| msgid "Use this person on all {n} picture"
-#| msgid_plural "Use this person on all {n} pictures"
 msgid "Use this person on all {n} frame"
 msgid_plural "Use this person on all {n} frames"
-msgstr[0] "이 사람을 이미지 {n}장 모두에 사용"
+msgstr[0] "사진 {n}장 모두에 이 사람 사용"
 
+# draft
 #: crates/greycard-ui/src/panel/parts_all.rs
-#, fuzzy
-#| msgid "used this person on {used} of {n} picture"
-#| msgid_plural "used this person on {used} of {n} pictures"
 msgid "used this person on {used} of {n} frame"
 msgid_plural "used this person on {used} of {n} frames"
-msgstr[0] "이미지 {n}장 중 {used}장에 이 사람을 사용했습니다"
+msgstr[0] "사진 {n}장 중 {used}장에 이 사람을 사용했습니다"
 
 #: crates/greycard-ui/src/panel/parts_all.rs
 msgid "; {n} kept its own person"
@@ -10073,48 +10203,41 @@ msgstr[0] "; {n}장은 확인할 수 없었습니다"
 msgid "this mask no longer has the person picked"
 msgstr "이 마스크에 선택한 사람이 더 이상 없습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/parts_all.rs
-#, fuzzy
-#| msgid "the other pictures no longer have this mask"
 msgid "the other frames no longer have this mask"
-msgstr "다른 이미지에 이 마스크가 더 이상 없습니다"
+msgstr "다른 사진에는 이 마스크가 더 이상 없습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/parts_all.rs
-#, fuzzy
-#| msgid "looking for this person on {n} more picture"
-#| msgid_plural "looking for this person on {n} more pictures"
 msgid "looking for this person on {n} more frame"
 msgid_plural "looking for this person on {n} more frames"
-msgstr[0] "추가 이미지 {n}장에서 이 사람을 찾는 중"
+msgstr[0] "다른 사진 {n}장에서 이 사람을 찾는 중"
 
+# draft
 #: crates/greycard-ui/src/panel/parts_all.rs
-#, fuzzy
-#| msgid "looking for this person: {looked} of {n} picture looked at"
-#| msgid_plural "looking for this person: {looked} of {n} pictures looked at"
 msgid "looking for this person: {looked} of {n} frame looked at"
 msgid_plural "looking for this person: {looked} of {n} frames looked at"
-msgstr[0] "이 사람을 찾는 중: 이미지 {n}장 중 {looked}장 확인"
+msgstr[0] "이 사람을 찾는 중: 사진 {n}장 중 {looked}장 확인"
 
+# draft
 #. After the frame menu's Copy position
 #: crates/greycard-ui/src/panel/position.rs
-#, fuzzy
-#| msgid "copied the settings of {name}"
 msgid "copied the position of {name}"
-msgstr "{name}의 설정을 복사했습니다"
+msgstr "{name}의 위치를 복사했습니다"
 
+# draft
 #. Copy position on a frame that has none
 #: crates/greycard-ui/src/panel/position.rs
 msgid "nothing copied: {name} has no position"
-msgstr ""
+msgstr "복사하지 않았습니다: {name}에 위치가 없습니다"
 
+# draft
 #. After the frame menu's Paste position
 #: crates/greycard-ui/src/panel/position.rs
-#, fuzzy
-#| msgid "used this person on {used} of {n} picture"
-#| msgid_plural "used this person on {used} of {n} pictures"
 msgid "pasted the position of {name} onto {n} frame"
 msgid_plural "pasted the position of {name} onto {n} frames"
-msgstr[0] "이미지 {n}장 중 {used}장에 이 사람을 사용했습니다"
+msgstr[0] "{name}의 위치를 사진 {n}장에 붙여넣었습니다"
 
 #. Fills {place} in 'Moved N sidecars {place}'
 #: crates/greycard-ui/src/panel/prefs.rs
@@ -10157,39 +10280,41 @@ msgid "Off. {n} thumbnail from before, {mb} MB."
 msgid_plural "Off. {n} thumbnails from before, {mb} MB."
 msgstr[0] "끔. 이전 이미지 {n}장, {mb} MB."
 
+# draft
 #. Cache: a kind's count and size, its cap now off
 #: crates/greycard-ui/src/panel/prefs.rs
 msgid "{n} · {size}, from before"
-msgstr ""
+msgstr "{n} · {size}, 이전 항목"
 
+# draft
 #. Cache: a kind's count, its size, its cap and how full
 #: crates/greycard-ui/src/panel/prefs.rs
 msgid "{n} · {size} of {cap} · {pct}%"
-msgstr ""
+msgstr "{n} · {cap} 중 {size} · {pct}%"
 
+# draft
 #: crates/greycard-ui/src/panel/prefs.rs
 msgid "Thumbnails"
-msgstr ""
+msgstr "축소판"
 
+# draft
 #: crates/greycard-ui/src/panel/prefs.rs
-#, fuzzy
 msgid "Local previews"
-msgstr "카메라 미리 보기"
+msgstr "로컬 미리 보기"
 
+# draft
 #: crates/greycard-ui/src/panel/prefs.rs
-#, fuzzy
 msgid "the new scale applies at the next start"
-msgstr "다음에 시작할 때 적용됩니다."
+msgstr "새 배율은 다음에 시작할 때 적용됩니다"
 
 #: crates/greycard-ui/src/panel/prefs.rs
 msgid "Moving the sidecars..."
 msgstr "사이드카 이동 중..."
 
+# draft
 #: crates/greycard-ui/src/panel/prefs.rs
-#, fuzzy
-#| msgid "The sidecars couldn't be moved; see the log."
 msgid "The sidecars could not be moved; see the log."
-msgstr "사이드카를 이동할 수 없습니다. 로그를 확인하십시오."
+msgstr "사이드카를 이동할 수 없습니다. 로그를 참조하십시오."
 
 #: crates/greycard-ui/src/panel/preset_list.rs
 msgid "a group needs a name"
@@ -10266,12 +10391,11 @@ msgstr "{} 여는 중..."
 msgid "not opened: {e}"
 msgstr "열지 못했습니다: {e}"
 
+# draft
 #. Not "in 3 s": a look still out from before answers no at once.
 #: crates/greycard-ui/src/panel/recent.rs
-#, fuzzy
-#| msgid "{} isn't reachable; is its drive connected?"
 msgid "{} is offline; is its drive connected?"
-msgstr "{}에 연결할 수 없습니다. 드라이브가 연결되어 있습니까?"
+msgstr "{}은(는) 오프라인입니다. 드라이브가 연결되어 있습니까?"
 
 #: crates/greycard-ui/src/panel/recent.rs
 msgid "{} no longer exists"
@@ -10290,19 +10414,22 @@ msgstr ""
 msgid "Needs {need} GiB VRAM, {have} available. Use Patch."
 msgstr "VRAM {need} GiB 필요, 사용 가능 {have}. '패치'를 사용하십시오."
 
+# draft
 #. A card short of the generative remove by what greycard's own
 #. memory holds, even with other programs closed: its need and the
 #. card's free memory, in GiB to a tenth; Patch still works.
 #: crates/greycard-ui/src/panel/retouch.rs
-#, fuzzy
 msgid "Needs {need} GiB VRAM, {have} free; greycard holds the rest. Use Patch."
-msgstr "VRAM {need} GiB 필요, 사용 가능 {have}. '패치'를 사용하십시오."
+msgstr ""
+"VRAM {need} GiB 필요, {have} GiB 비어 있음. 나머지는 greycard가 사용 중입니"
+"다. '패치'를 사용하십시오."
 
+# draft
 #. A removal too large for the card whatever is closed or freed;
 #. Patch still works.
 #: crates/greycard-ui/src/panel/retouch.rs
 msgid "The fill is too large for this card. Use Patch."
-msgstr ""
+msgstr "채우기가 이 그래픽 카드에는 너무 큽니다. '패치'를 사용하십시오."
 
 #: crates/greycard-ui/src/panel/sort.rs
 msgid "Sort: {}, {way}"
@@ -10320,17 +10447,15 @@ msgstr "순서를 저장했습니다. 다음에 목록을 읽을 때 적용됩�
 msgid "a stack is made of frames in one folder"
 msgstr "스택은 한 폴더 안의 사진으로 만듭니다"
 
+# draft
 #: crates/greycard-ui/src/panel/stacks.rs
-#, fuzzy
-#| msgid "not stacked: a frame chosen could not be read"
 msgid "not stacked: a frame selected could not be read"
-msgstr "스택하지 않았습니다: 선택한 사진을 읽을 수 없습니다"
+msgstr "스택으로 묶지 않았습니다: 선택한 사진 중 읽을 수 없는 것이 있습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/stacks.rs
-#, fuzzy
-#| msgid "choose two frames or more to stack"
 msgid "select two frames or more to stack"
-msgstr "스택할 사진을 2장 이상 선택하십시오"
+msgstr "스택으로 묶으려면 사진을 두 장 이상 선택하십시오"
 
 #: crates/greycard-ui/src/panel/stacks.rs
 msgid "{n} frame stacked{under}"
@@ -10341,9 +10466,8 @@ msgstr[0] "사진 {n}장을 스택했습니다{under}"
 msgid " under {n}"
 msgstr " (맨 위: {n})"
 
+# draft
 #: crates/greycard-ui/src/panel/stacks.rs
-#, fuzzy
-#| msgid "no stack chosen"
 msgid "no stack selected"
 msgstr "선택한 스택이 없습니다"
 
@@ -10365,11 +10489,10 @@ msgstr "스택에 없습니다"
 msgid "{} on top of its stack"
 msgstr "{}을(를) 스택 맨 위로 옮겼습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/stacks.rs
-#, fuzzy
-#| msgid "no frame chosen is in a stack"
 msgid "no frame selected is in a stack"
-msgstr "선택한 사진 중 스택에 든 것이 없습니다"
+msgstr "선택한 사진 중 스택에 있는 것이 없습니다"
 
 #: crates/greycard-ui/src/panel/stacks.rs
 msgid "{n} frame removed from {stacks}"
@@ -10420,19 +10543,15 @@ msgstr "{from}: sRGB와 최대 {d}/255 차이"
 msgid "{from}: cannot be read; nothing changed on the way to the screen"
 msgstr "{from}: 읽을 수 없음, 화면 출력에서 변환 없음"
 
+# draft
 #: crates/greycard-ui/src/panel/startup.rs
-#, fuzzy
-#| msgid ""
-#| "Library and Loupe, top left (or G), switch between the grid and one "
-#| "frame; Cull and Develop (C and D) are the Loupe's two modes; ? lists the "
-#| "keys"
 msgid ""
 "Library and Loupe, top left (or G), switch between the grid and one frame; "
 "Cull and Develop (C and D) work on the frame in the Loupe; ? lists the keys"
 msgstr ""
-"왼쪽 위의 라이브러리와 확대경(또는 G)으로 격자와 사진 한 장 보기를 전환합니"
-"다. 선별과 현상(C와 D)은 확대경의 두 모드입니다. ?를 누르면 단축키 목록이 나"
-"옵니다"
+"왼쪽 위의 라이브러리와 확대경(또는 G)으로 격자와 사진 한 장을 전환합니다. 선"
+"별과 현상(C와 D)은 확대경의 사진에 적용됩니다. ?를 누르면 단축키 목록이 표시"
+"됩니다"
 
 #: crates/greycard-ui/src/panel/sync.rs
 msgid "From {from} onto {n} other frame."
@@ -10473,9 +10592,8 @@ msgstr ", 각각 {} 이동"
 msgid "put the tool down first (Esc), then sync"
 msgstr "먼저 도구를 내려놓은(Esc) 다음 동기화하십시오"
 
+# draft
 #: crates/greycard-ui/src/panel/sync.rs
-#, fuzzy
-#| msgid "choose the frames to sync onto: Ctrl+click or Shift+click"
 msgid "select the frames to sync onto: Ctrl+click or Shift+click"
 msgstr "동기화할 대상 사진을 선택하십시오: Ctrl+클릭 또는 Shift+클릭"
 
@@ -10598,11 +10716,11 @@ msgstr ""
 msgid "put the tool down first (Esc), then paste"
 msgstr "먼저 도구를 내려놓은(Esc) 다음 붙여넣으십시오"
 
+# draft
 #: crates/greycard-ui/src/panel/sync.rs
-#, fuzzy
-#| msgid "{} is the frame these came from; choose the frames to paste onto"
 msgid "{} is the frame these came from; select the frames to paste onto"
-msgstr "{}은(는) 복사 원본 사진입니다. 붙여넣을 사진을 선택하십시오"
+msgstr ""
+"{}은(는) 이 설정을 복사한 사진입니다. 붙여넣을 대상 사진을 선택하십시오"
 
 #: crates/greycard-ui/src/panel/sync.rs
 msgid "{} from {}"
@@ -10618,19 +10736,19 @@ msgid "pasted {what} onto {n} frame"
 msgid_plural "pasted {what} onto {n} frames"
 msgstr[0] "{what}을(를) 사진 {n}장에 붙여넣었습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/sync.rs
-#, fuzzy
-#| msgid "the selection changed while the sheet was open; nothing pasted"
 msgid "the selection changed while the Paste menu was open; nothing pasted"
 msgstr ""
-"시트가 열려 있는 동안 선택이 바뀌었습니다. 아무것도 붙여넣지 않았습니다"
+"붙여넣기 메뉴가 열려 있는 동안 선택이 바뀌었습니다. 아무것도 붙여넣지 않았습"
+"니다"
 
+# draft
 #: crates/greycard-ui/src/panel/sync.rs
-#, fuzzy
-#| msgid "the selection changed while the sheet was open; nothing synced"
 msgid "the selection changed while the Sync menu was open; nothing synced"
 msgstr ""
-"시트가 열려 있는 동안 선택이 바뀌었습니다. 아무것도 동기화하지 않았습니다"
+"동기화 메뉴가 열려 있는 동안 선택이 바뀌었습니다. 아무것도 동기화하지 않았습"
+"니다"
 
 #: crates/greycard-ui/src/panel/sync.rs
 msgid "nothing to sync onto"
@@ -10648,76 +10766,84 @@ msgstr "{} 뒤로"
 msgid "{now} (shifted {})"
 msgstr "{now}({} 이동됨)"
 
+# draft
 #: crates/greycard-ui/src/panel/time_shift.rs
 msgctxt "short month"
 msgid "Jan"
-msgstr ""
+msgstr "1월"
 
+# draft
 #: crates/greycard-ui/src/panel/time_shift.rs
 msgctxt "short month"
 msgid "Feb"
-msgstr ""
+msgstr "2월"
 
+# draft
 #: crates/greycard-ui/src/panel/time_shift.rs
-#, fuzzy
 msgctxt "short month"
 msgid "Mar"
-msgstr "제조사"
+msgstr "3월"
 
+# draft
 #: crates/greycard-ui/src/panel/time_shift.rs
 msgctxt "short month"
 msgid "Apr"
-msgstr ""
+msgstr "4월"
 
+# draft
 #: crates/greycard-ui/src/panel/time_shift.rs
-#, fuzzy
 msgctxt "short month"
 msgid "May"
-msgstr "촬영일"
+msgstr "5월"
 
+# draft
 #: crates/greycard-ui/src/panel/time_shift.rs
 msgctxt "short month"
 msgid "Jun"
-msgstr ""
+msgstr "6월"
 
+# draft
 #: crates/greycard-ui/src/panel/time_shift.rs
 msgctxt "short month"
 msgid "Jul"
-msgstr ""
+msgstr "7월"
 
+# draft
 #: crates/greycard-ui/src/panel/time_shift.rs
 msgctxt "short month"
 msgid "Aug"
-msgstr ""
+msgstr "8월"
 
+# draft
 #: crates/greycard-ui/src/panel/time_shift.rs
-#, fuzzy
 msgctxt "short month"
 msgid "Sep"
-msgstr "지정"
+msgstr "9월"
 
+# draft
 #: crates/greycard-ui/src/panel/time_shift.rs
-#, fuzzy
 msgctxt "short month"
 msgid "Oct"
-msgstr "출력"
+msgstr "10월"
 
+# draft
 #: crates/greycard-ui/src/panel/time_shift.rs
-#, fuzzy
 msgctxt "short month"
 msgid "Nov"
-msgstr "지금"
+msgstr "11월"
 
+# draft
 #: crates/greycard-ui/src/panel/time_shift.rs
 msgctxt "short month"
 msgid "Dec"
-msgstr ""
+msgstr "12월"
 
+# draft
 #. Info's card, first line: when the frame was taken, short; the
 #. order of month, day, and clock may be changed for the language
 #: crates/greycard-ui/src/panel/time_shift.rs
 msgid "{month} {day}, {clock}"
-msgstr ""
+msgstr "{month} {day}일, {clock}"
 
 #: crates/greycard-ui/src/panel/time_shift.rs
 msgid "{name}: capture time shifted"
@@ -10822,17 +10948,14 @@ msgstr "새 버전 이름 지정"
 msgid "Rename the version"
 msgstr "버전 이름 바꾸기"
 
+# draft
 #: crates/greycard-ui/src/panel/versions.rs
-#, fuzzy
-#| msgid ""
-#| "A version of {file}, with an edit of its own; the rating, flag, label and "
-#| "keywords are the file's"
 msgid ""
 "A version of {file}, with an edit of its own; the rating, flag, label, and "
 "keywords are the file's"
 msgstr ""
-"{file}의 버전으로, 자체 편집이 있습니다. 등급, 플래그, 레이블, 키워드는 파일"
-"과 공유합니다"
+"{file}의 버전이며 자체 편집을 가집니다. 등급, 플래그, 레이블, 키워드는 파일"
+"의 것입니다"
 
 #: crates/greycard-ui/src/panel/versions.rs
 msgid "The version's name"
@@ -10862,9 +10985,8 @@ msgstr "{file}의 그 버전이 없어졌습니다. 아무것도 교체하지 �
 msgid "{name} and the original of {file} swapped"
 msgstr "{name}을(를) {file}의 원본과 교체했습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/versions.rs
-#, fuzzy
-#| msgid "no version is chosen"
 msgid "no version is selected"
 msgstr "선택한 버전이 없습니다"
 
@@ -10885,8 +11007,8 @@ msgstr "파일과 다른 버전은 남습니다."
 msgid "The files and their other versions stay."
 msgstr "파일과 다른 버전은 남습니다."
 
+# draft
 #: crates/greycard-ui/src/panel/versions.rs
-#, fuzzy
 msgid "Also deletes edit, history, and snapshots."
 msgstr "편집, 작업 내역, 스냅숏도 함께 삭제됩니다."
 
@@ -10982,10 +11104,10 @@ msgstr "색상 범위"
 msgid "defringe"
 msgstr "언저리 제거"
 
+# draft
 #: crates/greycard-ui/src/panel/viewport.rs
-#, fuzzy
 msgid "negative"
-msgstr "상대"
+msgstr "네거티브"
 
 #: crates/greycard-ui/src/panel/viewport.rs
 msgid "color mixer"
@@ -11010,10 +11132,10 @@ msgstr ""
 "선택하는 동안 언저리 제거가 꺼집니다. 1:1로 확대하고 언저리를 클릭, Esc로 끝"
 "내기"
 
+# draft
 #: crates/greycard-ui/src/panel/viewport.rs
-#, fuzzy
 msgid "click clear unexposed film; Esc to finish"
-msgstr "중립색 부분을 클릭, Esc로 끝내기"
+msgstr "노광되지 않은 투명한 필름 부분을 클릭, Esc로 끝내기"
 
 #: crates/greycard-ui/src/panel/viewport.rs
 msgid ""
@@ -11048,17 +11170,15 @@ msgstr ""
 "그 색은 거의 회색입니다(크로마 {chroma}, 하한 {floor} 미만): 포함하려면 '크로"
 "마'를 낮추십시오"
 
+# draft
 #: crates/greycard-ui/src/panel/visited.rs
-#, fuzzy
-#| msgid "nothing to sync onto"
 msgid "nothing to go back to"
-msgstr "동기화할 대상이 없습니다"
+msgstr "뒤로 돌아갈 곳이 없습니다"
 
+# draft
 #: crates/greycard-ui/src/panel/visited.rs
-#, fuzzy
-#| msgid "nothing to read there"
 msgid "nothing to go forward to"
-msgstr "그곳에는 읽을 것이 없습니다"
+msgstr "앞으로 이동할 곳이 없습니다"
 
 #: crates/greycard-ui/src/placeholder.rs
 msgid "{word}: {what}, {at}; developing..."
@@ -11145,19 +11265,17 @@ msgstr "라이브러리 색인을 읽을 수 없습니다: {e}"
 msgid "the library index could not be read"
 msgstr "라이브러리 색인을 읽을 수 없습니다"
 
+# draft
 #. Not "in 3 s": a look still out from before
 #. answers no at once.
 #: crates/greycard-ui/src/roots/look.rs
-#, fuzzy
-#| msgid "{} isn't reachable"
 msgid "{} is offline"
-msgstr "{}에 연결할 수 없습니다"
+msgstr "{}은(는) 오프라인입니다"
 
+# draft
 #: crates/greycard-ui/src/roots/look.rs
-#, fuzzy
-#| msgid "no pictures in {}"
 msgid "no frames in {}"
-msgstr "{}에 이미지가 없습니다"
+msgstr "{}에 사진이 없습니다"
 
 #: crates/greycard-ui/src/roots/look.rs
 msgid "{}: not a folder"
@@ -11276,15 +11394,16 @@ msgstr "{root} 기다리는 중..."
 msgid "Reading sidecars... {read} of {total}"
 msgstr "사이드카 읽는 중... {total}개 중 {read}개"
 
+# draft
 #: crates/greycard-ui/src/rows.rs
-#, fuzzy
 msgid "{name}: sidecar missing, left alone"
-msgstr "{name}의 사이드카를 아직 읽는 중입니다: {what}"
+msgstr "{name}: 사이드카가 없어 그대로 두었습니다"
 
+# draft
 #: crates/greycard-ui/src/rows.rs
 msgid "{n} frame: sidecar missing, left alone"
 msgid_plural "{n} frames: sidecars missing, left alone"
-msgstr[0] ""
+msgstr[0] "사진 {n}장: 사이드카가 없어 그대로 두었습니다"
 
 #: crates/greycard-ui/src/rows.rs
 msgid "{}'s sidecar could not be read ({e}); nothing is written over it"
@@ -11343,8 +11462,8 @@ msgstr "키워드"
 msgid "the title"
 msgstr "제목"
 
+# draft
 #: crates/greycard-ui/src/rows.rs
-#, fuzzy
 msgid "the metadata"
 msgstr "메타데이터"
 
@@ -11352,10 +11471,9 @@ msgstr "메타데이터"
 msgid "the time shift"
 msgstr "시간 이동"
 
+# draft
 #. A position pasted, cleared, or geotagged
 #: crates/greycard-ui/src/rows.rs
-#, fuzzy
-#| msgid "Position"
 msgid "the position"
 msgstr "위치"
 
@@ -11420,24 +11538,23 @@ msgid "{n} title"
 msgid_plural "{n} titles"
 msgstr[0] "제목 {n}건"
 
+# draft
 #: crates/greycard-ui/src/rows.rs
 msgid "{n} metadata change"
 msgid_plural "{n} metadata changes"
-msgstr[0] ""
+msgstr[0] "메타데이터 변경 {n}건"
 
 #: crates/greycard-ui/src/rows.rs
 msgid "{n} time shift"
 msgid_plural "{n} time shifts"
 msgstr[0] "시간 이동 {n}건"
 
+# draft
 #. Positions pasted, cleared, or geotagged
 #: crates/greycard-ui/src/rows.rs
-#, fuzzy
-#| msgid "{n} section"
-#| msgid_plural "{n} sections"
 msgid "{n} position"
 msgid_plural "{n} positions"
-msgstr[0] "섹션 {n}개"
+msgstr[0] "위치 {n}건"
 
 #: crates/greycard-ui/src/rows.rs
 msgid "{n} turn"
@@ -11449,12 +11566,12 @@ msgid "{n} export"
 msgid_plural "{n} exports"
 msgstr[0] "내보내기 {n}건"
 
+# draft
 #. Raws Edit in was to hand to the app {app}, with no export
 #: crates/greycard-ui/src/rows.rs
-#, fuzzy
 msgid "{n} raw for {app}"
 msgid_plural "{n} raws for {app}"
-msgstr[0] "{label}에 없는 사진 {n}장"
+msgstr[0] "{app}(으)로 보낼 RAW {n}장"
 
 #: crates/greycard-ui/src/rows.rs
 msgid "{n} queue"
@@ -11516,26 +11633,24 @@ msgid "the title was not applied to it"
 msgid_plural "the title was not applied to them"
 msgstr[0] "제목이 적용되지 않았습니다"
 
+# draft
 #: crates/greycard-ui/src/rows.rs
-#, fuzzy
 msgid "the metadata was not applied to it"
 msgid_plural "the metadata was not applied to them"
-msgstr[0] "다시 실행이 적용되지 않았습니다"
+msgstr[0] "메타데이터가 적용되지 않았습니다"
 
 #: crates/greycard-ui/src/rows.rs
 msgid "the time shift was not applied to it"
 msgid_plural "the time shift was not applied to them"
 msgstr[0] "시간 이동이 적용되지 않았습니다"
 
+# draft
 #. A position pasted, cleared, or geotagged, on frames gone
 #. before it ran
 #: crates/greycard-ui/src/rows.rs
-#, fuzzy
-#| msgid "the paste was not applied to it"
-#| msgid_plural "the paste was not applied to them"
 msgid "the position was not applied to it"
 msgid_plural "the position was not applied to them"
-msgstr[0] "붙여넣기가 적용되지 않았습니다"
+msgstr[0] "위치가 적용되지 않았습니다"
 
 #: crates/greycard-ui/src/rows.rs
 msgid "the turn was not applied to it"
@@ -11740,18 +11855,23 @@ msgstr "촬영 시간"
 msgid "Date edited"
 msgstr "편집 날짜"
 
+# draft
+#. Sort menu: by how sharp the frames are
+#: crates/greycard-ui/src/sort.rs
+msgctxt "sort order"
+msgid "Focus"
+msgstr "초점"
+
 #: crates/greycard-ui/src/sync.rs
 msgid "{n} edit waiting for {name}"
 msgid_plural "{n} edits waiting for {name}"
 msgstr[0] "{name}을(를) 기다리는 편집 {n}건"
 
+# draft
 #: crates/greycard-ui/src/sync.rs
-#, fuzzy
-#| msgid "; {n} can't tell which copy is its own"
-#| msgid_plural "; {n} can't tell which copy are their own"
 msgid "; {n} cannot tell which copy is its own"
 msgid_plural "; {n} cannot tell which copy are their own"
-msgstr[0] "; {n}건은 어느 사본이 자기 것인지 알 수 없음"
+msgstr[0] "; {n}건은 어느 사본이 자신의 것인지 알 수 없습니다"
 
 #: crates/greycard-ui/src/sync.rs
 msgid "its root"
@@ -11778,18 +11898,17 @@ msgstr "촬영 시간 {}"
 msgid "Capture time as the camera set it"
 msgstr "카메라가 기록한 촬영 시간"
 
+# draft
 #. The undo list's name for a position pasted or geotagged
 #: crates/greycard-ui/src/tags.rs
-#, fuzzy
-#| msgid "Position"
 msgid "Position set"
-msgstr "위치"
+msgstr "위치 설정"
 
+# draft
 #. The undo list's name for a position cleared
 #: crates/greycard-ui/src/tags.rs
-#, fuzzy
 msgid "No position"
-msgstr "변경 없음"
+msgstr "위치 없음"
 
 #: crates/greycard-ui/src/tags.rs
 msgid "No title"
@@ -11799,25 +11918,26 @@ msgstr "제목 없음"
 msgid "Titled"
 msgstr "제목 설정"
 
+# draft
 #: crates/greycard-ui/src/tags.rs
-#, fuzzy
 msgid "No caption"
-msgstr "변경 없음"
+msgstr "캡션 없음"
 
+# draft
 #: crates/greycard-ui/src/tags.rs
 msgid "Captioned"
-msgstr ""
+msgstr "캡션 설정"
 
+# draft
 #. Any of the location's four, set or cleared.
 #: crates/greycard-ui/src/tags.rs
-#, fuzzy
 msgid "No location"
-msgstr "컬렉션"
+msgstr "장소 없음"
 
+# draft
 #: crates/greycard-ui/src/tags.rs
-#, fuzzy
 msgid "Location set"
-msgstr "컬렉션 세트"
+msgstr "장소 설정"
 
 #. In 'N frames rated 3 and hidden by the filter'
 #: crates/greycard-ui/src/tags.rs
@@ -11840,17 +11960,15 @@ msgstr "레이블 해제"
 msgid "labeled {}"
 msgstr "레이블 {} 지정"
 
+# draft
 #: crates/greycard-ui/src/tags.rs
-#, fuzzy
-#| msgid "tagged {}"
 msgid "added to keywords: {}"
-msgstr "키워드 {} 추가"
+msgstr "키워드에 추가했습니다: {}"
 
+# draft
 #: crates/greycard-ui/src/tags.rs
-#, fuzzy
-#| msgid "untagged {word}"
 msgid "removed from keywords: {word}"
-msgstr "키워드 {word} 제거"
+msgstr "키워드에서 제거했습니다: {word}"
 
 #: crates/greycard-ui/src/tags.rs
 msgid "untitled"
@@ -11903,9 +12021,8 @@ msgstr ""
 "{name} 바로 안에는 아무것도 없습니다: 아래의 사진을 보려면 '하위 폴더 포"
 "함'을 켜십시오"
 
+# draft
 #: crates/greycard-ui/src/update.rs
-#, fuzzy
-#| msgid "You have the latest version"
 msgid "This is the latest version"
 msgstr "최신 버전입니다"
 

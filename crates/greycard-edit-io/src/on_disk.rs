@@ -542,10 +542,7 @@ fn load(
                 say,
                 module_path!(),
                 log::Level::Warn,
-                format!(
-                    "{}: sidecar: {e}; starting from the default edit",
-                    file_name(f)
-                ),
+                format!("{}: sidecar: {e}", file_name(f)),
             );
             trouble = Some(Trouble::Unreadable(format!("{e}")));
             fresh()
@@ -1199,8 +1196,7 @@ mod tests {
         assert!(
             lines
                 .iter()
-                .any(|l| l.starts_with("greycard_edit_io::on_disk ")
-                    && l.ends_with("; starting from the default edit")),
+                .any(|l| l.starts_with("greycard_edit_io::on_disk ") && l.contains(": sidecar: ")),
             "{lines:?}"
         );
         assert!(

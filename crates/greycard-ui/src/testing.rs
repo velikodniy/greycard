@@ -319,6 +319,40 @@ pub(crate) fn state_for(app: &App, files: Vec<std::path::PathBuf>) -> (Rc<Shared
     (state_with(app, files, worker.clone()), worker)
 }
 
+/// A worker whose outcomes the test takes in itself ([`run_set`]).
+pub(crate) fn heard_worker() -> (
+    Rc<Worker>,
+    std::sync::mpsc::Receiver<crate::worker::Outcome>,
+) {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let tx = std::sync::Mutex::new(tx);
+    let worker = Worker::new(move |o| {
+        let _ = tx.lock().unwrap().send(o);
+    });
+    (Rc::new(worker), rx)
+}
+
+/// What a [`heard_worker`] says, taken in as the window takes it, each
+/// export's record with it, until a set is done: its tally.
+pub(crate) fn run_set(
+    app: &App,
+    heard: &std::sync::mpsc::Receiver<crate::worker::Outcome>,
+) -> crate::queue::Tally {
+    loop {
+        let said = heard
+            .recv_timeout(std::time::Duration::from_secs(60))
+            .expect("the worker answers");
+        let tally = match &said {
+            crate::worker::Outcome::SetDone { tally, .. } => Some(tally.clone()),
+            _ => None,
+        };
+        crate::panel::deliver::deliver(app, said);
+        if let Some(tally) = tally {
+            return tally;
+        }
+    }
+}
+
 /// [`state_for`] with the caller's worker: one whose outcomes the test
 /// takes in itself.
 pub(crate) fn state_with(

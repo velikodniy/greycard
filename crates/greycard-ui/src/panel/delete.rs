@@ -5,7 +5,7 @@
 //! done takes the frames out of the list, their rows out of the index
 //! and their pictures out of the cache.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -15,6 +15,7 @@ use crate::delete::{self, Deleted, How, Offer, Plan, TRASH_SUPPORTED};
 use crate::panel::browser::chosen_frames;
 use crate::panel::cull::{drop_files, shoot_rejects_dir};
 use crate::panel::edit::{read_edit, save_edit};
+use crate::panel::move_frames::{self, PendingSave};
 use crate::roots::View;
 use crate::worker::Worker;
 use crate::{App, Shared, State, cull, tr};
@@ -161,10 +162,21 @@ impl Job {
     }
 }
 
+/// A delete out on its thread.
+#[derive(Default)]
+pub(crate) struct InFlight {
+    /// The frames it was handed.
+    planned: HashSet<PathBuf>,
+    /// Those of them changed while it ran, as they were then: written
+    /// when it lands, if the frame is still there.
+    dirty: HashMap<PathBuf, PendingSave>,
+}
+
 /// Whether file `c`'s sidecar is held: a delete out on its thread has
 /// it planned, and a write now would put a `.gcd` back beside a frame
 /// just trashed, or under one being trashed. The change stays in
-/// memory; the frame is going.
+/// memory, and is written when the delete lands and has left the frame
+/// ([`mark_dirty`]).
 pub(crate) fn held(st: &State, c: usize) -> bool {
     st.file_at(c).is_some_and(|file| held_file(st, file))
 }
@@ -174,7 +186,42 @@ pub(crate) fn held_file(st: &State, file: usize) -> bool {
     st.sheets
         .deleting
         .as_ref()
-        .is_some_and(|planned| st.files.get(file).is_some_and(|f| planned.contains(f)))
+        .is_some_and(|d| st.files.get(file).is_some_and(|f| d.planned.contains(f)))
+}
+
+/// File `file` was changed while a delete holds it: kept as it is now,
+/// for [`land`] to write if the delete leaves the frame, though another
+/// folder be open by then. Nothing to keep where nothing would have been
+/// written: sidecars off, or one that is not to be written over.
+pub(crate) fn mark_dirty(st: &mut State, file: usize) {
+    if !held_file(st, file) || !crate::sidecars::writable_but_for_holds(st, file) {
+        return;
+    }
+    let Some(snapshot) = move_frames::snapshot(st, file) else {
+        return;
+    };
+    let path = st.files[file].clone();
+    if let Some(d) = st.sheets.deleting.as_mut() {
+        d.dirty.insert(path, snapshot);
+    }
+}
+
+/// Write the changes made while a delete ran to the frames it left: one
+/// the trash refused, one not reached, or all of them when it failed.
+fn write_held(st: &mut State, dirty: HashMap<PathBuf, PendingSave>, gone: &[PathBuf]) {
+    let mut listed = Vec::new();
+    for (path, pending) in dirty {
+        // A frame gone by another hand meanwhile takes no sidecar either.
+        if gone.contains(&path) || move_frames::gone(&path) {
+            continue;
+        }
+        match st.file_by_path(&path) {
+            Some(file) => listed.push(file),
+            None => move_frames::flush_detached_save(st, &path, pending),
+        }
+    }
+    listed.sort_unstable();
+    crate::sidecars::write_files(st, &listed);
 }
 
 /// A path as the sheet shows it: without the `\\?\` Windows puts on a
@@ -686,7 +733,10 @@ pub(crate) fn answered(st: &mut State, app: &App, answer: i32) {
         )
     };
     let n = plan.frames.len();
-    st.sheets.deleting = Some(plan.frames.iter().map(|d| d.frame.clone()).collect());
+    st.sheets.deleting = Some(InFlight {
+        planned: plan.frames.iter().map(|d| d.frame.clone()).collect(),
+        dirty: HashMap::new(),
+    });
     app.set_status(tr!("deleting {n} frame..." | "deleting {n} frames..." % n).into());
     let job = Job {
         which: asked.which,
@@ -745,12 +795,16 @@ fn send_off(_app: &App, job: Job) -> bool {
 
 /// A delete is done: the rows forgotten, the cache's pictures of the
 /// frames that went dropped, a refusal of the trash remembered for
-/// the folder, the status said, and the frames out of the list.
+/// the folder, the status said, and the frames out of the list. What
+/// was changed meanwhile on a frame that stayed is written.
 pub(crate) fn land(st: &mut State, app: &App, worker: &Worker, done: Done) {
-    st.sheets.deleting = None;
+    let held = st.sheets.deleting.take();
     let gone = &done.deleted.frames;
     for frame in gone {
         crate::panel::saves::forget_path(st, frame);
+    }
+    if let Some(held) = held {
+        write_held(st, held.dirty, gone);
     }
     // The camera's JPEGs that went with their raws are forgotten with
     // them: a row left standing would be a frame of every listing of
@@ -1338,6 +1392,49 @@ pub(crate) mod tests {
         land_all(&state, &app, &worker);
         assert!(!files[0].exists() && !Sidecar::path_for(&files[0]).exists());
         crate::testing::remove_dir_retry(&dir);
+    }
+
+    /// A rating given while a delete is out is written once it lands and
+    /// has left the frame: beside a frame still listed, and beside one
+    /// whose folder was left meanwhile. With sidecars off nothing is.
+    /// Here the delete fails at the test build's trash.
+    #[test]
+    fn a_rating_given_while_a_delete_fails_is_saved_when_it_lands() {
+        for sidecars in [true, false] {
+            let dir = scratch("kept-rating");
+            let files = shoot(&dir);
+            let app = window(files.len());
+            let (state, worker) = opened(&app, files.clone());
+            {
+                let mut st = state.borrow_mut();
+                st.window.write_sidecars = sidecars;
+                st.views.picked = vec![0, 2];
+            }
+            app.invoke_delete_asked("selection".into());
+            app.invoke_delete_answered(1);
+            {
+                let mut st = state.borrow_mut();
+                for (file, stars) in [(0, 5), (2, 4)] {
+                    assert!(held(&st, file));
+                    st.sidecars[file].meta.rating = stars;
+                    crate::sidecars::write_sidecar(&mut st, file);
+                }
+                assert!(!Sidecar::path_for(&files[0]).exists());
+                // The third frame's folder is no longer the one listed.
+                drop_files(&mut st, &app, &worker, &[2], String::new());
+            }
+            land_all(&state, &app, &worker);
+            crate::panel::saves::finish(&mut state.borrow_mut(), None);
+            let rated = |f: &Path| {
+                Sidecar::load(f, &greycard_edit::Edit::for_picture())
+                    .unwrap()
+                    .map(|s| s.meta.rating)
+            };
+            assert!(files.iter().all(|f| f.exists()));
+            assert_eq!(rated(&files[0]), sidecars.then_some(5));
+            assert_eq!(rated(&files[2]), sidecars.then_some(4));
+            crate::testing::remove_dir_retry(&dir);
+        }
     }
 
     /// A frame deleted by another hand between the sheet and the

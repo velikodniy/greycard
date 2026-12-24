@@ -232,3 +232,40 @@ edit holds) stays 編輯, as the Simplified catalog has it.
 - 挑片 for Cull against 選片.
 - 色標 for Label against LrC's 色彩標籤.
 - 底片列 for Filmstrip.
+
+## Drafted terms, December 2026
+
+No native speaker has read these yet, nor the entries marked `# draft` in
+the catalog.
+
+| English | Taiwan | zh_CN | Why / alternative |
+| --- | --- | --- | --- |
+| Film (heading, module) | 底片 | 胶片 | Taiwan's everyday word; alt. 軟片; Filmstrip is already 底片列 |
+| Film stock | 底片型號 | 胶片型号 | |
+| Paper / Print film | 相紙 / 拷貝片 | 相纸 / 拷贝片 | |
+| Negative | 負片 | 负片 | |
+| Slide (film) | 正片 | 反转片 | |
+| Film base / base | 片基 | | |
+| Sample (the film base) | 取樣 | 取样 | |
+| Black point / White point | 黑點 / 白點 | 黑场 / 白场 | alt. 黑場 / 白場 |
+| Bloom | 泛光 | | |
+| Halation | 光暈 | 光晕 | |
+| Diffusion | 柔光 | | as the filters are sold |
+| Lens blur | 鏡頭模糊 | 镜头模糊 | LrC |
+| Focus range | 對焦範圍 | 对焦范围 | |
+| Depth | 深度 | | |
+| Curvature | 彎曲度 | 弯曲度 | |
+| Hot pixels / dead pixels | 熱像素 / 壞點 | 热像素 / 坏点 | |
+| Track (GPX) | 軌跡 | 轨迹 | |
+| Geotag | 加入地理標記 | 添加地理标记 | |
+| Readout (RGB) | 讀數 | 读数 | |
+| Pin / Unpin (Compare) | 釘選 / 取消釘選 | 固定 / 取消固定 | Windows |
+| Batch (export queue) | 組 | 组 | |
+| Local previews | 本機預覽 | 本地预览 | |
+| Job | 工作 | 任务 | |
+| Module | 模組 | 模块 | |
+| Top bar / Side strips / Menu bar | 頂端列 / 側邊列 / 選單列 | 顶栏 / 侧栏 / 菜单栏 | |
+| Saved filter | 已儲存的篩選條件 | 已保存的过滤条件 | |
+| Caption | 圖說 | 题注 | alt. 說明, which is already Help |
+| Forward / Back | 前進 / 返回 | 前进 / 后退 | |
+| Fill (zoom) | 填滿視窗 | 填满窗口 | |

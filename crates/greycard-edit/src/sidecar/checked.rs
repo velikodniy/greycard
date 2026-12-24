@@ -363,11 +363,14 @@ struct Known {
     made: bool,
 }
 
-/// The largest sidecar a save parses to compare with: past anything a
-/// real one reaches (the largest seen is 5.4 MB), so a file at the
-/// sidecar's path that is not one cannot hold the window at a slider's
-/// rest. A file exactly as this sidecar last knew it is told by its
-/// bytes first, whatever its size.
+/// The largest sidecar read, on opening a frame or by a save that
+/// compares with it: about fifty times the largest seen (5.4 MB), so a
+/// file at the sidecar's path that is not one cannot fill the memory or
+/// hold the window at a slider's rest. No higher, since the edit read
+/// from it takes several times its bytes, and a folder may hold many. A
+/// file exactly as this sidecar last knew it is told by its bytes first,
+/// whatever its size; and a save past it is written whole, and said in
+/// the log ([`say_long`]).
 pub const READ_MOST: u64 = 256 << 20;
 
 /// How many other writers' files are kept beside one frame's sidecar
@@ -395,6 +398,20 @@ thread_local! {
 #[cfg(any(test, feature = "testing"))]
 pub fn changed_reads() -> u64 {
     READS.with(std::cell::Cell::get)
+}
+
+/// Say in the log that the sidecar of `len` bytes saved at `path` is
+/// past what is read ([`READ_MOST`]): the edit is safe on the disk, and
+/// will not open again from it.
+pub(super) fn say_long(path: &Path, len: usize) {
+    if len as u64 > read_most() {
+        log::warn!(
+            "{}: a sidecar of {} MB, saved whole, but past the {} MB read when its frame is next opened",
+            path.display(),
+            len >> 20,
+            READ_MOST >> 20
+        );
+    }
 }
 
 /// The bound a save reads to: [`READ_MOST`], or a test's own.
@@ -523,7 +540,8 @@ impl Sidecar {
             return false;
         };
         path.metadata().is_ok_and(|m| m.len() == known.len)
-            && std::fs::read(path).is_ok_and(|bytes| Bytes::of(&bytes) == known)
+            && greycard_core::fs::read_regular(path, known.len)
+                .is_ok_and(|bytes| Bytes::of(&bytes) == known)
     }
 
     /// [`Self::save_unchecked_stamped`] that first asks the disk
@@ -1141,7 +1159,7 @@ pub fn aside_at(aside: &Path, from: &Path, to: &Path) -> PathBuf {
 /// the one named, and nothing is written. Past [`KEEP_OTHERS`], the
 /// lowest go, each said in the log. The name it is kept under.
 pub fn keep_other(path: &Path) -> std::io::Result<PathBuf> {
-    let bytes = std::fs::read(path)?;
+    let bytes = Sidecar::bytes_at(path)?;
     keep_bytes(
         path,
         &bytes,
@@ -1163,10 +1181,11 @@ pub fn keep_ours(path: &Path, bytes: &[u8]) -> std::io::Result<PathBuf> {
 /// [`keep_other`] of `bytes`, `said` in the log before the name.
 fn keep_bytes(path: &Path, bytes: &[u8], said: &str) -> std::io::Result<PathBuf> {
     let kept = kept_others(path)?;
-    if let Some((_, same)) = kept
-        .iter()
-        .find(|(_, p)| std::fs::read(p).is_ok_and(|b| b == bytes))
-    {
+    if let Some((_, same)) = kept.iter().find(|(_, p)| {
+        let len = bytes.len() as u64;
+        p.metadata().is_ok_and(|m| m.len() == len)
+            && greycard_core::fs::read_regular(p, len).is_ok_and(|b| b == bytes)
+    }) {
         return Ok(same.clone());
     }
     let next = kept.last().map_or(1, |(n, _)| n.saturating_add(1));

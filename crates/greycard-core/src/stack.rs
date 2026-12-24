@@ -1559,13 +1559,11 @@ impl Blend {
         drop(weights);
         let mut out = bands.pop().expect("a pyramid has a top");
         for k in (0..levels - 1).rev() {
-            let (w, h) = sizes[k];
-            let (cw, ch) = sizes[k + 1];
-            let up = expand(&out, cw, ch, w, h, CHANNELS);
-            out = bands.pop().expect("one band a level");
-            out.par_iter_mut()
-                .zip(up.par_iter())
-                .for_each(|(o, u)| *o += u);
+            let mut band = bands.pop().expect("one band a level");
+            expand_onto(&out, sizes[k + 1], sizes[k], CHANNELS, &mut band, |b, u| {
+                *b += u
+            });
+            out = band;
         }
         (out, coverage, kept)
     }
@@ -1759,13 +1757,15 @@ fn laplacian_pyramid(base: Vec<f32>, sizes: &[(usize, usize)], channels: usize) 
     }
     let top = gaussian.len() - 1;
     for k in 0..top {
-        let (w, h) = sizes[k];
-        let (cw, ch) = sizes[k + 1];
-        let up = expand(&gaussian[k + 1], cw, ch, w, h, channels);
-        gaussian[k]
-            .par_iter_mut()
-            .zip(up.par_iter())
-            .for_each(|(g, u)| *g -= u);
+        let (fine, coarse) = gaussian.split_at_mut(k + 1);
+        expand_onto(
+            &coarse[0],
+            sizes[k + 1],
+            sizes[k],
+            channels,
+            &mut fine[k],
+            |g, u| *g -= u,
+        );
     }
     gaussian
 }
@@ -1819,6 +1819,32 @@ pub(crate) fn expand(
     out_height: usize,
     channels: usize,
 ) -> Vec<f32> {
+    let mut out = vec![0.0f32; out_width * out_height * channels];
+    expand_onto(
+        src,
+        (width, height),
+        (out_width, out_height),
+        channels,
+        &mut out,
+        |o, e| *o = e,
+    );
+    out
+}
+
+/// [`expand`] put straight onto `onto`, a plane of the parent's size,
+/// each expanded sample handed to `apply` with the one it lands on: a
+/// pyramid subtracts the expansion from its level and a collapse adds
+/// it to its band without a plane of its own for the expansion, which
+/// at a 45-megapixel base is half a gigabyte written and read again.
+pub(crate) fn expand_onto(
+    src: &[f32],
+    (width, height): (usize, usize),
+    (out_width, out_height): (usize, usize),
+    channels: usize,
+    onto: &mut [f32],
+    apply: impl Fn(&mut f32, f32) + Sync,
+) {
+    debug_assert_eq!(onto.len(), out_width * out_height * channels);
     let mut rows = vec![0.0f32; out_width * height * channels];
     rows.par_chunks_mut(out_width * channels)
         .zip(src.par_chunks(width * channels))
@@ -1842,9 +1868,8 @@ pub(crate) fn expand(
                 }
             }
         });
-    let mut out = vec![0.0f32; out_width * out_height * channels];
     let span = out_width * channels;
-    out.par_chunks_mut(span).enumerate().for_each(|(y, line)| {
+    onto.par_chunks_mut(span).enumerate().for_each(|(y, line)| {
         let c = y / 2;
         let at = |j: usize| {
             let j = j.min(height - 1) * span;
@@ -1853,16 +1878,15 @@ pub(crate) fn expand(
         if y % 2 == 0 {
             let (a, b, d) = (at(c.saturating_sub(1)), at(c), at(c + 1));
             for i in 0..span {
-                line[i] = (a[i] + 6.0 * b[i] + d[i]) / 8.0;
+                apply(&mut line[i], (a[i] + 6.0 * b[i] + d[i]) / 8.0);
             }
         } else {
             let (a, b) = (at(c), at(c + 1));
             for i in 0..span {
-                line[i] = 0.5 * (a[i] + b[i]);
+                apply(&mut line[i], 0.5 * (a[i] + b[i]));
             }
         }
     });
-    out
 }
 
 #[cfg(test)]

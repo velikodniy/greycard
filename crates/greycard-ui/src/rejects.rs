@@ -7,6 +7,8 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use crate::import::rename_noreplace;
+use crate::move_frames::{LandedBy, MoveOptions, rollback_landed};
 use crate::{delete, tr};
 
 /// The folder the rejects go to: beside the frames, named for what
@@ -33,6 +35,12 @@ pub struct Moved {
     /// The camera's JPEGs that stayed when their raws went, and why:
     /// half a pair, said so.
     pub companions_left: Vec<(PathBuf, String)>,
+    /// Sidecars that stayed when their frame went: one failed to move
+    /// and the raw could not be put back.
+    pub sidecars_left: Vec<(PathBuf, String)>,
+    /// Files that stayed where the move put them when their frame was
+    /// put back.
+    pub rollback_left: Vec<(PathBuf, String)>,
     /// The files left where they were, and why.
     pub skipped: Vec<(usize, String)>,
 }
@@ -272,7 +280,8 @@ pub(crate) fn is_short_xmp(from: &Path, raw: &Path) -> bool {
 /// its rejects folder, or for Move back the folder above. A raw takes
 /// the camera's JPEGs beside it, their sidecars and the short XMP the
 /// pair shares, unless `apart` or the JPEG is in `files` itself, a
-/// frame of its own there.
+/// frame of its own there. A frame goes whole: when one of its sidecars
+/// will not go, what went is put back and the frame is said skipped.
 fn move_into(
     files: &[PathBuf],
     group: &[usize],
@@ -305,44 +314,30 @@ fn move_into(
         // XMPs whose names are this frame's (both, when a folder has
         // been through two tools). A sidecar under the hidden folder
         // goes under the rejects' own, so the placement survives the
-        // cull; the XMPs are always beside.
-        let sidecar = greycard_edit::Sidecar::find(raw);
+        // cull; the XMPs are always beside. A `.gcd` in both places goes
+        // from both: one left would be a later frame's of the name.
+        // What saves put aside beside each `.gcd` (other writers' files
+        // kept, files that would not parse) goes with it, under the
+        // same name, for the same reason.
+        let own = delete::sidecars_of(raw, &mut folders);
         let hidden = std::ffi::OsStr::new(greycard_edit::SIDECAR_FOLDER);
         // The camera's JPEGs that go with it, and what is theirs: their
         // own sidecars, and the short XMP the pair shares, which is
         // neither file's alone where they are and stays the pair's.
         let companions = pairs.remove(raw).unwrap_or_default();
-        // What saves put aside beside each `.gcd` (other writers' files
-        // kept, files that would not parse) goes with it, under the
-        // same name; left behind, a later frame of the name would take
-        // them for its own.
-        let mut asides = Vec::new();
-        for gcd in sidecar.iter().cloned().chain(
-            companions
-                .iter()
-                .filter_map(|c| greycard_edit::Sidecar::find(c)),
-        ) {
-            let names = gcd.parent().map_or(&[][..], |d| folders.names(d));
-            asides.extend(greycard_edit::asides_among(&gcd, names));
-        }
         let shared = (!companions.is_empty())
             .then(|| delete::shared_xmp(raw, &companions, &mut folders))
             .flatten();
-        let theirs: Vec<PathBuf> = companions
+        let theirs: Vec<(&PathBuf, Vec<PathBuf>)> = companions
             .iter()
-            .flat_map(|c| {
-                greycard_edit::Sidecar::find(c)
-                    .into_iter()
-                    .chain(greycard_edit_io::xmp::paths_of(c))
-            })
-            .chain(shared.clone())
+            .map(|c| (c, delete::sidecars_of(c, &mut folders)))
             .collect();
-        let beside: Vec<(PathBuf, PathBuf)> = sidecar
+        let mut seen = std::collections::HashSet::new();
+        let beside: Vec<(PathBuf, PathBuf)> = own
             .iter()
-            .cloned()
-            .chain(greycard_edit_io::xmp::paths_of(raw))
-            .chain(theirs)
-            .chain(asides)
+            .chain(theirs.iter().flat_map(|(_, sidecars)| sidecars))
+            .chain(&shared)
+            .filter(|from| seen.insert(*from))
             .filter_map(|from| {
                 let file = from.file_name()?;
                 let to = if from.parent().and_then(Path::file_name) == Some(hidden) {
@@ -350,7 +345,7 @@ fn move_into(
                 } else {
                     dir.join(file)
                 };
-                Some((from, to))
+                Some((from.clone(), to))
             })
             .collect();
         // The frame's `.gcd` names there, under either placement: a
@@ -433,18 +428,31 @@ fn move_into(
             moved.skipped.push((i, why));
             continue;
         }
-        if let Err(e) = std::fs::rename(raw, &dest) {
+        // The hidden folder first: with none to be had, nothing moves.
+        let into_hidden = dir.join(hidden);
+        if beside
+            .iter()
+            .any(|(_, to)| to.parent() == Some(&into_hidden))
+            && !into_hidden.exists()
+            && let Err(e) = greycard_edit::Sidecar::folder_under(dir)
+        {
+            let why = format!("{}: {e}", into_hidden.display());
+            moved.skipped.push((i, why));
+            continue;
+        }
+        if let Err(e) = rename_noreplace(raw, &dest) {
             moved.skipped.push((i, e.to_string()));
             continue;
         }
-        moved.files.push(i);
-        moved.to.push(dest.clone());
-        arrived.push(dest.clone());
+        // What has gone, the raw first, to put back should one of the
+        // frame's sidecars not go.
+        let mut landed = vec![(raw.clone(), dest.clone(), LandedBy::Renamed)];
+        let before = (moved.companions.len(), moved.companions_left.len());
         // The companions that stayed, their rename having failed.
         let mut left: Vec<PathBuf> = Vec::new();
         for c in &companions {
             if let Some(to) = move_companion(c, dir, moved, &mut left) {
-                arrived.push(to);
+                landed.push((c.clone(), to, LandedBy::Renamed));
             }
         }
         // A companion that stayed takes its own sidecars with it, or it
@@ -452,26 +460,105 @@ fn move_into(
         // and the asides beside them are not moved. The short XMP the
         // pair shares is not among them: it is the pair's, the raw's
         // rating lives in it, and the raw is the one that moves.
-        let mut stays: Vec<PathBuf> = Vec::new();
-        for c in &left {
-            if let Some(gcd) = greycard_edit::Sidecar::find(c) {
-                stays.push(gcd.clone());
-                let names = gcd.parent().map_or(&[][..], |d| folders.names(d));
-                stays.extend(greycard_edit::asides_among(&gcd, names));
+        let stays: Vec<&PathBuf> = theirs
+            .iter()
+            .filter(|(c, _)| left.contains(c))
+            .flat_map(|(_, sidecars)| sidecars)
+            .collect();
+        // Those that go over an orphan last: an orphan written over does
+        // not come back when the frame is put back.
+        let (over, free): (Vec<_>, Vec<_>) = beside
+            .iter()
+            .filter(|(from, _)| {
+                let goes = !stays.contains(&from);
+                if !goes {
+                    tracing::warn!("{}: left with its companion, not moved", from.display());
+                }
+                goes
+            })
+            .partition(|(_, to)| orphans == Orphans::WriteOver && occupied(to));
+        let going: Vec<(&(PathBuf, PathBuf), bool)> = free
+            .into_iter()
+            .map(|pair| (pair, false))
+            .chain(over.into_iter().map(|pair| (pair, true)))
+            .collect();
+        let mut failure = None;
+        for (at, ((from, to), over)) in going.iter().enumerate() {
+            let renamed = if *over {
+                tracing::info!("{}: an orphan of this frame, written over", to.display());
+                std::fs::rename(from, to)
+            } else {
+                rename_noreplace(from, to).map(|_| ())
+            };
+            match renamed {
+                Ok(()) => landed.push((from.clone(), to.clone(), LandedBy::Renamed)),
+                // Gone since it was listed: nothing of the frame's is
+                // left behind.
+                Err(e) if gone(from) => {
+                    tracing::warn!("{}: gone, not moved: {e}", from.display());
+                }
+                Err(e) => {
+                    let name = from.file_name().unwrap_or_default().to_string_lossy();
+                    failure = Some((at, format!("{name}: {e}")));
+                    break;
+                }
             }
-            stays.extend(greycard_edit_io::xmp::paths_of(c));
         }
-        // An orphan under the placement the frame's own sidecar does
-        // not take goes, so it cannot shadow it; one under the same
-        // placement is written over below. A frame with no sidecar of
-        // its own leaves an orphan there alone, and takes it up: it is
-        // this frame's, and the only edit it has.
-        if let Some(own) = sidecar.as_ref() {
-            let lands = beside
+        let own_gcds = [
+            greycard_edit::Sidecar::path_in(raw, greycard_edit::Placement::Beside),
+            greycard_edit::Sidecar::path_in(raw, greycard_edit::Placement::Folder),
+        ];
+        if let Some((at, why)) = &failure {
+            #[cfg(test)]
+            if let Some(then) = tests::BEFORE_BACK.take() {
+                then();
+            }
+            match rollback_landed(&landed, &MoveOptions::default()) {
+                Ok(stranded) => {
+                    moved.companions.truncate(before.0);
+                    moved.companions_left.truncate(before.1);
+                    moved.rollback_left.extend(stranded);
+                    moved.skipped.push((i, why.clone()));
+                    continue;
+                }
+                // The raw will not go back: the frame is moved, with
+                // everything that went, and what stayed is said.
+                Err((_, e)) => {
+                    tracing::warn!(
+                        "{}: not put back ({e}); it stays at {}",
+                        raw.display(),
+                        dest.display()
+                    );
+                    moved
+                        .sidecars_left
+                        .extend(going[*at..].iter().map(|((from, _), _)| {
+                            tracing::warn!("{}: not moved with its frame", from.display());
+                            (from.clone(), why.clone())
+                        }));
+                }
+            }
+        }
+        moved.files.push(i);
+        moved.to.push(dest.clone());
+        arrived.extend(
+            landed
                 .iter()
-                .find(|(from, _)| from == own)
-                .map(|(_, to)| to);
-            for other in gcds.iter().filter(|g| Some(*g) != lands && g.exists()) {
+                .map(|(_, to, _)| to)
+                .take(1 + moved.companions.len() - before.0)
+                .cloned(),
+        );
+        let lands: Vec<&PathBuf> = landed
+            .iter()
+            .filter(|(from, _, _)| own_gcds.contains(from))
+            .map(|(_, to, _)| to)
+            .collect();
+        moved.sidecars += usize::from(!lands.is_empty());
+        // An orphan under the placement the frame's own sidecar does
+        // not take goes, so it cannot shadow it. A frame with no sidecar
+        // of its own leaves an orphan there alone, and takes it up: it
+        // is this frame's, and the only edit it has.
+        if !lands.is_empty() && failure.is_none() {
+            for other in gcds.iter().filter(|g| !lands.contains(g) && g.exists()) {
                 match std::fs::remove_file(other) {
                     Ok(()) => tracing::info!(
                         "{}: an orphan of this frame under the other placement, taken away",
@@ -481,27 +568,18 @@ fn move_into(
                 }
             }
         }
-        for (from, to) in &beside {
-            if stays.contains(from) {
-                tracing::warn!("{}: left with its companion, not moved", from.display());
-                continue;
-            }
-            if to.parent().is_some_and(|p| !p.exists())
-                && let Err(e) = greycard_edit::Sidecar::folder_under(dir)
-            {
-                tracing::warn!("{}: not moved: {e}", from.display());
-                continue;
-            }
-            if to.exists() {
-                tracing::info!("{}: an orphan of this frame, written over", to.display());
-            }
-            match std::fs::rename(from, to) {
-                Ok(()) if Some(from) == sidecar.as_ref() => moved.sidecars += 1,
-                Ok(()) => {}
-                Err(e) => tracing::warn!("{}: not moved: {e}", from.display()),
-            }
-        }
     }
+}
+
+/// Whether anything is at `path`, a link that leads nowhere included.
+fn occupied(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok()
+}
+
+/// Whether nothing is at `path`, for sure: a folder that will not say
+/// is not it.
+fn gone(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
 }
 
 /// Move one companion into `dir`, returning where it went. `left` takes
@@ -516,8 +594,8 @@ fn move_companion(
 ) -> Option<PathBuf> {
     let n = c.file_name()?;
     let to = dir.join(n);
-    match std::fs::rename(c, &to) {
-        Ok(()) => {
+    match rename_noreplace(c, &to) {
+        Ok(_) => {
             moved.companions.push((c.to_path_buf(), to.clone()));
             Some(to)
         }
@@ -537,6 +615,12 @@ fn move_companion(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    thread_local! {
+        /// Run once, as a frame is about to be put back.
+        pub(super) static BEFORE_BACK: std::cell::Cell<Option<Box<dyn FnOnce()>>> =
+            const { std::cell::Cell::new(None) };
+    }
 
     fn shoot(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
@@ -713,5 +797,132 @@ mod tests {
         assert!(dest.join("CLASH.JPG").is_dir());
         assert_eq!(moved.companions_left.len(), 2);
         greycard_render::testing::remove_dir_retry(&dir);
+    }
+
+    /// A frame whose sidecar cannot follow it does not go alone: it
+    /// would open among the rejects with no edit, its edit left behind
+    /// under a name with no picture. Here the rejects' own hidden folder
+    /// cannot be made, a file being in its place.
+    #[test]
+    fn a_reject_whose_sidecar_cannot_go_is_not_parted_from_it() {
+        let dir = shoot("parted");
+        let raw = dir.join("IMG.CR3");
+        std::fs::write(&raw, b"raw").unwrap();
+        let hidden = greycard_edit::Placement::Folder;
+        greycard_edit::Sidecar::default()
+            .save_unchecked(&raw, hidden)
+            .unwrap();
+        let there = rejects_dir(&dir);
+        std::fs::create_dir_all(&there).unwrap();
+        std::fs::write(there.join(greycard_edit::SIDECAR_FOLDER), b"in the way").unwrap();
+        let _ = crate::cull::move_rejects(std::slice::from_ref(&raw), &[0]);
+        let went = there.join("IMG.CR3");
+        assert!(raw.exists() != went.exists());
+        let at = if went.exists() { &went } else { &raw };
+        assert!(
+            greycard_edit::Sidecar::find(at).is_some(),
+            "{} has no sidecar",
+            at.display()
+        );
+        greycard_render::testing::remove_dir_retry(&dir);
+    }
+
+    /// A frame with a `.gcd` in both places (a save keeps one, a copy or
+    /// a sync tool can bring the other back) takes both to the rejects:
+    /// one left would be the edit of the next frame to have its name.
+    #[test]
+    fn a_reject_with_a_sidecar_in_both_places_leaves_neither() {
+        use greycard_edit::{Placement, Sidecar};
+        let dir = shoot("both-places");
+        let raw = dir.join("IMG.CR3");
+        std::fs::write(&raw, b"raw").unwrap();
+        Sidecar::default()
+            .save_unchecked(&raw, Placement::Folder)
+            .unwrap();
+        let hidden = Sidecar::path_in(&raw, Placement::Folder);
+        std::fs::copy(&hidden, Sidecar::path_for(&raw)).unwrap();
+        std::fs::create_dir_all(rejects_dir(&dir)).unwrap();
+        let moved = crate::cull::move_rejects(std::slice::from_ref(&raw), &[0]).unwrap();
+        assert_eq!(moved.files, [0]);
+        let left = Sidecar::find(&raw);
+        assert!(left.is_none(), "{left:?} left behind");
+        greycard_render::testing::remove_dir_retry(&dir);
+    }
+
+    /// A pair one of whose sidecars will not go (here the JPEG's, a
+    /// folder with something in it having its name there) is put back
+    /// whole, both ways: nothing of it is among the rejects, and nothing
+    /// is said to have moved.
+    #[test]
+    fn a_pair_one_sidecar_of_which_cannot_go_is_put_back_whole() {
+        let dir = shoot("put-back");
+        pair(&dir);
+        let there = rejects_dir(&dir);
+        let clash = there.join("IMG.JPG.gcd");
+        std::fs::create_dir_all(clash.join("held")).unwrap();
+        let before = names_in(&dir);
+        let moved = crate::cull::move_rejects(&[dir.join("IMG.CR3")], &[0]).unwrap();
+        assert_eq!(moved.skipped.len(), 1, "{moved:?}");
+        assert_eq!(
+            moved,
+            Moved {
+                skipped: moved.skipped.clone(),
+                ..Moved::default()
+            }
+        );
+        assert_eq!(names_in(&dir), before);
+        assert_eq!(names_in(&there), ["IMG.JPG.gcd"]);
+        // The way clear, it goes; and with the way home blocked, Move
+        // back leaves it whole among the rejects.
+        greycard_render::testing::remove_dir_retry(&clash);
+        let moved = crate::cull::move_rejects(&[dir.join("IMG.CR3")], &[0]).unwrap();
+        assert_eq!((moved.files.len(), moved.sidecars), (1, 1));
+        let among = names_in(&there);
+        std::fs::create_dir_all(dir.join("IMG.JPG.gcd").join("held")).unwrap();
+        let back = move_back(&[there.join("IMG.CR3")], &[0], false);
+        assert_eq!((back.files.len(), back.skipped.len()), (0, 1), "{back:?}");
+        assert_eq!(names_in(&there), among);
+        greycard_render::testing::remove_dir_retry(&dir);
+    }
+
+    /// A frame one of whose sidecars will not go, and whose raw cannot
+    /// go back (another file has taken its name meanwhile): it stays
+    /// among the rejects with what went, that other file is left alone,
+    /// and the sidecar left behind is said.
+    #[test]
+    fn a_reject_that_cannot_go_back_keeps_what_went_with_it() {
+        let dir = shoot("no-way-back");
+        let raw = dir.join("IMG.CR3");
+        std::fs::write(&raw, b"raw").unwrap();
+        greycard_edit::Sidecar::default().save(&raw).unwrap();
+        std::fs::write(dir.join("IMG.xmp"), b"xmp").unwrap();
+        let there = rejects_dir(&dir);
+        std::fs::create_dir_all(there.join("IMG.xmp").join("held")).unwrap();
+        let new = raw.clone();
+        BEFORE_BACK.set(Some(Box::new(move || {
+            std::fs::write(&new, b"another").unwrap();
+        })));
+        let moved = crate::cull::move_rejects(std::slice::from_ref(&raw), &[0]).unwrap();
+        assert_eq!(moved.files, [0]);
+        assert_eq!(moved.to, [there.join("IMG.CR3")]);
+        assert_eq!(moved.sidecars, 1);
+        assert!(moved.skipped.is_empty() && moved.rollback_left.is_empty());
+        let left: Vec<&PathBuf> = moved.sidecars_left.iter().map(|(p, _)| p).collect();
+        assert_eq!(left, [&dir.join("IMG.xmp")]);
+        assert_eq!(std::fs::read(&raw).unwrap(), b"another");
+        assert_eq!(std::fs::read(there.join("IMG.CR3")).unwrap(), b"raw");
+        assert!(there.join("IMG.CR3.gcd").is_file());
+        assert_eq!(std::fs::read(dir.join("IMG.xmp")).unwrap(), b"xmp");
+        greycard_render::testing::remove_dir_retry(&dir);
+    }
+
+    /// The names in `dir`, sorted.
+    fn names_in(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
     }
 }

@@ -128,8 +128,8 @@ pub fn apply(
     let mut src = vec![0.0f32; w * h * 3];
     for y in 0..h {
         for x in 0..w {
-            let sx = (region.x as i32 + x as i32 + offset.0).max(0) as usize;
-            let sy = (region.y as i32 + y as i32 + offset.1).max(0) as usize;
+            let sx = ((region.x + x) as i32).saturating_add(offset.0).max(0) as usize;
+            let sy = ((region.y + y) as i32).saturating_add(offset.1).max(0) as usize;
             src[(y * w + x) * 3..(y * w + x) * 3 + 3].copy_from_slice(&pixel(image, sx, sy));
         }
     }
@@ -394,6 +394,27 @@ mod tests {
             ring: ringw,
         };
         (image, region)
+    }
+
+    /// A source past what an `i32` holds arrives as its end, and reads
+    /// the picture's edge on that side, as any source off it does.
+    #[test]
+    fn a_far_source_reads_the_edge_on_its_side() {
+        for method in [Method::Clone, Method::Heal] {
+            let of = |offset: (i32, i32)| {
+                let (mut image, region) = scene();
+                apply(&mut image, &region, offset, method, 1.0);
+                image.data
+            };
+            for (far, near) in [
+                ((i32::MAX, 0), (1000, 0)),
+                ((i32::MIN, 0), (-1000, 0)),
+                ((0, i32::MAX), (0, 1000)),
+                ((i32::MIN, i32::MAX), (-1000, 1000)),
+            ] {
+                assert_eq!(of(far), of(near), "{method:?} {far:?}");
+            }
+        }
     }
 
     #[test]

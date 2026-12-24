@@ -2836,10 +2836,12 @@ fn an_offline_frame_asks_no_develop() {
     crate::testing::remove_dir_retry(&dir);
 }
 
-/// Info's shot lines: camera, exposure, size, time, and short time.
-fn shot_lines(app: &App) -> [String; 5] {
+/// Info's shot lines: camera, style, exposure, size, time, and short
+/// time.
+fn shot_lines(app: &App) -> [String; 6] {
     [
         app.get_shot_camera(),
+        app.get_shot_style(),
         app.get_shot_exposure(),
         app.get_shot_size(),
         app.get_shot_time(),
@@ -2851,6 +2853,7 @@ fn shot_lines(app: &App) -> [String; 5] {
 /// Info's shot lines as an open left them for some other frame.
 fn say_another_shot(app: &App) {
     app.set_shot_camera("Another body".into());
+    app.set_shot_style("Another style".into());
     app.set_shot_exposure("1/3 s".into());
     app.set_shot_size("6000 x 4000".into());
     app.set_shot_time("2020-02-02 02:02:02".into());
@@ -2872,7 +2875,14 @@ fn an_offline_frame_does_not_keep_the_last_ones_shot() {
     let short = crate::panel::time_shift::short_when(&time, false);
     assert_eq!(
         shot_lines(&app),
-        [String::new(), String::new(), String::new(), time, short]
+        [
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+            time,
+            short
+        ]
     );
     state.borrow_mut().views.index_reader = None;
     drop(state);
@@ -2888,7 +2898,7 @@ fn a_pick_does_not_keep_the_last_ones_shot() {
     let (dir, _files, writer, app, state, worker) = rated_under_a_root("pick-shot");
     open_view(&state, &app, &worker, View::Roots(None));
     land_all(&state, &app, &worker);
-    let none: [String; 5] = Default::default();
+    let none: [String; 6] = Default::default();
     say_another_shot(&app);
     crate::panel::browser::open_row(&mut state.borrow_mut(), &app, &worker, 1, false);
     assert!(state.borrow().views.pick_pending.is_some());
@@ -2903,7 +2913,7 @@ fn a_pick_does_not_keep_the_last_ones_shot() {
     crate::panel::browser::open_row(&mut state.borrow_mut(), &app, &worker, 2, false);
     assert!(state.borrow().views.pick_pending.is_some());
     let picked = shot_lines(&app);
-    assert!(!picked[0].is_empty() && !picked[3].is_empty(), "{picked:?}");
+    assert!(!picked[0].is_empty() && !picked[4].is_empty(), "{picked:?}");
     crate::rows::land_pending(&state, &app, &worker);
     assert_eq!(shot_lines(&app), picked, "the same once it is read");
     state.borrow_mut().views.index_reader = None;

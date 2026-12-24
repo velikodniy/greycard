@@ -1742,25 +1742,31 @@ fn unedited(st: &State, app: &App) -> bool {
 }
 
 /// The tool is down: the toggle as it was before [`tool_in_hand`]
-/// comes back, unless the mask has no edit yet, where the red the tool
-/// put up stays, with Show mask on to say so. The toggle and its key
-/// take it down as ever, and the first move of a look slider does
-/// ([`look_edited`]).
+/// comes back, unless a shape drawn with it has let that go
+/// ([`shape_drawn`]).
 pub(crate) fn tool_down(st: &mut State, app: &App) {
     if st.develop.placing.is_some() {
         return;
     }
-    let Some(was) = st.develop.show_mask_kept.take() else {
-        return;
-    };
-    if !unedited(st, app) {
+    if let Some(was) = st.develop.show_mask_kept.take() {
         app.set_show_mask(was);
+    }
+}
+
+/// The tool in hand has drawn into the chosen mask. With no edit in it
+/// yet the red the tool put up stays once the tool is down, with Show
+/// mask on to say so: the toggle kept from before is let go. The
+/// toggle and its key take it down as ever, and the first move of a
+/// look slider does ([`look_edited`]).
+fn shape_drawn(st: &mut State, app: &App) {
+    if unedited(st, app) {
+        st.develop.show_mask_kept = None;
     }
 }
 
 /// The chosen mask shows while it has no edit yet: a shape made at
 /// once by its button or found by a model has come into it, as one a
-/// tool placed does ([`tool_down`]), or it was just made or chosen. One
+/// tool placed does ([`shape_drawn`]), or it was just made or chosen. One
 /// with an edit leaves the toggle as it is.
 pub(crate) fn shape_landed(st: &mut State, app: &App) {
     if unedited(st, app) {
@@ -1816,17 +1822,17 @@ fn dropper_retargeted(st: &mut State, app: &App, was: Option<usize>) -> bool {
     }
 }
 
-/// A panel control has changed with a mask chosen. Show mask follows
-/// the mask's edit, as Lightroom's overlay does: a look slider moved
-/// off its default turns it off, so the edit is seen, and the last one
-/// put back, the mask with no edit again, turns it on. Between those
-/// the toggle and its key are the user's, and what they set stands
-/// until the next such move. Shape and range controls leave the look
-/// as it was and so leave the overlay alone.
+/// A panel control has changed with a mask chosen: a look slider moved
+/// turns Show mask off, so the edit is seen, and nothing the look does
+/// turns it on again. A slider back at its default is a mask with no
+/// edit, but one dragged from one side of zero to the other passes
+/// there too, and the red would flash. Off, it stays off until the
+/// toggle or its key, a tool taken up, a shape, or another mask chosen
+/// ([`shape_landed`]). Shape and range controls leave the look as it
+/// was and so leave the overlay alone.
 ///
-/// Every look change that leaves an edit hides it, not only the first:
-/// the toggle turned on by hand is for a look, and the next drag hides
-/// it again. A tool in hand has its kept toggle dropped, so the tool
+/// Every look change hides it, not only the first: the toggle turned
+/// on by hand is for a look, and the next drag hides it again. A tool in hand has its kept toggle dropped, so the tool
 /// going down does not bring the overlay back over the edit.
 ///
 /// The Opacity is not a look slider here: it leaves the overlay as it
@@ -1841,9 +1847,8 @@ pub(crate) fn look_edited(st: &mut State, app: &App) {
     if before == now {
         return;
     }
-    let show = now == Look::default();
-    if app.get_show_mask() != show {
-        app.set_show_mask(show);
+    if app.get_show_mask() {
+        app.set_show_mask(false);
     }
     st.develop.show_mask_kept = None;
 }
@@ -2114,13 +2119,17 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
             let edit = read_edit(&app, &st.develop.edit, st.develop.target);
             st.develop.edit = edit;
             let was = st.develop.target;
+            let red = (app.get_show_mask(), st.develop.show_mask_kept);
             app.set_shape_lit(-1);
             let target = (i > 0).then(|| i as usize - 1);
             st.develop.target = target.filter(|&t| t < st.develop.edit.adjustments.len());
             let develop = dropper_retargeted(&mut st, &app, was);
             app.set_component(0);
             show_edit(&st, &st.develop.edit, &app, st.develop.target);
-            shape_landed(&mut st, &app);
+            let chosen = st.develop.target != was;
+            if chosen {
+                shape_landed(&mut st, &app);
+            }
             crate::panel::parts::rearm(&mut st, &app);
             drop(st);
             if develop {
@@ -2128,6 +2137,13 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
             }
             app.window().request_redraw();
             brush_follows_choice(&state, &app);
+            // The chosen mask's own row clicked again chooses nothing:
+            // Show mask is left as it was, though a brush there was
+            // taken up again.
+            if !chosen {
+                app.set_show_mask(red.0);
+                state.borrow_mut().develop.show_mask_kept = red.1;
+            }
         });
     }
     // A tab: away from Masks the global look is what the panel edits
@@ -3016,6 +3032,7 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
                 }
                 placing.boxed = false;
                 st.develop.placing = Some(placing);
+                shape_drawn(&mut st, &app);
                 drop(st);
                 app.invoke_view_changed();
                 return;
@@ -3048,6 +3065,7 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
                     | Shape::Unknown => true,
                 });
             if drawn {
+                shape_drawn(&mut st, &app);
                 st.develop.fresh_mask = None;
                 let named = st
                     .develop

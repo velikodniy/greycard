@@ -32,6 +32,7 @@ use std::io::{Read, Seek, SeekFrom};
 use ::rawler::formats::bmff::FileBox;
 
 use super::buffers::{Buffers, Filled, Taken};
+use super::tiff_budget::MOST_VALUES;
 
 /// The blocks a [`Sparse`] reads in, so neighboring small reads (an
 /// IFD and the values just past it) cost the file one read.
@@ -429,6 +430,12 @@ const MAKER_NOTE: u16 = 0x927c;
 const MAX_QUEUED: usize = MAX_IFDS;
 const MAX_POINTERS: usize = 64;
 
+/// The most bytes of lists of pointers a walk reads, an entry's list
+/// counted for every entry that names it: what the budget rawler's
+/// reads are judged by ([`super::tiff_budget`]) lets all such values
+/// come to. A real file's lists are a few offsets each.
+const MOST_LISTS: u64 = MOST_VALUES;
+
 /// How a TIFF walk went: the IFDs it read, the most it held to read
 /// at once, and whether it read all rawler's TIFF reader reads that a
 /// preview depends on.
@@ -441,7 +448,8 @@ pub(crate) struct Walked {
     /// IFD past [`MAX_IFDS`] or a full queue, one of more than
     /// [`MAX_ENTRIES`] (rawler reads its first 4096) or whose entries
     /// run past the file's end, a value inside the file not fetched
-    /// but one of [`UNREAD_BULK`], or a sub-IFD pointer of a type
+    /// but one of [`UNREAD_BULK`], all that comes after values or lists
+    /// past the most read, or a sub-IFD pointer of a type
     /// rawler follows and the walk does not (UNDEFINED, or a type it
     /// does not know).
     pub(crate) left_out: Option<(&'static str, u16)>,
@@ -488,6 +496,12 @@ const RAWLER_SUB_IFDS: [u16; 3] = [0x014a, 0x8769, 0x8825];
 /// outside its entry but a [`BULK`] one, to [`MAX_IFDS`] IFDs. None
 /// when `base` holds no TIFF header. A value is only fetched into
 /// place, never copied out, but for the pointers the walk follows.
+///
+/// A real file's values each lie in their own bytes, so together they
+/// come to less than the file. The walk ends where its lists of
+/// pointers come to more than [`MOST_LISTS`], or its maker notes and
+/// private data to more than the file and [`MOST_VALUES`] together:
+/// entries that all name the same bytes.
 pub(crate) fn tiff<R: Read + Seek>(
     sparse: &mut Sparse<R>,
     base: u64,
@@ -523,6 +537,8 @@ pub(crate) fn tiff<R: Read + Seek>(
         most_queued: 1,
         left_out: None,
     };
+    let most_large = sparse.len.saturating_add(MOST_VALUES);
+    let (mut large, mut listed) = (0u64, 0u64);
     let mut seen = std::collections::HashSet::new();
     while let Some(offset) = queue.pop() {
         if offset == 0 || !seen.insert(offset) {
@@ -576,9 +592,17 @@ pub(crate) fn tiff<R: Read + Seek>(
             let value_at = base + u32_of(&entry[8..12]);
             if !inline {
                 let bulk = size > BULK && !matches!(tag, MAKER_NOTE | SR2_PRIVATE);
+                // Past the file's end, rawler passes it over too.
+                let outside = value_at.checked_add(size).is_none_or(|e| e > sparse.len);
+                if !bulk && size <= MAX_VALUE && !outside {
+                    large += if size > BULK { size } else { 0 };
+                    listed += if follows { size } else { 0 };
+                    if large > most_large || listed > MOST_LISTS {
+                        walked.leave_out("values past the most read", tag);
+                        return Ok(Some(walked));
+                    }
+                }
                 if bulk || size > MAX_VALUE || sparse.fetch(value_at, size).is_err() {
-                    // Past the file's end, rawler passes it over too.
-                    let outside = value_at.checked_add(size).is_none_or(|e| e > sparse.len);
                     if !outside && !UNREAD_BULK.contains(&tag) {
                         walked.leave_out("a value", tag);
                     }
@@ -934,6 +958,26 @@ mod tests {
         let walked = tiff(&mut sparse, 0, &[]).unwrap().unwrap();
         assert_eq!(walked.ifds, 64);
         assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
+    }
+
+    /// A directory of many entries that all name one long list of
+    /// offsets, or one long maker note: the walk ends at its most, not
+    /// after it has read the list for every entry, and says so.
+    #[test]
+    fn a_tiff_walk_reads_a_list_named_by_many_entries_to_its_most() {
+        let n = BULK as u32;
+        for entry in [(0x014a, 4, n / 4, 0xc010), (MAKER_NOTE, 7, 2 * n, 0xc010)] {
+            let mut file = a_tiff((1 << 20) + 0xc010, &vec![entry; 4000]);
+            file[0xc010..].fill(0);
+            let len = file.len() as u64;
+            let mut sparse = Sparse::new(Cursor::new(file), len).unwrap();
+            let walked = tiff(&mut sparse, 0, &[]).unwrap().unwrap();
+            let why = walked.left_out.map(|(why, _)| why);
+            assert_eq!(why, Some("values past the most read"));
+            // A value is looked at to be fetched and again to be read.
+            let most = 2 * (MOST_VALUES + len) / BLOCK + 64;
+            assert!(sparse.block_checks() <= most, "{}", sparse.block_checks());
+        }
     }
 
     /// A TIFF whose IFD points at itself ends the walk, not the read.

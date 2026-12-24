@@ -1617,3 +1617,101 @@ fn the_file_known_is_the_same_only_in_a_copy() {
     assert!(!known.same_as(saved.on_disk.as_ref().unwrap()));
     greycard_core::testing::remove_dir_retry(&dir);
 }
+
+/// A sidecar that is no regular file, here a named pipe an unpacked
+/// archive could hold, is refused at once: opened, it would hold the
+/// reader until somebody wrote to it, and a link to `/dev/zero` would be
+/// read until the memory ran out.
+#[cfg(unix)]
+#[test]
+fn a_pipe_in_a_sidecars_place_is_refused_and_not_waited_on() {
+    let dir = scratch("pipe");
+    let raw = dir.join("IMG_0001.CR3");
+    let path = Sidecar::path_for(&raw);
+    let made = std::process::Command::new("mkfifo").arg(&path).status();
+    assert!(made.expect("mkfifo runs").success());
+    let (tx, rx) = std::sync::mpsc::channel();
+    let reader = std::thread::spawn({
+        let path = path.clone();
+        move || tx.send(Sidecar::read_as_file(&path).is_err())
+    });
+    let refused = rx.recv_timeout(std::time::Duration::from_secs(3));
+    if refused.is_err() {
+        // The reader let go: a writer that comes and leaves is the end
+        // of the pipe.
+        drop(std::fs::OpenOptions::new().write(true).open(&path));
+    }
+    let _ = reader.join().unwrap();
+    assert_eq!(refused, Ok(true), "the read waits on the pipe");
+}
+
+/// The same for the other reads of a sidecar: which of two places' copy
+/// is the frame's, what a copy is to this build, which of two copies is
+/// newer, and a save over it. A pipe is kept, never moved aside or
+/// written over, as every file this build cannot read is.
+#[cfg(unix)]
+#[test]
+fn no_read_of_a_sidecar_waits_on_a_pipe() {
+    let dir = scratch("pipes");
+    let raw = dir.join("IMG_0001.CR3");
+    let (beside, under) = (
+        Sidecar::path_in(&raw, Placement::Beside),
+        Sidecar::path_in(&raw, Placement::Folder),
+    );
+    std::fs::create_dir_all(under.parent().unwrap()).unwrap();
+    for path in [&beside, &under] {
+        let made = std::process::Command::new("mkfifo").arg(path).status();
+        assert!(made.expect("mkfifo runs").success());
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn({
+        let (raw, beside, under) = (raw.clone(), beside.clone(), under.clone());
+        move || {
+            assert!(Sidecar::find(&raw).is_some());
+            assert_eq!(Sidecar::copy_is(&beside), CopyIs::Kept);
+            assert!(!Sidecar::set_aside_if_broken(&beside));
+            Sidecar::compare_copies(&beside, &under);
+            assert!(checked::keep_other(&beside).is_err());
+            let mut s = Sidecar::default();
+            s.record(exposed(0.5));
+            let stamp = stamp(200);
+            assert!(s.save_checked(&raw, Placement::Beside, &stamp).is_err());
+            tx.send(()).unwrap();
+        }
+    });
+    rx.recv_timeout(std::time::Duration::from_secs(10))
+        .expect("every read answers at once");
+    for path in [&beside, &under] {
+        use std::os::unix::fs::FileTypeExt;
+        let kind = std::fs::symlink_metadata(path).unwrap().file_type();
+        assert!(kind.is_fifo(), "left as it was");
+    }
+    greycard_core::testing::remove_dir_retry(&dir);
+}
+
+/// A file past the most read of a sidecar is refused by its size, before
+/// a byte of it is held, and one with no end in a sidecar's place too.
+#[cfg(unix)]
+#[test]
+fn a_sidecar_past_the_most_or_without_end_is_refused() {
+    let dir = scratch("past-most");
+    let path = Sidecar::path_for(&dir.join("IMG_0001.CR3"));
+    let file = std::fs::File::create(&path).unwrap();
+    file.set_len(checked::READ_MOST + 1).unwrap();
+    drop(file);
+    let e = Sidecar::bytes_at(&path).unwrap_err();
+    assert_eq!(e.kind(), std::io::ErrorKind::FileTooLarge);
+    assert_eq!(Sidecar::copy_is(&path), CopyIs::Kept);
+    std::fs::remove_file(&path).unwrap();
+    std::os::unix::fs::symlink("/dev/zero", &path).unwrap();
+    let e = Sidecar::bytes_at(&path).unwrap_err();
+    assert_eq!(e.kind(), std::io::ErrorKind::InvalidInput);
+    assert!(Sidecar::read_as_file(&path).is_err());
+    // A link to a sidecar is read as the sidecar.
+    std::fs::remove_file(&path).unwrap();
+    let real = dir.join("real.gcd");
+    std::fs::write(&real, "{}").unwrap();
+    std::os::unix::fs::symlink(&real, &path).unwrap();
+    assert_eq!(Sidecar::bytes_at(&path).unwrap(), b"{}");
+    greycard_core::testing::remove_dir_retry(&dir);
+}

@@ -32,7 +32,7 @@ use greycard_core::decode::Probe;
 use greycard_core::raw::{Shot, camera_name};
 use greycard_edit::baseline::FrameStart;
 use greycard_edit::meta::{Meta, Position};
-use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 
 pub mod bursts;
 pub mod carry;
@@ -113,6 +113,12 @@ impl Error {
             | Error::NewerSchema { path, .. } => Some(path),
             _ => None,
         }
+    }
+
+    /// Whether another connection held the library's lock past the wait
+    /// for it: nothing was written, and the same write may go later.
+    pub fn is_locked(&self) -> bool {
+        matches!(self, Error::Db(e) if e.sqlite_error_code() == Some(rusqlite::ErrorCode::DatabaseBusy))
     }
 }
 
@@ -721,6 +727,21 @@ fn first_step(tx: &rusqlite::Transaction<'_>, version: i32) -> rusqlite::Result<
 const META_SCHEMA: &str =
     "CREATE TABLE IF NOT EXISTS meta (name TEXT PRIMARY KEY, value TEXT NOT NULL);";
 
+/// What the develop keys in the rows were made under; none when the
+/// library does not say, or has no `meta` table yet.
+fn made_under(conn: &Connection) -> Result<Option<String>> {
+    if !conn.table_exists(None, "meta")? {
+        return Ok(None);
+    }
+    Ok(conn
+        .query_row(
+            "SELECT value FROM meta WHERE name = 'develop_keys'",
+            [],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
 /// The lens database the editor develops with, named as
 /// `Edit::develop_key` takes it (where it was found and when it was
 /// made), for the keys the index writes: set by the editor before the
@@ -1268,6 +1289,17 @@ impl StyleTags {
         }
     }
 
+    /// The style without its maker, "Reala Ace" of "Fujifilm Reala
+    /// Ace", to show beside a camera that names the maker already.
+    /// None with no style, and for a maker whose one rendering has no
+    /// name of its own ("Hasselblad").
+    pub fn style_name(&self) -> Option<&str> {
+        self.style
+            .as_deref()?
+            .strip_prefix(self.maker.as_deref()?)?
+            .strip_prefix(' ')
+    }
+
     /// The camera's frame as its column holds it.
     pub fn camera_frame_text(&self) -> Option<String> {
         self.camera_frame.map(|c| c.to_text())
@@ -1782,6 +1814,18 @@ pub fn mtime_of(metadata: &std::fs::Metadata) -> i64 {
         .unwrap_or(0)
 }
 
+/// What [`Library::prune_missing_but`] did with the missing files.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Pruned {
+    pub forgotten: usize,
+    /// Those in a folder the caller kept.
+    pub kept: usize,
+    /// Those left because the file is there after all, or a look at it
+    /// failed otherwise than "not there": the next pass over its folder
+    /// says which.
+    pub back: usize,
+}
+
 /// Now, in seconds, for `missing_since`.
 pub(crate) fn now_secs() -> i64 {
     SystemTime::now()
@@ -2147,7 +2191,7 @@ impl Library {
         // then finds the schema made. The first cut had both make
         // it, and the second got "database is locked".
         {
-            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let tx = index::begin(&mut conn)?;
             // Judged again under the write lock: the other opener may
             // have made it while this one waited.
             let now = State::read(&tx)?;
@@ -2882,6 +2926,16 @@ impl Library {
             .optional()?)
     }
 
+    /// The folders a network path read from a file may be under and still
+    /// be asked about: the roots kept beside the library, and the folders
+    /// the index holds files in, each of which the user opened.
+    pub fn trusted_folders(&self) -> Result<greycard_core::network::Trusted> {
+        let roots = roots::Roots::load(&roots::Roots::path_beside(self.path())).unwrap_or_default();
+        let mut trusted = greycard_core::network::Trusted::new(roots.list());
+        trusted.add(self.folders()?);
+        Ok(trusted)
+    }
+
     /// The file with this id, if the index holds it. Nothing is asked
     /// of the disk, which is what a caller on the window's thread
     /// wants when it has the id already.
@@ -3318,12 +3372,57 @@ impl Library {
         Ok(out)
     }
 
-    /// Forget every file in the library last found missing; how many
-    /// went.
+    /// Forget every file in the library last found missing and still not
+    /// there; how many went.
     pub fn prune_missing(&mut self) -> Result<usize> {
-        Ok(self
+        Ok(self.prune_missing_but(|_| false)?.forgotten)
+    }
+
+    /// [`Library::prune_missing`], the files of each folder `keep` is
+    /// true of left as they are. It is asked once a folder with files
+    /// missing, before anything is written, so it may look at the disk.
+    pub fn prune_missing_but(&mut self, keep: impl Fn(&Path) -> bool) -> Result<Pruned> {
+        let rows = self
             .conn
-            .execute("DELETE FROM files WHERE missing_since IS NOT NULL", [])?)
+            .prepare(
+                "SELECT folder, path, id FROM files WHERE missing_since IS NOT NULL \
+                 ORDER BY folder",
+            )?
+            .query_map([], |r| {
+                Ok((
+                    r.get::<_, Vec<u8>>(0)?,
+                    r.get::<_, Vec<u8>>(1)?,
+                    r.get::<_, i64>(2)?,
+                ))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let mut pruned = Pruned::default();
+        let mut go = Vec::new();
+        for folder in rows.chunk_by(|a, b| a.0 == b.0) {
+            if keep(&path_from_bytes(&folder[0].0)) {
+                pruned.kept += folder.len();
+                continue;
+            }
+            for (_, path, id) in folder {
+                // Found gone once, and maybe back since: its drive
+                // connected again, and no pass over it yet.
+                if index::is_file_or_unsure(&path_from_bytes(path)) {
+                    pruned.back += 1;
+                } else {
+                    go.push((path, id));
+                }
+            }
+        }
+        let tx = self.conn.transaction()?;
+        for (path, id) in go {
+            pruned.forgotten += tx
+                .prepare_cached(
+                    "DELETE FROM files WHERE id = ? AND path = ? AND missing_since IS NOT NULL",
+                )?
+                .execute(params![id, path])?;
+        }
+        tx.commit()?;
+        Ok(pruned)
     }
 
     /// Take every develop key out: what they were made under changed
@@ -3353,19 +3452,17 @@ impl Library {
 
     /// [`Library::settle_develop_keys`] against `under`, given.
     pub fn settle_develop_keys_under(&mut self, under: &str) -> Result<Option<usize>> {
-        let tx = self.conn.transaction()?;
-        // A library made at this schema before the table was part of it.
-        tx.execute_batch(META_SCHEMA)?;
-        let was: Option<String> = tx
-            .query_row(
-                "SELECT value FROM meta WHERE name = 'develop_keys'",
-                [],
-                |r| r.get(0),
-            )
-            .optional()?;
-        if was.as_deref() == Some(under) {
+        // Asked before the lock is taken: most launches end here.
+        if made_under(&self.conn)?.as_deref() == Some(under) {
             return Ok(None);
         }
+        // And again under it: another editor may have settled them.
+        let tx = index::begin(&mut self.conn)?;
+        if made_under(&tx)?.as_deref() == Some(under) {
+            return Ok(None);
+        }
+        // A library made at this schema before the table was part of it.
+        tx.execute_batch(META_SCHEMA)?;
         let cleared = tx.execute(
             "UPDATE files SET develop_key = NULL WHERE develop_key IS NOT NULL",
             [],
@@ -3387,22 +3484,23 @@ impl Library {
     /// path whose file is already gone still finds its row while its
     /// folder is there. The keywords go with the rows.
     pub fn forget(&mut self, paths: &[PathBuf]) -> Result<usize> {
-        let tx = self.conn.transaction()?;
+        // Keyed first: neither the lock nor the map below is held across
+        // a look at the disk.
+        let keys: Vec<PathBuf> = paths.iter().map(|p| canonical_file(p)).collect();
+        let tx = index::begin(&mut self.conn)?;
         let mut gone = 0;
         {
             let mut stmt = tx.prepare_cached("DELETE FROM files WHERE path = ?")?;
             // A frame the editor deleted has no archive write owed any
             // more (§233): its pending rows go with its row.
             let mut pending = tx.prepare_cached("DELETE FROM pending WHERE frame = ?")?;
-            for p in paths {
-                let key = path_bytes(&canonical_file(p));
+            for p in &keys {
+                let key = path_bytes(p);
                 gone += stmt.execute(params![key])?;
                 pending.execute(params![key])?;
             }
         }
         tx.commit()?;
-        // Keyed first: the map is not held across a look at the disk.
-        let keys: Vec<PathBuf> = paths.iter().map(|p| canonical_file(p)).collect();
         let mut given_up = index::given_up_files();
         for p in keys.iter().chain(paths) {
             given_up.remove(p);
@@ -3416,7 +3514,7 @@ impl Library {
     pub fn clear_pending_under(&mut self, root: &Path) -> Result<usize> {
         let root = nearest_canonical(root);
         let rows = self.pending_all()?;
-        let tx = self.conn.transaction()?;
+        let tx = index::begin(&mut self.conn)?;
         let mut gone = 0;
         {
             let mut stmt = tx.prepare_cached(
@@ -3455,7 +3553,7 @@ impl Library {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let tx = self.conn.transaction()?;
+        let tx = index::begin(&mut self.conn)?;
         let moved = {
             let id: Option<i64> = tx
                 .prepare_cached("SELECT id FROM files WHERE path = ?")?
@@ -3848,6 +3946,24 @@ mod tests {
     /// A phone's frame at its start, its own render on, is no develop;
     /// with the own render turned off it is one, so the frame shows its
     /// edited mark and a picture of ours, not the phone's JPEG.
+    #[test]
+    fn a_style_is_named_without_its_maker() {
+        let tags = |maker: Option<&str>, style: Option<&str>| StyleTags {
+            maker: maker.map(Into::into),
+            style: style.map(Into::into),
+            ..Default::default()
+        };
+        let named = |maker, style| tags(maker, style).style_name().map(str::to_string);
+        assert_eq!(
+            named(Some("Fujifilm"), Some("Fujifilm Reala Ace")).as_deref(),
+            Some("Reala Ace")
+        );
+        // One rendering, which its maker gives no name; and none read.
+        assert_eq!(named(Some("Hasselblad"), Some("Hasselblad")), None);
+        assert_eq!(named(Some("Fujifilm"), None), None);
+        assert_eq!(named(None, None), None);
+    }
+
     #[test]
     fn turning_a_phones_own_render_off_is_an_edit() {
         let raw = Path::new("IMG_0001.DNG");

@@ -354,6 +354,9 @@ pub struct Renderer {
     /// The device's largest texture side, which nothing made from a
     /// picture's size may pass.
     most_side: u32,
+    /// The largest a target the size of a view is made, a side: the
+    /// device's.
+    most_target: u32,
     /// The last reduced picture said in the log, its size and factor,
     /// so a develop of the same frame again is not said again; none
     /// once a picture that fits went up.
@@ -850,6 +853,7 @@ impl Renderer {
             source: None,
             full: (1, 1),
             most_side: device.limits().max_texture_dimension_2d.max(1),
+            most_target: device.limits().max_texture_dimension_2d.max(1),
             reduced_said: None,
             shortage: Default::default(),
             short_fit: u64::MAX,

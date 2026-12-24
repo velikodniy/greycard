@@ -56,6 +56,7 @@ mod layout;
 mod line;
 mod loader;
 mod migration;
+mod noreplace;
 mod sections;
 mod sidecar;
 mod sparse;
@@ -93,10 +94,11 @@ pub use frames::{
 };
 pub use line::{
     Exported, HISTORY, HandedOver, HeadAt, Line, Measured, Order, Row, Snapshot, Step, TOMBSTONES,
-    Written,
+    Written, file_name_of,
 };
 pub use loader::{ForFrame, Loader, NoStores};
 pub use migration::migrate;
+pub use noreplace::rename_noreplace;
 pub use sections::{
     Demosaic, Detail, DisplayCurve, HotPixels, LEARNED_CHROMA, Learned, Light, Noise, STRUCTURE,
     Sharpen, Tone, WhiteBalance,

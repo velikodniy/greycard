@@ -207,6 +207,12 @@ pub(crate) enum Told {
     /// inside a root moves no root's count, and the folder passes
     /// after it find the rows already where they are.
     Moved(Vec<PathBuf>),
+    /// Moves or deletes of the window's own that are not in the rows:
+    /// the folders they are in. Kept out by the library's lock past
+    /// [`Guard::writes_for`], they are still owed, and their `Moved` or
+    /// `Forgotten` comes when they are in; refused for anything else,
+    /// they are dropped, and the log says why.
+    NotWritten(Vec<PathBuf>),
     /// The rows of files the window deleted are gone, this many, and
     /// the folders they were in, so a root's tree over them is built
     /// again: a rejects folder deleted whole leaves no row to be a
@@ -457,6 +463,14 @@ pub(crate) struct Guard {
     /// How long a pass skipped for a share that did not answer its look
     /// waits to be looked at again ([`LOOK_AGAIN`]).
     pub(crate) look_again: Duration,
+    /// How long one write waits for the library's lock ([`LOCK_WAIT`]).
+    pub(crate) lock_wait: Duration,
+    /// How long the window's own moves and deletes may be kept out by
+    /// that lock before they are answered as not written
+    /// ([`WRITES_FOR`]).
+    pub(crate) writes_for: Duration,
+    /// How often they are tried after ([`WRITES_AGAIN`]).
+    pub(crate) writes_again: Duration,
     /// A test's hand in the pass: called before each file a pass in
     /// the background looks at, on the pass's thread.
     #[cfg(test)]
@@ -495,6 +509,23 @@ const LOCAL_PASS_WAIT: Duration = Duration::from_secs(15);
 /// its last file and its last batch.
 const LANE_LEAVE: Duration = Duration::from_secs(5);
 
+/// How long a write on the indexer's own connection waits for the
+/// library's lock: rusqlite's own timeout.
+const LOCK_WAIT: Duration = Duration::from_secs(5);
+
+/// How long the window's own moves and deletes may be kept out by the
+/// library's lock before they are answered as not written: many times
+/// what any write of ours holds it.
+const WRITES_FOR: Duration = Duration::from_secs(60);
+
+/// How often they are tried after that. Each try may hold the indexer's
+/// thread for [`LOCK_WAIT`].
+const WRITES_AGAIN: Duration = Duration::from_secs(30);
+
+/// The pause between two tries before they are answered, the asks heard
+/// in it.
+const WRITES_PAUSE: Duration = Duration::from_millis(200);
+
 impl Guard {
     /// How long a pass under `root` may say nothing before it is set
     /// aside: a share's wait, or a local disk's.
@@ -514,6 +545,9 @@ impl Default for Guard {
             wait: PASS_WAIT,
             local_wait: LOCAL_PASS_WAIT,
             look_again: LOOK_AGAIN,
+            lock_wait: LOCK_WAIT,
+            writes_for: WRITES_FOR,
+            writes_again: WRITES_AGAIN,
             #[cfg(test)]
             each_file: None,
         }
@@ -1059,23 +1093,25 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
-/// How many times the lane's busy handler waits on a held lock before
-/// the query answers busy: 10 ms each, so the five seconds of
-/// rusqlite's own timeout.
-const LANE_BUSY_TRIES: i32 = 500;
+thread_local! {
+    /// How long the busy handler of this thread's connection waits on a
+    /// held lock before the query answers busy.
+    static LANE_LOCK_WAIT: std::cell::Cell<Duration> = const { std::cell::Cell::new(LOCK_WAIT) };
+}
 
 /// The lane's connection's busy handler: says the pass is moving, and
-/// waits a moment, up to [`LANE_BUSY_TRIES`] times.
+/// waits a moment, up to [`LANE_LOCK_WAIT`] in all.
 fn lane_busy(tries: i32) -> bool {
     LANE_BEAT.with(|b| {
         if let Some(beat) = &*b.borrow() {
             beat();
         }
     });
-    if tries >= LANE_BUSY_TRIES {
+    const MOMENT: Duration = Duration::from_millis(10);
+    if MOMENT * tries.unsigned_abs() >= LANE_LOCK_WAIT.get() {
         return false;
     }
-    std::thread::sleep(Duration::from_millis(10));
+    std::thread::sleep(MOMENT);
     true
 }
 
@@ -1091,12 +1127,13 @@ struct Lane {
 }
 
 impl Lane {
-    fn start(path: &Path) -> Option<Lane> {
+    fn start(path: &Path, lock_wait: Duration) -> Option<Lane> {
         let (jobs, taken) = mpsc::channel::<LaneJob>();
         let path = path.to_path_buf();
         let spawned = std::thread::Builder::new()
             .name("greycard index pass".into())
             .spawn(move || {
+                LANE_LOCK_WAIT.set(lock_wait);
                 let mut lib = match Library::open(&path) {
                     Ok(lib) => lib,
                     Err(e) => {
@@ -1270,7 +1307,7 @@ fn heard<R>(back: Back<R>, told: &dyn Fn(Told)) -> Option<R> {
 /// (`aside`), so what they say does not pile up while this one runs.
 fn on_lane<R: Send + 'static>(
     lane: &mut Option<Lane>,
-    path: &Path,
+    (path, lock_wait): (&Path, Duration),
     wait: Duration,
     told: &dyn Fn(Told),
     leaving: &dyn Fn() -> bool,
@@ -1278,7 +1315,7 @@ fn on_lane<R: Send + 'static>(
     job: impl FnOnce(&mut Library, &dyn Fn(Word)) -> R + Send + 'static,
 ) -> Ran<R> {
     if lane.is_none() {
-        *lane = Lane::start(path);
+        *lane = Lane::start(path, lock_wait);
     }
     let Some(running) = lane.as_ref() else {
         return Ran::Lost;
@@ -1764,6 +1801,9 @@ fn serve(
             return;
         }
     };
+    if let Err(e) = lib.set_busy_timeout(guard.lock_wait) {
+        tracing::warn!("index: the wait for the library's lock: {e}");
+    }
     told(Told::Opened(path.clone()));
     // The develop keys in the rows were made under a recipe, a lens
     // database and the looks and profiles as they were then: any of
@@ -1814,9 +1854,14 @@ fn serve(
     let mut fresh: Vec<PathBuf> = Vec::new();
     // The roots whose own walk landed whole since the last turn.
     let mut walked_whole: Vec<PathBuf> = Vec::new();
+    // The window's own moves and deletes not in the rows yet, and the
+    // files whose rows are to be read again behind them.
+    let mut writes = writes::Writes::default();
+    let mut files: Vec<PathBuf> = Vec::new();
     loop {
         mark_walked(&mut lib, &mut walked_whole, &mut fresh);
         if leaving() {
+            writes.leave(&mut lib, &waiting, told);
             if let Some(lane) = lane.take() {
                 lane.finish(LANE_LEAVE);
             }
@@ -1953,7 +1998,15 @@ fn serve(
         // them again; with neither, wait for the next ask. Idle in both
         // waits: an ask sent meanwhile is counted owed until taken.
         let held = waits.held.load(Ordering::SeqCst) && pending.is_none();
-        let first = if held && !background.is_empty() {
+        let idle = pending.is_none() && background.is_empty();
+        let first = if writes.unanswered() || (!writes.is_empty() && idle) {
+            // In hand all the while: the rows are yet to follow.
+            match waiting.recv_timeout(WRITES_PAUSE) {
+                Ok(ask) => Some(ask),
+                Err(mpsc::RecvTimeoutError::Timeout) => None,
+                Err(mpsc::RecvTimeoutError::Disconnected) => return,
+            }
+        } else if held && !background.is_empty() {
             // Passes waiting and held: the next ask, or a moment to see
             // whether they are let go. In hand all the while, as the
             // window is told: the index has yet to say what they find.
@@ -1991,26 +2044,19 @@ fn serve(
         // Everything waiting, at once: the files deduplicated, and
         // of the folders only the newest, since a folder the window
         // has already left is nobody's question.
-        let mut files: Vec<PathBuf> = Vec::new();
-        let mut forget: Vec<PathBuf> = Vec::new();
-        let mut moves: Vec<(PathBuf, PathBuf)> = Vec::new();
         for ask in first.into_iter().chain(waiting.try_iter()) {
             // Taken: in hand now (working is set), owed no more.
             waits.busy.owed.fetch_sub(1, Ordering::SeqCst);
             match ask {
-                Ask::Moved(more) => {
+                Ask::Moved(_) | Ask::Forget(_) => {
                     files_waiting.fetch_sub(1, Ordering::SeqCst);
-                    moves.extend(more);
+                    writes.take(ask);
                 }
                 Ask::File(p) => {
                     files_waiting.fetch_sub(1, Ordering::SeqCst);
                     if !files.contains(&p) {
                         files.push(p);
                     }
-                }
-                Ask::Forget(paths) => {
-                    files_waiting.fetch_sub(1, Ordering::SeqCst);
-                    forget.extend(paths);
                 }
                 Ask::KeysStale => {
                     match lib.clear_develop_keys() {
@@ -2264,32 +2310,25 @@ fn serve(
                 }
                 Ask::Scored(folders) => told(Told::Scored(folders)),
                 Ask::Leave => {
+                    writes.leave(&mut lib, &waiting, told);
                     mark_walked(&mut lib, &mut walked_whole, &mut fresh);
                     return;
                 }
             }
         }
-        // The window's own moves first, so the saves after them find
-        // each row at its new path; each read again there.
-        let mut moved_through: Vec<PathBuf> = Vec::new();
-        for (from, to) in &moves {
-            match lib.file_moved(from, to) {
-                Ok(_) => {
-                    if !files.contains(to) {
-                        files.push(to.clone());
-                    }
-                    for dir in [from.parent(), to.parent()].into_iter().flatten() {
-                        if !moved_through.iter().any(|d| d == dir) {
-                            moved_through.push(dir.to_path_buf());
-                        }
-                    }
-                }
-                Err(e) => tracing::warn!("index: {} moved, its row not: {e}", from.display()),
-            }
+        // The window's own moves and deletes first, in the order asked, so
+        // the files read after them, as the disk has them, find each row
+        // at its path now, and none a delete took away.
+        let passes = !background.is_empty() && !waits.held.load(Ordering::SeqCst);
+        if writes.due(!files.is_empty() || pending.is_some() || passes, guard) {
+            writes.run(&mut lib, guard.writes_for, &mut files, told);
         }
-        if !moved_through.is_empty() {
-            told(Told::Moved(moved_through));
+        // The rest would find the rows as they were, and wait on the same
+        // lock. Once these are answered it goes on, to be answered too.
+        if writes.unanswered() {
+            continue;
         }
+        let files = std::mem::take(&mut files);
         if !files.is_empty() {
             lib.set_lightroom_takes(waits.lightroom());
             let mut rehashed = Vec::new();
@@ -2309,22 +2348,6 @@ fn serve(
                 }
             }
             told(Told::FilesIndexed(rehashed, placed_in));
-        }
-        // After the saves: a save of a frame deleted since is a row
-        // written for a file that is gone, and this takes it away.
-        if !forget.is_empty() {
-            match lib.forget(&forget) {
-                Ok(n) => {
-                    let mut folders: Vec<PathBuf> = Vec::new();
-                    for dir in forget.iter().filter_map(|f| f.parent()) {
-                        if !folders.iter().any(|d| d == dir) {
-                            folders.push(dir.to_path_buf());
-                        }
-                    }
-                    told(Told::Forgotten(n, folders));
-                }
-                Err(e) => tracing::warn!("index: rows of deleted files not forgotten: {e}"),
-            }
         }
         if let Some(pass) = pending.take() {
             let mut held = Held {
@@ -2472,9 +2495,12 @@ fn serve(
         let each_file = guard.each_file.clone();
         let wait = guard.wait_for(&key);
         let left_behind = left_behind_at(&key);
+        // A walk begun with writes still owed gives way for a try of them
+        // now and then, and goes on from where it stopped.
+        let owing = (tree.is_some() && !writes.is_empty()).then_some(guard.writes_again);
         let ran = on_lane(
             &mut lane,
-            &path,
+            (&path, guard.lock_wait),
             wait,
             told,
             &leaving,
@@ -2494,6 +2520,7 @@ fn serve(
                         || waits.folders.load(Ordering::SeqCst)
                         || waits.added.load(Ordering::SeqCst) > 0
                         || waits.held.load(Ordering::SeqCst)
+                        || owing.is_some_and(|w| started.elapsed() >= w)
                 };
                 // A long pass says now and then that it has written rows,
                 // so a view of the roots fills in while a large root is
@@ -3328,7 +3355,7 @@ fn window_pass_guarded(
     let hung = &mut *held.hung;
     let ran = on_lane(
         held.lane,
-        held.path,
+        (held.path, guard.lock_wait),
         wait,
         told,
         &leaving,
@@ -4917,7 +4944,7 @@ pub(crate) fn told(app: &App, told: Told) {
                 crate::panel::time_shift::indexed(&state, app, &worker);
             }
         }
-        Told::Moved(folders) => {
+        Told::Moved(folders) | Told::NotWritten(folders) => {
             let mut st = state.borrow_mut();
             // A move from one root to another moves both counts.
             crate::roots::recount(&mut st);
@@ -4964,20 +4991,28 @@ fn back_online(state: &Rc<Shared>, app: &App, path: &Path) {
     if back.is_empty() {
         return;
     }
-    let was = st.views.library.offline.clone();
-    for root in &back {
-        st.views.library.offline.remove(root);
-        tracing::info!("library: {} answered its pass; online", root.display());
-    }
-    let now = st.views.library.offline.clone();
-    if let Some(worker) = crate::WORKER.with(|w| w.borrow().clone()) {
-        crate::rows::roots_changed(&mut st, &worker, &was, &now);
-    }
-    crate::sync::follow_offline(&mut st, app);
-    crate::panel::browser::rebuild_browser(&mut st, app);
-    crate::roots::show(&st, app);
+    roots_online(&mut st, app, &back);
     // Walked just now: watched or on the timer as what it is on now.
     crate::roots::came_back(&mut st, app, &back, false);
+}
+
+/// The roots `back` taken out of those offline, the window following:
+/// tiles, pictures, the frame on screen, and the roots' rows. Watching and
+/// walking them is the caller's.
+pub(crate) fn roots_online(st: &mut State, app: &App, back: &[PathBuf]) {
+    let was = st.views.library.offline.clone();
+    for root in back {
+        st.views.library.offline.remove(root);
+        tracing::info!("library: {} answered; online", root.display());
+    }
+    crate::roots::look_while_offline(st);
+    let now = st.views.library.offline.clone();
+    if let Some(worker) = crate::WORKER.with(|w| w.borrow().clone()) {
+        crate::rows::roots_changed(st, &worker, &was, &now);
+    }
+    crate::sync::follow_offline(st, app);
+    crate::panel::browser::rebuild_browser(st, app);
+    crate::roots::show(st, app);
 }
 
 /// What the window says of a root whose pass was skipped, or left
@@ -5016,6 +5051,7 @@ fn reread(state: &Rc<Shared>, app: &App, changed: bool) {
     }
     // The frame under the loupe may be one this answer reached.
     crate::panel::cull::show_shot(&state.borrow(), app);
+    crate::panel::cull::show_style(&state.borrow(), app);
     crate::panel::position::show(&state.borrow(), app);
 }
 
@@ -5048,6 +5084,8 @@ mod busy_tests {
         assert!(!busy.any(&none, &[PathBuf::from("/photos")]));
     }
 }
+
+mod writes;
 
 #[cfg(test)]
 mod tests;

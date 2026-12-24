@@ -46,6 +46,9 @@ export component CropSection inherits Section {
     // The Crop button: the window's, which R shares.
     callback crop-clicked();
     callback geometry-changed();
+    /// The Portrait switch turned by hand, before the
+    /// `geometry-changed` that refits the crop to it.
+    callback portrait-flipped();
     /// A change of the geometry over, after which the engine may be
     /// asked for a develop: a slider let go, an aspect typed and
     /// accepted or left.
@@ -179,6 +182,7 @@ export component CropSection inherits Section {
                 function flip() {
                     if (self.usable) {
                         root.portrait = !root.portrait;
+                        root.portrait-flipped();
                         root.geometry-changed();
                     }
                 }

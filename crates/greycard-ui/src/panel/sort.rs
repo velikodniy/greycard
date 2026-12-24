@@ -6,7 +6,9 @@ use std::rc::Rc;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::roots::View;
-use crate::sort::{Choice, button_words, entries, picked, turned, way_words};
+use crate::sort::{
+    Choice, button_shown, button_words, by_shown, entries, picked, turned, way_words,
+};
 use crate::worker::Worker;
 use crate::{App, Shared, SortMenu, State, i18n, tr};
 
@@ -22,7 +24,7 @@ pub(crate) fn menu_of(st: &State) -> SortMenu {
         .iter()
         .map(|e| match e {
             None => SharedString::from(tr!("Hand order")),
-            Some(by) => SharedString::from(i18n::text(by.words())),
+            Some(by) => SharedString::from(by_shown(*by)),
         })
         .collect();
     let (ways, descending): (Vec<SharedString>, bool) = match choice {
@@ -48,16 +50,12 @@ pub(crate) fn menu_of(st: &State) -> SortMenu {
             } else {
                 i18n::text(&way.to_lowercase())
             };
-            tr!(
-                "Sort: {}, {way}",
-                i18n::text(&button_words(choice)),
-                way = way
-            )
+            tr!("Sort: {}, {way}", button_shown(choice), way = way)
         }
-        _ => tr!("Sort: {}", i18n::text(&button_words(choice))),
+        _ => tr!("Sort: {}", button_shown(choice)),
     };
     SortMenu {
-        words: i18n::text(&button_words(choice)).into(),
+        words: button_shown(choice).into(),
         label: i18n::text(&button_words(choice).to_lowercase()).into(),
         tip: tip.into(),
         entries: ModelRc::new(VecModel::from(words)),

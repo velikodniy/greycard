@@ -1074,8 +1074,9 @@ fn a_look_change_with_a_tool_in_hand_leaves_nothing_to_bring_it_back() {
 }
 
 /// A Subject the worker makes again for a patch drawn over it
-/// replaces the one held, unasked, and does not turn the overlay
-/// on; one asked for does.
+/// replaces the one held, unasked. The overlay is up from the ask, its
+/// mask with no edit yet, and no raster that lands turns it on: turned
+/// off while the model ran, by hand or by a slider, it stays off.
 #[test]
 fn a_subject_made_again_for_a_patch_replaces_the_one_held() {
     let app = window(1);
@@ -1100,10 +1101,36 @@ fn a_subject_made_again_for_a_patch_replaces_the_one_held() {
         .develop
         .asked
         .insert((id, 0), Shape::Subject {});
-    app.set_show_mask(false);
+    assert!(app.get_show_mask(), "shown from the ask");
     crate::panel::deliver::deliver(&app, made(200));
-    assert!(app.get_show_mask(), "asked for: shown");
-    app.set_show_mask(false);
+    assert!(app.get_show_mask(), "found: shown still");
+    for by_slider in [false, true] {
+        app.set_show_mask(true);
+        state
+            .borrow_mut()
+            .develop
+            .asked
+            .insert((id, 0), Shape::Subject {});
+        if by_slider {
+            app.set_exposure(0.5);
+            app.invoke_view_changed();
+        } else {
+            crate::testing::press(&app, "o");
+        }
+        assert!(!app.get_show_mask(), "off as the model runs");
+        crate::panel::deliver::deliver(&app, made(200));
+        assert!(!app.get_show_mask(), "found, by slider {by_slider}: off");
+        // Back to no edit as the model runs: off still.
+        app.set_exposure(0.0);
+        app.invoke_view_changed();
+        state
+            .borrow_mut()
+            .develop
+            .asked
+            .insert((id, 0), Shape::Subject {});
+        crate::panel::deliver::deliver(&app, made(200));
+        assert!(!app.get_show_mask(), "no edit, turned off since: off");
+    }
     crate::panel::deliver::deliver(&app, made(9));
     assert!(!app.get_show_mask(), "made again: not shown");
     // Asked again after a reopen: not shown either.
@@ -5481,6 +5508,44 @@ fn the_depth_shape_comes_from_its_button_and_reads_the_frames_map() {
     crate::testing::remove_dir_retry(&dir);
 }
 
+/// Either end of a range slider passes a key's release on to the
+/// window, as a slider does: with a tool of the crop's in hand, Space
+/// held there zooms once, at its release, and the end keeps the keys.
+#[test]
+fn a_range_sliders_end_passes_spaces_release_on() {
+    use crate::testing::{click, click_id, press, range_end_at};
+    use slint::platform::{Key, WindowEvent};
+    const RANGE: &str = "AdjustmentsSection::depth-slider";
+    let app = window(1);
+    let (_state, _worker) = crate::testing::state_for(&app, Vec::new());
+    app.set_panel_tab("Masks".into());
+    app.invoke_new_mask();
+    app.set_depth_offered(true);
+    click_id(&app, "AdjustmentsSection::depth-button");
+    app.set_depth_near(0.2);
+    app.set_depth_far(0.6);
+    // The level is in hand, as the crop's tools are, with this tab up.
+    app.set_level_mode(true);
+    let zooms = Rc::new(std::cell::Cell::new(0));
+    let n = zooms.clone();
+    app.on_zoom_key(move |_| n.set(n.get() + 1));
+    for (i, end) in ["low", "high"].into_iter().enumerate() {
+        let (x, y) = range_end_at(&app, RANGE, end);
+        click(&app, x, y);
+        let text: slint::SharedString = " ".into();
+        app.window()
+            .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        assert_eq!(zooms.get(), i, "{end}: it waits for the release");
+        app.window()
+            .dispatch_event(WindowEvent::KeyReleased { text });
+        assert_eq!(zooms.get(), i + 1, "{end}: a tap");
+        let ends = || (app.get_depth_near(), app.get_depth_far());
+        let before = ends();
+        press(&app, Key::RightArrow);
+        assert_ne!(ends(), before, "{end}: the arrow is still its own");
+    }
+}
+
 /// The Depth shape's Range, one slider with Near and Far its ends: a
 /// screen reader meets each end as a slider of its own; an end dragged
 /// past the other pushes it along, either way; the keys step the
@@ -6024,13 +6089,12 @@ fn an_undo_after_a_declined_download_does_not_bring_the_shape_back() {
     crate::testing::remove_scratch(state, &dir);
 }
 
-/// Show mask follows the chosen mask's edit, as Lightroom's overlay
-/// does, and the toggle is the one thing that says whether the red is
-/// up. A mask with no edit shows; a look slider moved turns the toggle
-/// off; the slider put back, no edit again, turns it on. Thrown by hand
-/// (the toggle, or its key) it stands until the next such move.
+/// The toggle is the one thing that says whether the red is up. A mask
+/// chosen or given a shape with no edit yet shows; a look slider moved
+/// turns the toggle off, and the slider put back leaves it off. Thrown
+/// by hand (the toggle, or its key) it stands until the next such move.
 #[test]
-fn show_mask_follows_whether_the_mask_has_an_edit() {
+fn show_mask_turns_on_for_a_shape_or_a_choice_and_off_for_an_edit() {
     let app = window(1);
     let (state, _worker) = crate::testing::state_for(&app, Vec::new());
     app.set_panel_tab("Masks".into());
@@ -6069,31 +6133,35 @@ fn show_mask_follows_whether_the_mask_has_an_edit() {
     down();
     assert!(app.get_show_mask(), "no edit yet: it stays");
 
-    // A look slider moved: off. Put back: on again.
+    // A look slider moved: off. Put back: off still.
     app.set_exposure(0.5);
     app.invoke_view_changed();
     assert!(!app.get_show_mask(), "an edit to see");
     app.set_exposure(0.0);
     app.invoke_view_changed();
-    assert!(app.get_show_mask(), "no edit again");
-    assert_eq!(shown(), Some(0));
+    assert!(!app.get_show_mask(), "no edit again: off still");
+    assert_eq!(shown(), None);
 
-    // On by hand over an edit, the next move hides it again; off by
-    // hand with no edit, the next edit and its reset turn it on.
+    // On by hand over an edit, the next move hides it again, one back
+    // to no edit too; off by hand with no edit, the next edit and its
+    // reset leave it off.
     app.set_exposure(0.5);
     app.invoke_view_changed();
     by_hand(true);
     app.set_exposure(0.6);
     app.invoke_view_changed();
     assert!(!app.get_show_mask(), "every move over an edit hides it");
+    by_hand(true);
     app.set_exposure(0.0);
     app.invoke_view_changed();
+    assert!(!app.get_show_mask(), "a move back to no edit hides it too");
+    by_hand(true);
     by_hand(false);
     app.set_exposure(0.3);
     app.invoke_view_changed();
     app.set_exposure(0.0);
     app.invoke_view_changed();
-    assert!(app.get_show_mask(), "back to no edit: on");
+    assert!(!app.get_show_mask(), "back to no edit: off still");
 
     // With an edit in the mask, a tool put down gives the toggle back
     // as it was.
@@ -6114,6 +6182,232 @@ fn show_mask_follows_whether_the_mask_has_an_edit() {
     by_hand(false);
     app.invoke_target_changed(2);
     assert!(app.get_show_mask(), "no edit: on");
+}
+
+const EXPOSURE: &str = "LightSection::exposure";
+
+/// A window on one photo with a mask chosen, a Luminance its shape and
+/// no edit in it, so its red is up.
+fn unedited_mask() -> (App, Rc<Shared>, Rc<Worker>) {
+    let app = window(1);
+    app.window()
+        .set_size(slint::LogicalSize::new(1500.0, 4000.0));
+    let (state, worker) = crate::testing::state_for(&app, crate::testing::folder(1));
+    app.invoke_select(0);
+    rest();
+    app.set_panel_tab("Masks".into());
+    app.invoke_new_mask();
+    app.invoke_add_shape("Luminance".into(), "Add".into());
+    app.invoke_stop_placing();
+    crate::testing::settle(&app);
+    rest();
+    assert!(app.get_show_mask(), "no edit yet: on");
+    (app, state, worker)
+}
+
+/// Exposure dragged from below zero through it to above, and back to
+/// rest at zero: the red is off at every step after the first move,
+/// and once the drag is over.
+#[test]
+fn a_slider_dragged_across_neutral_does_not_flash_the_red() {
+    use slint::platform::{PointerEventButton, WindowEvent};
+    let (app, _state, _worker) = unedited_mask();
+    let (x, y) = crate::testing::track_middle(&app, EXPOSURE);
+    let at = |dx: f32| slint::LogicalPosition::new(x + dx, y);
+    let send = |e: WindowEvent| app.window().dispatch_event(e);
+    let button = PointerEventButton::Left;
+    send(WindowEvent::PointerMoved {
+        position: at(-20.0),
+    });
+    send(WindowEvent::PointerPressed {
+        position: at(-20.0),
+        button,
+    });
+    send(WindowEvent::PointerMoved {
+        position: at(-30.0),
+    });
+    assert!(app.get_exposure() < 0.0, "{}", app.get_exposure());
+    assert!(!app.get_show_mask(), "the first move hides it");
+    let mut neutral = 0;
+    for dx in (-30..=30).chain((-30..30).rev()) {
+        send(WindowEvent::PointerMoved {
+            position: at(dx as f32),
+        });
+        let v = app.get_exposure();
+        neutral += usize::from(v == 0.0);
+        assert!(!app.get_show_mask(), "at {v}");
+        if dx == 30 {
+            assert!(v > 0.0, "{v}");
+        }
+    }
+    assert!(neutral > 0, "the drag passed zero");
+    // Let go where the value is zero, found from the left.
+    for dx in -30..=30 {
+        send(WindowEvent::PointerMoved {
+            position: at(dx as f32),
+        });
+        if app.get_exposure() == 0.0 {
+            send(WindowEvent::PointerReleased {
+                position: at(dx as f32),
+                button,
+            });
+            break;
+        }
+    }
+    rest();
+    assert_eq!(app.get_exposure(), 0.0);
+    assert!(!app.get_show_mask(), "let go at zero: off");
+}
+
+/// Every other way back to no edit leaves the red off, whether a
+/// slider or the user's own hand (O) turned it off: a zero typed, the
+/// label's double-click, Ctrl+Z, a section's reset, and the chosen
+/// mask's row clicked again. O turns it on after, and the next move
+/// off.
+#[test]
+fn show_mask_stays_off_when_the_mask_is_put_back_to_no_edit() {
+    use slint::platform::Key;
+    for how in ["typed", "double-click", "undo", "section reset", "row"] {
+        for by_hand in [false, true] {
+            let (app, _state, _worker) = unedited_mask();
+            if by_hand {
+                crate::testing::press(&app, "o");
+                assert!(!app.get_show_mask(), "O: off");
+            }
+            app.set_exposure(0.5);
+            app.invoke_view_changed();
+            rest();
+            assert!(!app.get_show_mask(), "an edit");
+            match how {
+                "typed" => {
+                    let (at, size) = crate::testing::slider_field(&app, EXPOSURE);
+                    click(&app, at.x + size.width / 2.0, at.y + size.height / 2.0);
+                    crate::testing::type_text(&app, "0");
+                    crate::testing::press(&app, Key::Return);
+                }
+                "double-click" => {
+                    let (x, y) = crate::testing::slider_label(&app, EXPOSURE);
+                    click(&app, x, y);
+                    click(&app, x, y);
+                }
+                "undo" => app.invoke_undo(),
+                "section reset" => app.invoke_section_reset("light".into()),
+                _ => {
+                    app.set_exposure(0.0);
+                    app.invoke_view_changed();
+                    app.invoke_target_changed(app.get_target());
+                }
+            }
+            crate::testing::settle(&app);
+            rest();
+            let case = format!("{how}, by hand {by_hand}");
+            assert_eq!(app.get_exposure(), 0.0, "{case}: no edit");
+            assert!(!app.get_show_mask(), "{case}: off");
+            crate::testing::press(&app, "o");
+            assert!(app.get_show_mask(), "{case}: O turns it on");
+            app.set_exposure(0.3);
+            app.invoke_view_changed();
+            assert!(!app.get_show_mask(), "{case}: the next move hides it");
+        }
+    }
+}
+
+/// Another mask chosen and this one again, still with no edit: its red
+/// is up, as for any mask chosen with no edit.
+#[test]
+fn a_mask_put_back_to_no_edit_shows_when_chosen_again() {
+    let (app, _state, _worker) = unedited_mask();
+    let first = app.get_target();
+    app.invoke_new_mask();
+    let second = app.get_target();
+    app.set_exposure(0.5);
+    app.invoke_view_changed();
+    app.invoke_target_changed(first);
+    app.set_exposure(0.5);
+    app.invoke_view_changed();
+    app.set_exposure(0.0);
+    app.invoke_view_changed();
+    assert!(!app.get_show_mask(), "put back: off");
+    app.invoke_target_changed(second);
+    assert!(!app.get_show_mask(), "an edit: left as it was");
+    app.invoke_target_changed(first);
+    assert!(app.get_show_mask(), "chosen again with no edit: on");
+}
+
+/// The chosen mask's own row clicked again, a brush its first shape:
+/// the brush is taken up again and the red left as it was, off or on,
+/// with the brush in hand already or put down before, and once it is
+/// down again.
+#[test]
+fn a_brush_masks_own_row_clicked_again_leaves_show_mask() {
+    for in_hand in [true, false] {
+        for on in [false, true] {
+            let app = window(1);
+            let (state, _worker) = crate::testing::state_for(&app, Vec::new());
+            let down = || tool_down(&mut state.borrow_mut(), &app);
+            state.borrow_mut().develop.source_size = (3000, 2000);
+            app.set_panel_tab("Masks".into());
+            app.invoke_new_mask();
+            app.invoke_add_shape("Brush".into(), "Add".into());
+            app.invoke_place_pressed(300.0, 200.0, false);
+            app.invoke_place_dragged(380.0, 260.0);
+            app.invoke_place_released();
+            assert!(app.get_show_mask());
+            if !in_hand {
+                app.invoke_stop_placing();
+                down();
+                assert!(app.get_show_mask(), "drawn, no edit yet: it stays");
+            }
+            if !on {
+                crate::testing::press(&app, "o");
+            }
+            let case = format!("in hand {in_hand}, on {on}");
+            app.invoke_target_changed(1);
+            assert!(state.borrow().develop.placing.is_some(), "{case}: taken up");
+            assert_eq!(app.get_show_mask(), on, "{case}");
+            app.invoke_stop_placing();
+            down();
+            assert_eq!(app.get_show_mask(), on, "{case}: down");
+        }
+    }
+}
+
+/// A tool taken up and put down with nothing drawn gives Show mask back
+/// as it was, no edit in the mask or not; one that drew into a mask
+/// with no edit leaves its red up.
+#[test]
+fn a_tool_put_down_with_nothing_drawn_puts_show_mask_back() {
+    for kind in ["Radial", "Linear", "Brush"] {
+        let app = window(1);
+        let (state, _worker) = crate::testing::state_for(&app, Vec::new());
+        let down = || tool_down(&mut state.borrow_mut(), &app);
+        state.borrow_mut().develop.source_size = (3000, 2000);
+        app.set_panel_tab("Masks".into());
+        app.invoke_new_mask();
+        app.invoke_add_shape("Luminance".into(), "Add".into());
+        for on in [true, false] {
+            if app.get_show_mask() != on {
+                crate::testing::press(&app, "o");
+            }
+            app.invoke_add_shape(kind.into(), "Add".into());
+            assert!(app.get_show_mask(), "{kind}: in hand");
+            app.invoke_stop_placing();
+            down();
+            assert_eq!(app.get_show_mask(), on, "{kind}: nothing drawn");
+        }
+        app.invoke_add_shape(kind.into(), "Add".into());
+        app.invoke_place_pressed(300.0, 200.0, false);
+        app.invoke_place_dragged(380.0, 260.0);
+        app.invoke_place_released();
+        let shapes = state.borrow().develop.edit.adjustments[0]
+            .mask
+            .components
+            .len();
+        assert_eq!(shapes, 2, "{kind}: it landed");
+        app.invoke_stop_placing();
+        down();
+        assert!(app.get_show_mask(), "{kind}: drawn, no edit yet");
+    }
 }
 
 /// A shape's row under the pointer shows that shape alone, added
@@ -7515,4 +7809,27 @@ fn every_depth_shape_is_pending_while_the_map_is_asked() {
     assert!(!pending(&st, (2, 1), &Shape::Subject {}), "not a Depth");
     st.develop.masks_failed.insert((1, 0), (Shape::DEPTH, None));
     assert!(!pending(&st, (2, 0), &far), "the map failed");
+}
+
+/// A preset whose brush runs to a point far off the picture, applied:
+/// the window's own bake paints it in bounded work. On a thread, so
+/// that one that never ends fails the test rather than hanging the
+/// suite.
+#[test]
+fn a_preset_with_a_far_brush_point_bakes_in_time() {
+    let json = r#"{"version":10,"name":"far","sections":["adjustments"],"edit":{"adjustments":[
+        {"id":1,"mask":{"components":[{"shape":{"kind":"brush","strokes":[
+        {"points":[[0.0,0.3],[1e9,0.3]],"radius":0.05,"feather":0.5,"flow":1.0}]}}]}}]}}"#;
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let edit = greycard_edit::Preset::from_json(json)
+            .unwrap()
+            .applied(&Edit::default());
+        let (mut rasters, mut learned) = (HashMap::new(), HashMap::new());
+        let (locals, _) = bake_locals(&edit, &mut rasters, &mut learned, 0.667, None);
+        let raster = &locals[0].rasters[0].as_ref().unwrap().0;
+        tx.send([raster.at(0.9, 0.3), raster.at(0.9, 0.5)])
+    });
+    let weights = rx.recv_timeout(std::time::Duration::from_secs(60));
+    assert_eq!(weights, Ok([1.0, 0.0]));
 }

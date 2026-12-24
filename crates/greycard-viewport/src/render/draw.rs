@@ -272,6 +272,17 @@ enum Through {
     Tap(Tap),
 }
 
+/// The part of `rect` (x, y, width, height) inside a target of `size`;
+/// none where that is empty.
+pub(super) fn cut_to(rect: (u32, u32, u32, u32), size: (u32, u32)) -> Option<(u32, u32, u32, u32)> {
+    let (x, y, w, h) = rect;
+    let (w, h) = (
+        w.min(size.0.saturating_sub(x)),
+        h.min(size.1.saturating_sub(y)),
+    );
+    (w > 0 && h > 0).then_some((x, y, w, h))
+}
+
 impl Renderer {
     /// The parameters the wide mean's pass reads (`fs_wide`): the
     /// preview's `white`, the Oklab matrices, and the factor `k` the
@@ -1130,6 +1141,7 @@ impl Renderer {
         tiles: &[Tile],
         peaking: Option<[f32; 3]>,
     ) -> gpu::Texture {
+        let (width, height) = self.held(width, height);
         let target = match &self.target {
             Some(t) if t.width() == width && t.height() == height => t.clone(),
             _ => {
@@ -1157,7 +1169,14 @@ impl Renderer {
             Through::Encoded,
             Part::WHOLE,
         );
-        for tile in tiles {
+        // A tile laid out for a view past the target (`held`) is cut to
+        // it, and one wholly past it not drawn: wgpu refuses a viewport
+        // outside its target.
+        let tiles: Vec<_> = tiles
+            .iter()
+            .filter_map(|t| cut_to(t.rect, (width, height)).map(|rect| (t, rect)))
+            .collect();
+        for &(tile, rect) in &tiles {
             self.draw_source(
                 &mut encoder,
                 &target,
@@ -1165,7 +1184,7 @@ impl Renderer {
                 Some((tile.texture, tile.full)),
                 Through::Encoded,
                 Part {
-                    rect: Some(tile.rect),
+                    rect: Some(rect),
                     layer: Layer::Both,
                 },
             );
@@ -1176,10 +1195,10 @@ impl Renderer {
             // texels over its factor times the zoom.
             let planes: Vec<_> = tiles
                 .iter()
-                .filter_map(|t| {
+                .filter_map(|&(t, rect)| {
                     let zoom = t.view.zoom * self.factor_of(t.texture, t.full) as f32;
                     let blocks = magnify::blocked(t.view.zoom, t.view.pixel, t.view.blocks);
-                    shown_rect(&t.view, t.rect).map(|r| (r, zoom, blocks))
+                    shown_rect(&t.view, rect).map(|r| (r, zoom, blocks))
                 })
                 .take(MOST_RECTS)
                 .collect();
@@ -1531,9 +1550,18 @@ impl Renderer {
         }
     }
 
+    /// A view's size held to the device's largest texture: a window
+    /// past it (a runaway size on Windows, issue 839) would have us ask
+    /// for a target the device refuses, which ends the process. The
+    /// view is then drawn short and stretched over its place.
+    fn held(&self, width: u32, height: u32) -> (u32, u32) {
+        (width.min(self.most_target), height.min(self.most_target))
+    }
+
     /// Draw the view: `width` by `height` display pixels, `zoom` display
     /// pixels per image pixel, the image pixel `center` in the middle.
     pub fn render(&mut self, width: u32, height: u32, v: &View) -> (gpu::Texture, bool) {
+        let (width, height) = self.held(width, height);
         self.sync_sample(v);
         self.sync_wide(v);
         let same = !self.redraw

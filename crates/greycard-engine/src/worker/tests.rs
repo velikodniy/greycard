@@ -46,6 +46,7 @@ fn run_fake_set(
                 read_position: false,
                 seed_blend: false,
                 ours: None,
+                ours_beside: Vec::new(),
                 moved_from: None,
                 out: dir.join("out").join(format!("{n}.jpg")),
             }
@@ -8386,6 +8387,7 @@ fn a_set_short_by_the_engines_own_sets_waits_for_nothing() {
             read_position: false,
             seed_blend: false,
             ours: None,
+            ours_beside: Vec::new(),
             out: dir.join(format!("waits-none-{i}.jpg")),
             moved_from: None,
         }
@@ -8461,6 +8463,7 @@ fn a_set_short_of_the_card_waits_once() {
             read_position: false,
             seed_blend: false,
             ours: None,
+            ours_beside: Vec::new(),
             out: dir.join(format!("waits-once-{i}.jpg")),
             moved_from: None,
         }
@@ -8809,6 +8812,7 @@ fn a_set_short_of_the_card_gives_it_back_once() {
         read_position: false,
         seed_blend: false,
         ours: None,
+        ours_beside: Vec::new(),
         out: dir.join(format!("short-set-{i}.jpg")),
         moved_from: None,
     };
@@ -8877,6 +8881,7 @@ fn a_set_short_of_1024_alone_is_written_at_512() {
         read_position: false,
         seed_blend: false,
         ours: None,
+        ours_beside: Vec::new(),
         out: dir.join(format!("short-set-big-{i}.jpg")),
         moved_from: None,
     };
@@ -8951,6 +8956,7 @@ fn a_canceled_set_is_not_tried_again_at_512() {
             read_position: false,
             seed_blend: false,
             ours: None,
+            ours_beside: Vec::new(),
             out: dir.join("short-set-cancel.jpg"),
             moved_from: None,
         }],
@@ -10892,6 +10898,7 @@ fn a_set_queued_behind_another_sees_its_last_file() {
             read_position: false,
             seed_blend: false,
             ours: None,
+            ours_beside: Vec::new(),
             out: out.clone(),
             moved_from: None,
         };
@@ -10961,6 +10968,7 @@ fn overwrite_if_changed_passes_over_only_its_own_current_file() {
         read_position: false,
         seed_blend: false,
         ours,
+        ours_beside: Vec::new(),
         out: out.clone(),
         moved_from: None,
     };
@@ -11040,6 +11048,208 @@ fn overwrite_if_changed_passes_over_only_its_own_current_file() {
     crate::testing::remove_dir_retry(&dir);
 }
 
+/// A frame moved aside takes no name planned for another frame of its
+/// set: a raw and its camera JPEG to `X.jpg` and `X-1.jpg`, a file
+/// already at `X.jpg`, and the raw's Keep both goes to `X-2.jpg`. So
+/// for a file of ours another program changed to the same size, and for
+/// a file put there under Increment since the set was named; with the
+/// writes overlapping and one at a time.
+#[test]
+fn a_frame_moved_aside_takes_no_name_of_its_set() {
+    use crate::queue::{Done, Frame, Ours, Set, Written};
+    use greycard_render::export::{OnExists, Settings};
+    const GIB: u64 = 1 << 30;
+    let stranger = b"someone's own".to_vec();
+    let changed = Ours {
+        bytes: stranger.len() as u64,
+        written: vec![Written {
+            hash: "what we wrote".into(),
+            fingerprint: None,
+        }],
+    };
+    let ways = [
+        (OnExists::OverwriteIfChanged, true, None),
+        (OnExists::OverwriteIfChanged, false, Some(changed)),
+        (OnExists::Increment, false, None),
+    ];
+    for (policy, keep_both, ours) in ways {
+        for free in [Some(64 * GIB), Some(GIB)] {
+            let (dir, paths) = dngs("set-names", &["X.dng", "Y.dng"], 160, 120);
+            let (tx, rx) = std::sync::mpsc::channel();
+            let tx = Mutex::new(tx);
+            let worker = Worker::new(move |o| {
+                if let Outcome::SetFrameDone { done, .. } = o {
+                    tx.lock().unwrap().send(done).unwrap();
+                }
+            });
+            worker.export_free_by_test(free);
+            let outs = [dir.join("X.jpg"), dir.join("X-1.jpg")];
+            std::fs::write(&outs[0], &stranger).unwrap();
+            let mut set = Set::new(2, None, Settings::default(), policy);
+            if keep_both {
+                set = set.with_beside(vec![outs[0].clone()]);
+            }
+            let frames = (0..2)
+                .map(|i| Frame {
+                    source: paths[i].clone(),
+                    edit: Edit::default(),
+                    version: None,
+                    turn: 0,
+                    time_shift: 0,
+                    said: Default::default(),
+                    read_position: false,
+                    seed_blend: false,
+                    ours: if i == 0 { ours.clone() } else { None },
+                    ours_beside: Vec::new(),
+                    out: outs[i].clone(),
+                    moved_from: None,
+                })
+                .collect();
+            worker.send(Job::ExportSet {
+                set: Arc::new(set),
+                frames,
+            });
+            let written: Vec<PathBuf> = (0..2)
+                .map(|_| {
+                    match rx
+                        .recv_timeout(std::time::Duration::from_secs(120))
+                        .expect("a frame done")
+                    {
+                        Done::Exported { path, .. } => path,
+                        other => panic!("{policy:?}: {other:?}"),
+                    }
+                })
+                .collect();
+            worker.stop();
+            assert_eq!(
+                written,
+                [dir.join("X-2.jpg"), outs[1].clone()],
+                "{policy:?}, {free:?}"
+            );
+            assert_eq!(std::fs::read(&outs[0]).unwrap(), stranger, "{policy:?}");
+            crate::testing::remove_dir_retry(&dir);
+        }
+    }
+}
+
+/// Another program's file comes to the export's name while the frame is
+/// developed, after the name was chosen: it stays, and the policy is
+/// asked again with it there. A new name where the policy takes one,
+/// passed over under Skip, and written over under Overwrite, as one
+/// there a moment sooner would be. So for our own stale file, swapped
+/// for another of its size. No temporary file is left.
+#[test]
+fn a_file_that_comes_while_the_frame_develops_is_not_written_over() {
+    use crate::queue::{Done, Frame, Ours, Set, Written};
+    use greycard_render::export::{OnExists, Settings};
+    let theirs = b"theirs, just now".to_vec();
+    let made = b"ours, before now".to_vec();
+    let ours = Ours {
+        bytes: made.len() as u64,
+        written: vec![Written {
+            hash: blake3::hash(&made).to_hex().to_string(),
+            fingerprint: Some("an earlier edit".into()),
+        }],
+    };
+    let (changed, increment) = (OnExists::OverwriteIfChanged, OnExists::Increment);
+    // The policy, what is there from the start, the name another
+    // program takes, and the name the export lands on, if any.
+    type Case<'a> = (
+        OnExists,
+        &'a [(&'a str, &'a [u8])],
+        &'a str,
+        Option<&'a str>,
+    );
+    let cases: [Case; 7] = [
+        (increment, &[], "X.jpg", Some("X-1.jpg")),
+        (
+            increment,
+            &[("X.jpg", b"first")],
+            "X-1.jpg",
+            Some("X-2.jpg"),
+        ),
+        (changed, &[], "X.jpg", Some("X-1.jpg")),
+        (changed, &[("X.jpg", &made)], "X.jpg", Some("X-1.jpg")),
+        (
+            changed,
+            &[("X.jpg", b"first"), ("X-1.jpg", &made)],
+            "X-1.jpg",
+            Some("X-2.jpg"),
+        ),
+        (OnExists::Skip, &[], "X.jpg", None),
+        (OnExists::Overwrite, &[], "X.jpg", Some("X.jpg")),
+    ];
+    for (i, (policy, there, taken, lands)) in cases.into_iter().enumerate() {
+        let (dir, paths) = dngs("came-first", &["X.dng"], 96, 64);
+        let out = dir.join("out");
+        std::fs::create_dir_all(&out).unwrap();
+        for (name, bytes) in there {
+            std::fs::write(out.join(name), bytes).unwrap();
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let tx = Mutex::new(tx);
+        let (at, bytes) = (out.join(taken), theirs.clone());
+        let worker = Worker::new(move |o| match o {
+            // Said on the worker's thread, the name chosen and the
+            // develop not begun.
+            Outcome::SetFrameStarted { .. } => std::fs::write(&at, &bytes).unwrap(),
+            Outcome::SetFrameDone { done, .. } => tx.lock().unwrap().send(done).unwrap(),
+            _ => {}
+        });
+        let held = |name: &str| {
+            there
+                .iter()
+                .any(|(n, b)| *n == name && *b == made)
+                .then(|| ours.clone())
+        };
+        worker.send(Job::ExportSet {
+            set: Arc::new(Set::new(1, Some(out.clone()), Settings::default(), policy)),
+            frames: vec![Frame {
+                source: paths[0].clone(),
+                edit: Edit::default(),
+                version: None,
+                turn: 0,
+                time_shift: 0,
+                said: Default::default(),
+                read_position: false,
+                seed_blend: false,
+                ours: held("X.jpg"),
+                ours_beside: held("X-1.jpg")
+                    .map(|o| (out.join("X-1.jpg"), o))
+                    .into_iter()
+                    .collect(),
+                out: out.join("X.jpg"),
+                moved_from: None,
+            }],
+        });
+        let done = rx
+            .recv_timeout(std::time::Duration::from_secs(120))
+            .expect("the worker answers");
+        worker.stop();
+        let mut want: std::collections::BTreeSet<&str> = there.iter().map(|(n, _)| *n).collect();
+        want.insert(taken);
+        match (lands, &done) {
+            (Some(name), Done::Exported { path, proof, .. }) => {
+                want.insert(name);
+                assert_eq!(*path, out.join(name), "case {i}");
+                let (_, hash) = crate::queue::hash_file(path).unwrap();
+                assert_eq!(proof.hash, Some(hash), "case {i}");
+            }
+            (None, Done::Skipped { path }) => assert_eq!(*path, out.join(taken), "case {i}"),
+            _ => panic!("case {i}: {done:?}"),
+        }
+        if lands != Some(taken) {
+            assert_eq!(std::fs::read(out.join(taken)).unwrap(), theirs, "case {i}");
+        }
+        let names: std::collections::BTreeSet<String> = std::fs::read_dir(&out)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert!(names.iter().eq(want.iter()), "case {i}: {names:?}");
+        crate::testing::remove_dir_retry(&dir);
+    }
+}
+
 /// A set's frames are written on the writer's thread, said from there,
 /// where the machine has room for a frame beside the next develop; with
 /// too little free, or nothing read of it, each is written and said on
@@ -11076,6 +11286,7 @@ fn a_set_s_frames_are_written_beside_the_next_develop_with_room() {
                 read_position: false,
                 seed_blend: false,
                 ours: None,
+                ours_beside: Vec::new(),
                 out: dir.join(format!("beside-{i}.jpg")),
                 moved_from: None,
             })

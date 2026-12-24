@@ -1,7 +1,7 @@
 //! `greycard library`: the index brought up to date, listed by filter,
 //! and a Lightroom catalog brought across.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use clap::Subcommand;
@@ -22,8 +22,11 @@ pub(crate) enum LibraryAction {
         /// folders not followed
         #[arg(long)]
         tree: bool,
-        /// Afterwards, forget every file in the whole library last
-        /// found gone from its path, not only under the folders given
+        /// Then forget every file in the library that is still missing.
+        /// Files in a folder that is gone or empty are kept unless no
+        /// folder is given, since a drive may only be unplugged. Files in
+        /// a library folder that is gone or empty, and files that cannot
+        /// be checked, are always kept
         #[arg(long)]
         prune: bool,
     },
@@ -118,6 +121,7 @@ fn root_mapping(text: &str) -> Result<(String, PathBuf), String> {
 /// The library subcommand: the index brought up to date, or listed.
 pub(crate) fn library(db: Option<PathBuf>, action: LibraryAction) -> Result<()> {
     use greycard_library::{Filter, Library};
+    let given = db.clone();
     let path = match db {
         Some(path) => path,
         None => Library::user_path().context("no data directory for the library")?,
@@ -186,6 +190,11 @@ pub(crate) fn library(db: Option<PathBuf>, action: LibraryAction) -> Result<()> 
             if dirs.is_empty() && !prune {
                 anyhow::bail!("say which folders to index");
             }
+            // Before the pass, which would mark the frames of a folder
+            // not there missing.
+            if prune {
+                all_there(&dirs, &path, given.as_deref())?;
+            }
             for dir in &dirs {
                 let start = std::time::Instant::now();
                 let report = if tree {
@@ -231,8 +240,8 @@ pub(crate) fn library(db: Option<PathBuf>, action: LibraryAction) -> Result<()> 
                 }
             }
             if prune {
-                let gone = lib.prune_missing().context("pruning")?;
-                println!("{:<13} {gone} missing files forgotten", "pruned");
+                let named = !dirs.is_empty();
+                println!("{}", prune_away(&mut lib, &path, given.as_deref(), named)?);
             }
             lib.checkpoint().ok();
             println!(
@@ -310,6 +319,172 @@ pub(crate) fn library(db: Option<PathBuf>, action: LibraryAction) -> Result<()> 
         }
         LibraryAction::ImportLightroom { .. } => unreachable!("taken before the library opens"),
     }
+}
+
+/// An error for the first of `dirs` that is no folder to be listed: a
+/// prune would forget its frames, and an unplugged drive's folder looks
+/// as a deleted one does. For one not there it says how to forget it if
+/// it is deleted, by the topmost folder gone, since a pass over one whose
+/// parent is gone too is an error; a drive's own root gone has no parent
+/// to be told by, and no such way. `path` is the library's, and `db` as
+/// the command line gave it.
+fn all_there(dirs: &[PathBuf], path: &Path, db: Option<&Path>) -> Result<()> {
+    let Some((dir, e)) = dirs
+        .iter()
+        .find_map(|d| std::fs::read_dir(d).err().map(|e| (d, e)))
+    else {
+        return Ok(());
+    };
+    let shown = dir.display();
+    if dir.metadata().is_ok_and(|m| !m.is_dir()) {
+        anyhow::bail!("nothing forgotten: {shown} is not a folder");
+    }
+    if !greycard_edit::looked_not_there(&e) {
+        anyhow::bail!("nothing forgotten: cannot read {shown}: {e}");
+    }
+    let gone = dir
+        .ancestors()
+        .take_while(|d| !d.as_os_str().is_empty() && !d.is_dir())
+        .last()
+        .unwrap_or(dir);
+    if gone.parent().is_none() {
+        anyhow::bail!("nothing forgotten: {shown} is not there; connect its drive and try again");
+    }
+    let whole = std::path::absolute(gone).unwrap_or_else(|_| gone.to_path_buf());
+    let mut away = folders(path)?;
+    away.retain(|r| (r.starts_with(&whole) || whole.starts_with(r)) && !there(r));
+    let run = match removed_first(&away) {
+        first if first.is_empty() => "Run".to_string(),
+        first => first.replacen("remove", "Remove", 1) + "run",
+    };
+    anyhow::bail!(
+        "nothing forgotten: {shown} is not there. Unplugged? Connect it. Deleted? {run}: {}, \
+         then {}",
+        command(db, &format!("index --tree {}", quoted(gone))),
+        command(db, "index --prune")
+    )
+}
+
+/// Whether `dir` is there with something in it: a folder not there, or
+/// left empty, is what an unplugged drive leaves.
+fn there(dir: &Path) -> bool {
+    std::fs::read_dir(dir).is_ok_and(|mut d| d.next().is_some())
+}
+
+/// Whether `dir` cannot be read, which says nothing of its files.
+fn unread(dir: &Path) -> bool {
+    std::fs::read_dir(dir).is_err_and(|e| !greycard_edit::looked_not_there(&e))
+}
+
+/// The folders of the library at `path`. A list that will not read, or
+/// that the editor or an export has set aside for that, says nothing of
+/// what they are, and is an error.
+fn folders(path: &Path) -> Result<Vec<PathBuf>> {
+    let list = greycard_library::Roots::path_beside(path);
+    if let Some(aside) = greycard_library::Roots::set_aside(&list) {
+        anyhow::bail!("{UNREAD}: {}", aside.display());
+    }
+    let roots = match greycard_library::Roots::look(&list) {
+        Ok(Some(roots)) => roots,
+        Ok(None) => anyhow::bail!("{UNREAD}: {}", list.display()),
+        Err(e) => return Err(e).context(format!("{UNREAD}: {}", list.display())),
+    };
+    Ok(roots.list().to_vec())
+}
+
+const UNREAD: &str = "nothing forgotten: cannot read the library's folder list";
+
+/// What comes before a prune that is to forget the frames of `roots`,
+/// folders of the library whose frames it keeps; nothing for none.
+fn removed_first(roots: &[PathBuf]) -> String {
+    if roots.is_empty() {
+        return String::new();
+    }
+    let roots: Vec<_> = roots.iter().map(|r| r.display().to_string()).collect();
+    format!(
+        "remove {} from the library in the editor, then ",
+        roots.join(" and ")
+    )
+}
+
+/// `greycard library` with `rest`, on the library this run was given.
+fn command(db: Option<&Path>, rest: &str) -> String {
+    match db {
+        Some(db) => format!("greycard library --db {} {rest}", quoted(db)),
+        None => format!("greycard library {rest}"),
+    }
+}
+
+/// `path` for a command to be pasted into a terminal.
+fn quoted(path: &Path) -> String {
+    quoted_for(&path.to_string_lossy(), cfg!(windows))
+}
+
+/// [`quoted`], for Windows or not. A name on Windows holds no `"`, and a
+/// backslash before the closing one would take it for part of the path;
+/// elsewhere a name may hold anything, and single quotes keep it all.
+fn quoted_for(path: &str, windows: bool) -> String {
+    if windows {
+        format!("\"{}\"", path.trim_end_matches('\\'))
+    } else {
+        format!("'{}'", path.replace('\'', r"'\''"))
+    }
+}
+
+/// Forget the missing files, and say how many went and how many were
+/// kept: always one that is there again. After a pass over folders
+/// (`named`), a file goes only when its own folder is [`there`], since
+/// nothing on the disk tells an unplugged drive from a folder deleted.
+/// With no folder given the user asks for those too, and only the
+/// library's own folders that are not there keep theirs, as the editor
+/// takes such a one for offline. `path` is the library's, and `db` as the
+/// command line gave it.
+fn prune_away(
+    lib: &mut greycard_library::Library,
+    path: &Path,
+    db: Option<&Path>,
+    named: bool,
+) -> Result<String> {
+    let folders = folders(path)?;
+    // Whether each library folder with files missing is there: the others
+    // are not looked at, so one that hangs holds up only its own.
+    let looked = std::cell::RefCell::new(std::collections::HashMap::new());
+    let away = |root: &PathBuf| {
+        let mut looked = looked.borrow_mut();
+        *looked.entry(root.clone()).or_insert_with(|| !there(root))
+    };
+    // The library folders away whose removal would let a file kept go.
+    let holding = std::cell::RefCell::new(std::collections::BTreeSet::new());
+    let pruned = lib
+        .prune_missing_but(|folder| {
+            let root = folders.iter().find(|r| folder.starts_with(r) && away(r));
+            let held = root.filter(|_| !unread(folder));
+            holding.borrow_mut().extend(held.cloned());
+            root.is_some() || (named && !there(folder))
+        })
+        .context("pruning")?;
+    let mut said = format!(
+        "{:<13} {} missing files forgotten",
+        "pruned", pruned.forgotten
+    );
+    if pruned.back > 0 {
+        said.push_str(&format!(
+            "\n{:<13} {} missing files that are back or unreadable",
+            "kept", pruned.back
+        ));
+    }
+    if pruned.kept > 0 {
+        let holding: Vec<PathBuf> = holding.into_inner().into_iter().collect();
+        said.push_str(&format!(
+            "\n{:<13} {} missing files in folders that are gone, empty, or unreadable; connect \
+             the drive and index it, or {}run {} to forget those in gone or empty folders",
+            "kept",
+            pruned.kept,
+            removed_first(&holding),
+            command(db, "index --prune")
+        ));
+    }
+    Ok(said)
 }
 
 /// The orders `library list --sort` takes: each of the grid's, and
@@ -657,5 +832,384 @@ mod tests {
         );
         drop(lib);
         greycard_core::testing::remove_dir_retry(&d);
+    }
+
+    /// `library index --tree <folder> --prune` with the folder not there,
+    /// as a drive's is once it is unplugged, forgets none of its frames:
+    /// they are away, and a drive's worth would have to be read again.
+    #[test]
+    fn a_prune_of_a_folder_that_is_not_there_forgets_nothing() {
+        use greycard_library::{Library, fixture};
+        let dir = greycard_engine::testing::scratch_dir("cli-prune-away");
+        let drive = dir.join("drive");
+        std::fs::create_dir_all(&drive).unwrap();
+        fixture::write_frame(&drive.join("a.tif"), &fixture::R5, 1);
+        let db = dir.join("library.sqlite");
+        let index = |prune| {
+            library(
+                Some(db.clone()),
+                LibraryAction::Index {
+                    dirs: vec![drive.clone()],
+                    tree: true,
+                    prune,
+                },
+            )
+        };
+        index(false).unwrap();
+        let held = || Library::open(&db).unwrap().len().unwrap();
+        assert_eq!(held(), 1);
+        greycard_core::testing::rename_retry(&drive, dir.join("unplugged"));
+        let why = index(true).unwrap_err().to_string();
+        assert!(why.starts_with("nothing forgotten: "), "{why}");
+        assert_eq!(held(), 1);
+        // Nor marked missing, for a later prune of another folder.
+        let lib = Library::open(&db).unwrap();
+        let listed = lib.query(&greycard_library::Filter::default()).unwrap();
+        assert_eq!(listed.len(), 1);
+        drop(lib);
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// `library index` over `dirs`, then the paths left in the library,
+    /// missing or not, by name.
+    fn indexed(db: &Path, dirs: &[&Path], tree: bool, prune: bool) -> (Result<()>, Vec<String>) {
+        let done = library(
+            Some(db.to_path_buf()),
+            LibraryAction::Index {
+                dirs: dirs.iter().map(|d| d.to_path_buf()).collect(),
+                tree,
+                prune,
+            },
+        );
+        let lib = greycard_library::Library::open(db).unwrap();
+        let mut names = Vec::new();
+        for filter in ["", "missing:yes"] {
+            let filter = greycard_library::Filter::parse(filter).unwrap();
+            for e in lib.query(&filter).unwrap() {
+                names.push(e.path.file_name().unwrap().to_string_lossy().into_owned());
+            }
+        }
+        names.sort();
+        (done, names)
+    }
+
+    /// A prune over the parent of several drives keeps the frames of one
+    /// unplugged, and forgets a file deleted from a folder that is there.
+    /// Only a prune with no folder given forgets the first.
+    #[test]
+    fn a_prune_over_a_parent_keeps_a_drive_that_is_not_there() {
+        use greycard_library::fixture;
+        let dir = greycard_engine::testing::scratch_dir("cli-prune-parent");
+        let drives = dir.join("drives");
+        let (one, two) = (drives.join("one"), drives.join("two"));
+        std::fs::create_dir_all(one.join("shoot")).unwrap();
+        std::fs::create_dir_all(&two).unwrap();
+        fixture::write_frame(&one.join("shoot").join("a.tif"), &fixture::R5, 1);
+        fixture::write_frame(&two.join("b.tif"), &fixture::R5, 2);
+        fixture::write_frame(&two.join("c.tif"), &fixture::R5, 3);
+        let db = dir.join("library.sqlite");
+        let (done, names) = indexed(&db, &[&drives], true, false);
+        done.unwrap();
+        assert_eq!(names, ["a.tif", "b.tif", "c.tif"]);
+        greycard_core::testing::rename_retry(&one, dir.join("unplugged"));
+        std::fs::remove_file(two.join("c.tif")).unwrap();
+        let (done, names) = indexed(&db, &[&drives], true, true);
+        done.unwrap();
+        assert_eq!(names, ["a.tif", "b.tif"], "the drive's is kept");
+        let (done, names) = indexed(&db, &[], false, true);
+        done.unwrap();
+        assert_eq!(names, ["b.tif"], "asked for with no folder given");
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// What the refusal says to do for a deleted folder does it, one
+    /// whose parent went with it included.
+    #[test]
+    fn a_deleted_folder_is_forgotten_as_the_refusal_says() {
+        use greycard_library::fixture;
+        let dir = greycard_engine::testing::scratch_dir("cli-prune-deleted");
+        let year = dir.join("photos").join("2024");
+        let shoot = year.join("shoot");
+        std::fs::create_dir_all(&shoot).unwrap();
+        fixture::write_frame(&shoot.join("a.tif"), &fixture::R5, 1);
+        let db = dir.join("library.sqlite");
+        indexed(&db, &[&shoot], false, false).0.unwrap();
+        greycard_core::testing::remove_dir_retry(&year);
+        let (refused, names) = indexed(&db, &[&shoot], false, true);
+        let why = refused.unwrap_err().to_string();
+        assert!(
+            why.contains(&command(
+                Some(&db),
+                &format!("index --tree {}, then", quoted(&year))
+            )),
+            "{why}"
+        );
+        assert!(why.ends_with(&command(Some(&db), "index --prune")), "{why}");
+        assert_eq!(names, ["a.tif"]);
+        indexed(&db, &[&year], true, false).0.unwrap();
+        let (done, names) = indexed(&db, &[], false, true);
+        done.unwrap();
+        assert!(names.is_empty(), "{names:?}");
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// A folder of the library that is not there keeps its frames
+    /// through a prune with no folder given, until it is taken out.
+    #[test]
+    fn a_prune_with_no_folder_keeps_a_library_folder_not_there() {
+        use greycard_library::{Roots, fixture};
+        let dir = greycard_engine::testing::scratch_dir("cli-prune-root");
+        let drive = dir.join("drive");
+        std::fs::create_dir_all(&drive).unwrap();
+        fixture::write_frame(&drive.join("a.tif"), &fixture::R5, 1);
+        let db = dir.join("library.sqlite");
+        let roots = Roots::path_beside(&db);
+        Roots::from_list(vec![drive.clone()]).save(&roots).unwrap();
+        indexed(&db, &[&drive], true, false).0.unwrap();
+        greycard_core::testing::rename_retry(&drive, dir.join("unplugged"));
+        // Marked missing by a pass that names it.
+        indexed(&db, &[&drive], true, false).0.unwrap();
+        let (done, names) = indexed(&db, &[], false, true);
+        done.unwrap();
+        assert_eq!(names, ["a.tif"]);
+        Roots::default().save(&roots).unwrap();
+        let (done, names) = indexed(&db, &[], false, true);
+        done.unwrap();
+        assert!(names.is_empty(), "{names:?}");
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// Missing files whose folder is left empty, as a mount point is, are
+    /// kept by a prune over it, which names this run's library in what it
+    /// says to do; with no folder given they go, unless the empty folder
+    /// is the library's own.
+    #[test]
+    fn a_prune_keeps_the_missing_files_of_an_empty_folder() {
+        use greycard_library::{Library, Roots, fixture};
+        let dir = greycard_engine::testing::scratch_dir("cli-prune-empty");
+        let folder = dir.join("drive");
+        std::fs::create_dir_all(&folder).unwrap();
+        let (a, b) = (folder.join("a.tif"), folder.join("b.tif"));
+        fixture::write_frame(&a, &fixture::R5, 1);
+        fixture::write_frame(&b, &fixture::R5, 2);
+        let db = dir.join("library.sqlite");
+        indexed(&db, &[&folder], false, false).0.unwrap();
+        std::fs::remove_file(&a).unwrap();
+        indexed(&db, &[&folder], false, false).0.unwrap();
+        std::fs::remove_file(&b).unwrap();
+        let (done, names) = indexed(&db, &[&folder], false, true);
+        done.unwrap();
+        assert_eq!(names, ["a.tif", "b.tif"]);
+        let mut lib = Library::open(&db).unwrap();
+        let said = prune_away(&mut lib, &db, Some(&db), true).unwrap();
+        assert!(said.contains("1 missing files in folders"), "{said}");
+        let run = format!("or run {} to forget", command(Some(&db), "index --prune"));
+        assert!(said.contains(&run), "{said}");
+        let roots = Roots::path_beside(&db);
+        Roots::from_list(vec![folder.clone()]).save(&roots).unwrap();
+        let said = prune_away(&mut lib, &db, None, false).unwrap();
+        assert!(said.contains(" 0 missing files forgotten"), "{said}");
+        let first = format!(
+            "remove {} from the library in the editor, then run",
+            folder.display()
+        );
+        assert!(said.contains(&first), "{said}");
+        Roots::default().save(&roots).unwrap();
+        let said = prune_away(&mut lib, &db, None, false).unwrap();
+        assert!(said.contains(" 1 missing files forgotten"), "{said}");
+        assert_eq!(lib.len().unwrap(), 1, "b's row, never marked");
+        drop(lib);
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// A printed command names the library it was run on, and only when
+    /// one was given; its paths can be pasted on each platform.
+    #[test]
+    fn a_printed_command_can_be_pasted() {
+        assert_eq!(
+            command(None, "index --prune"),
+            "greycard library index --prune"
+        );
+        let given = command(Some(Path::new("test.sqlite")), "index --prune");
+        assert!(given.starts_with("greycard library --db ") && given.contains("test.sqlite"));
+        assert_eq!(quoted_for(r"E:\shoot\", true), r#""E:\shoot""#);
+        assert_eq!(quoted_for("/a b/$c", false), "'/a b/$c'");
+        assert_eq!(quoted_for("/it's", false), r"'/it'\''s'");
+    }
+
+    /// A folder that cannot be read, or is a file, is refused as what it
+    /// is, with no way given to forget it.
+    #[test]
+    fn a_refusal_says_what_is_true_of_the_folder() {
+        let dir = greycard_engine::testing::scratch_dir("cli-prune-true");
+        let file = dir.join("a.txt");
+        std::fs::write(&file, b"").unwrap();
+        let db = dir.join("library.sqlite");
+        let why = |d: &Path| {
+            let given = [dir.to_path_buf(), d.to_path_buf()];
+            all_there(&given, &db, None).unwrap_err().to_string()
+        };
+        assert!(why(&file).ends_with("is not a folder"));
+        let gone = why(&dir.join("gone"));
+        assert!(gone.contains("is not there. Unplugged?"), "{gone}");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let shut = dir.join("shut");
+            std::fs::create_dir_all(shut.join("in")).unwrap();
+            let mode = |m| {
+                std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(m)).unwrap();
+            };
+            mode(0o000);
+            let said = std::fs::metadata(shut.join("in"))
+                .is_err()
+                .then(|| [why(&shut.join("in")), why(&shut)]);
+            mode(0o755);
+            // Run as root, the mode stops nothing.
+            for said in said.into_iter().flatten() {
+                assert!(said.contains("forgotten: cannot read "), "{said}");
+                assert!(!said.contains("greycard library"), "{said}");
+            }
+        }
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// Rows marked missing whose files are back, their drive connected
+    /// again and no pass over it yet, are kept by either prune, and are
+    /// listed again after a pass.
+    #[test]
+    fn a_prune_keeps_the_files_of_a_drive_connected_again() {
+        use greycard_library::{Library, fixture};
+        let dir = greycard_engine::testing::scratch_dir("cli-prune-back");
+        let (drive, other) = (dir.join("drive"), dir.join("other"));
+        std::fs::create_dir_all(&drive).unwrap();
+        std::fs::create_dir_all(&other).unwrap();
+        fixture::write_frame(&drive.join("a.tif"), &fixture::R5, 1);
+        fixture::write_frame(&drive.join("b.tif"), &fixture::R5, 2);
+        fixture::write_frame(&other.join("c.tif"), &fixture::R5, 3);
+        let db = dir.join("library.sqlite");
+        indexed(&db, &[&drive], true, false).0.unwrap();
+        let away = dir.join("unplugged");
+        greycard_core::testing::rename_retry(&drive, &away);
+        indexed(&db, &[&drive], true, false).0.unwrap();
+        greycard_core::testing::rename_retry(&away, &drive);
+        std::fs::remove_file(drive.join("b.tif")).unwrap();
+        let mut lib = Library::open(&db).unwrap();
+        let said = prune_away(&mut lib, &db, None, false).unwrap();
+        assert!(said.contains(" 1 missing files forgotten"), "{said}");
+        assert!(said.contains(" 1 missing files that are back"), "{said}");
+        drop(lib);
+        let (done, names) = indexed(&db, &[&other], true, true);
+        done.unwrap();
+        assert_eq!(names, ["a.tif", "c.tif"]);
+        indexed(&db, &[&drive], true, false).0.unwrap();
+        let lib = Library::open(&db).unwrap();
+        let listed = lib.query(&greycard_library::Filter::default()).unwrap();
+        assert_eq!(listed.len(), 2, "none missing");
+        drop(lib);
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// A list of the library's folders that will not parse is not taken
+    /// for none: the prune is refused, and the file left where it is. It is
+    /// refused still once the editor or an export has set the file aside,
+    /// until a list is saved again.
+    #[test]
+    fn a_prune_is_refused_over_a_damaged_list_of_folders() {
+        use greycard_library::{Roots, fixture};
+        let dir = greycard_engine::testing::scratch_dir("cli-prune-list");
+        let folder = dir.join("drive");
+        std::fs::create_dir_all(&folder).unwrap();
+        fixture::write_frame(&folder.join("a.tif"), &fixture::R5, 1);
+        let db = dir.join("library.sqlite");
+        indexed(&db, &[&folder], true, false).0.unwrap();
+        greycard_core::testing::rename_retry(&folder, dir.join("unplugged"));
+        indexed(&db, &[&folder], true, false).0.unwrap();
+        let list = Roots::path_beside(&db);
+        std::fs::write(&list, b"{\"roots\": [").unwrap();
+        let (refused, names) = indexed(&db, &[], false, true);
+        let why = refused.unwrap_err().to_string();
+        assert!(why.starts_with(UNREAD), "{why}");
+        assert_eq!(names, ["a.tif"]);
+        assert_eq!(std::fs::read(&list).unwrap(), b"{\"roots\": [");
+        assert_eq!(Roots::load(&list).unwrap(), Roots::default());
+        assert!(!list.exists(), "set aside");
+        let (refused, names) = indexed(&db, &[], false, true);
+        let why = refused.unwrap_err().to_string();
+        assert!(why.starts_with(UNREAD), "{why}");
+        assert!(why.ends_with("roots.json.unreadable"), "{why}");
+        assert_eq!(names, ["a.tif"]);
+        Roots::default().save(&list).unwrap();
+        let (done, names) = indexed(&db, &[], false, true);
+        done.unwrap();
+        assert!(names.is_empty(), "{names:?}");
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// Missing files whose folder cannot be read are kept by every prune,
+    /// and nothing said offers a way to forget them: not removing the
+    /// library's folder, which would change nothing.
+    #[cfg(unix)]
+    #[test]
+    fn a_prune_keeps_the_files_of_a_folder_that_cannot_be_read() {
+        use greycard_library::{Library, Roots, fixture};
+        use std::os::unix::fs::PermissionsExt;
+        let dir = greycard_engine::testing::scratch_dir("cli-prune-shut");
+        let shut = dir.join("shut");
+        std::fs::create_dir_all(&shut).unwrap();
+        fixture::write_frame(&shut.join("a.tif"), &fixture::R5, 1);
+        fixture::write_frame(&shut.join("b.tif"), &fixture::R5, 2);
+        let db = dir.join("library.sqlite");
+        indexed(&db, &[&shut], true, false).0.unwrap();
+        std::fs::remove_file(shut.join("a.tif")).unwrap();
+        indexed(&db, &[&shut], true, false).0.unwrap();
+        let mode = |m| {
+            std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(m)).unwrap();
+        };
+        let mut lib = Library::open(&db).unwrap();
+        let mut said = Vec::new();
+        mode(0o000);
+        // Run as root, the mode stops nothing.
+        if std::fs::read_dir(&shut).is_err() {
+            said.push(prune_away(&mut lib, &db, None, true).unwrap());
+            said.push(prune_away(&mut lib, &db, None, false).unwrap());
+            Roots::from_list(vec![shut.clone()])
+                .save(&Roots::path_beside(&db))
+                .unwrap();
+            said.push(prune_away(&mut lib, &db, None, false).unwrap());
+        }
+        mode(0o755);
+        for said in said {
+            assert!(said.contains(" 0 missing files forgotten"), "{said}");
+            assert!(said.contains("unreadable"), "{said}");
+            assert!(!said.contains("in the editor"), "{said}");
+        }
+        drop(lib);
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// The refusal of a folder of the library deleted says to remove it
+    /// in the editor first, without which the commands would keep it.
+    #[test]
+    fn a_deleted_library_folder_is_removed_first() {
+        use greycard_library::Roots;
+        let dir = greycard_engine::testing::scratch_dir("cli-prune-first");
+        let db = dir.join("library.sqlite");
+        let gone = dir.join("gone");
+        let why = || {
+            let given = [gone.join("under")];
+            all_there(&given, &db, None).unwrap_err().to_string()
+        };
+        let plain = "Deleted? Run: greycard library index --tree";
+        assert!(why().contains(plain), "{}", why());
+        Roots::from_list(vec![gone.clone()])
+            .save(&Roots::path_beside(&db))
+            .unwrap();
+        let first = format!(
+            "Deleted? Remove {} from the library in the editor, then run: greycard library index",
+            gone.display()
+        );
+        assert!(why().contains(&first), "{}", why());
+        greycard_core::testing::remove_dir_retry(&dir);
     }
 }

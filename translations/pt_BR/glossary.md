@@ -194,10 +194,31 @@ catalog uses another.
 | Cell size | Tamanho da célula | Célula | 68 px row |
 | Edits go (sidecars row) | Edições ficam | Salvar em | 68 px row |
 | Dark grey / Mid grey (canvas) | Cinza-escuro / Cinza médio | Grafite / Cinza | five options in one row ran together |
-| Red / cyan, Blue / yellow (manual CA sliders) | Vermelho / ciano, Azul / amarelo | Vermelho, Azul | slider label column |
+| Red / cyan, Blue / yellow (manual CA sliders) | Vermelho / ciano, Azul / amarelo | Verm. / ciano, Azul / amarelo | slider label column |
 | Fit this camera's look... | Ajustar o visual desta câmera... | Ajustar à câmera... | the Look section's half-width button |
 | Check now | Verificar agora | Verificar | 96 px button |
 | + Add this folder / + Add a root... | + Adicionar esta pasta / + Adicionar raiz... | + Esta pasta / + Nova raiz... | ROOTS row, two links side by side |
 | Turn (not part of the edit) vs Rotate (part of it) | Girar for both | Virar / Girar | the crop panel sets them side by side |
 | TINT section / Color tint | TONALIDADE / Tingimento de cor | TINGIMENTO / Tingimento | apart from the white balance's Tint (Tonalidade) |
 | panicked | entrou em pânico | falhou | a Rust term, not a user's |
+
+## Drafted in December 2026
+
+Terms new to the catalog. Every entry drafted then carries a `# draft` comment.
+
+| English | pt_BR | Why / alternative |
+| --- | --- | --- |
+| Film (tab, section) / Film stock / Print film | Filme / Película / Filme de cópia | "Tipo de filme" is the negative-or-slide choice, so the stock takes another word. |
+| Halation / Bloom / Diffusion | Halação / Bloom / Difusão | Difusão is also Feather's word; a native speaker should part them. |
+| Lens blur / Focus range / Boost | Desfoque de lente / Intervalo de foco / Reforço | the section title is DESFOQUE for the 16-character ceiling. |
+| Hot pixels / photosite | Pixels quentes / fotossítio | alt. "Hot pixels". |
+| Film base | base do filme | |
+| Slide | Slide | alt. "Cromo", "Diapositivo". |
+| Merge | Mesclar | LR. |
+| Job | tarefa | the top bar's Tarefas. |
+| Batch (export queue) | lote | |
+| Geotag / track / position | Geolocalizar / trajeto / posição | alt. "Geomarcar", "Georreferenciar". |
+| Readout | leitura | |
+| Pinned, unpin (Compare) | fixada, soltar | |
+| Caption | Legenda | LR. |
+| Offline | offline | |

@@ -2357,19 +2357,26 @@ pub const BESIDE_MOST: usize = 64 << 20;
 /// The bytes of the XMP at `path`, the one place an XMP beside a frame
 /// is read: no further than a byte past [`BESIDE_MOST`], and a larger
 /// one is an error of kind `FileTooLarge`, whatever its size says, so
-/// a caller treats it as it treats a file it cannot read. Read once
+/// a caller treats it as it treats a file it cannot read. So is
+/// anything but a regular file, not opened. Read once
 /// while the reads of a look at the frame are kept
 /// ([`greycard_core::kept`]).
 pub fn bytes_of(path: &Path) -> std::io::Result<Vec<u8>> {
     greycard_core::kept::bytes_kept(path, |path| {
-        crate::preset::bytes_at_most(path, BESIDE_MOST)?.ok_or_else(|| {
-            std::io::Error::new(
-                std::io::ErrorKind::FileTooLarge,
+        greycard_core::fs::read_regular(path, BESIDE_MOST as u64).map_err(|e| match e.kind() {
+            kind @ std::io::ErrorKind::FileTooLarge => std::io::Error::new(
+                kind,
                 format!("larger than {} MB, not read", BESIDE_MOST >> 20),
-            )
+            ),
+            _ => e,
         })
     })
 }
+
+/// The most of an XMP read to write our meta into it: past
+/// [`BESIDE_MOST`], so one too large to read a rating from still takes
+/// ours, as large as a sidecar of our own is read.
+pub const WRITE_MOST: u64 = 256 << 20;
 
 /// Lightroom's and Bridge's name: `IMG.CR3` keeps its XMP in
 /// `IMG.xmp`.
@@ -3209,7 +3216,7 @@ pub fn stage_dated(
     let Some(path) = write_path(frame, says_something) else {
         return Ok(None);
     };
-    let existing = match std::fs::read(&path) {
+    let existing = match greycard_core::fs::read_regular(&path, WRITE_MOST) {
         Ok(b) => Some(b),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(e) => return Err(e.into()),
@@ -4081,6 +4088,33 @@ mod tests {
 
         sized(BESIDE_MOST);
         assert_eq!(bytes_of(&short_path(&frame)).unwrap().len(), BESIDE_MOST);
+    }
+
+    /// A pipe in an XMP's place is neither read nor written into, and
+    /// nothing waits on it.
+    #[cfg(unix)]
+    #[test]
+    fn an_xmp_that_is_a_pipe_is_not_waited_on() {
+        let dir = tempdir("pipe");
+        let frame = dir.join("IMG_0001.CR3");
+        std::fs::write(&frame, b"raw").unwrap();
+        let path = long_path(&frame);
+        let made = std::process::Command::new("mkfifo").arg(&path).status();
+        assert!(made.expect("mkfifo runs").success());
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let meta = Meta {
+                rating: 3,
+                ..Meta::default()
+            };
+            let read = bytes_of(&path).is_err();
+            tx.send((
+                read,
+                save_dated(&frame, &meta, None, || None, None).is_err(),
+            ))
+        });
+        let refused = rx.recv_timeout(std::time::Duration::from_secs(10));
+        assert_eq!(refused, Ok((true, true)));
     }
 
     #[test]

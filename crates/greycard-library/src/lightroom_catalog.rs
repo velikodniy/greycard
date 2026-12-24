@@ -1105,6 +1105,8 @@ fn import_looked(
     let mut plain: Vec<(&Node, String)> = Vec::new();
     let mut smart: Vec<(String, Saved)> = Vec::new();
     let known = Known::of(&catalog, &options.library, at);
+    let nodes = nodes_by_id(&catalog.nodes);
+    let mut cut = 0;
     for node in &catalog.nodes {
         let quick = node.system && node.kind == Kind::Plain;
         let own = if quick {
@@ -1112,7 +1114,7 @@ fn import_looked(
         } else {
             node.name.replace('/', "-")
         };
-        let name = collections::full_name(&set_of(&catalog.nodes, node, &top), &own);
+        let name = collections::full_name(&set_of(&nodes, node, &top, &mut cut), &own);
         match &node.kind {
             Kind::Set => report.sets += 1,
             Kind::Creation(_) if options.no_creations => report.creations_left.push(name),
@@ -1151,6 +1153,7 @@ fn import_looked(
             },
         }
     }
+    say_cut("collections and sets", cut);
     report.stacks_found = catalog
         .stacks
         .iter()
@@ -2917,19 +2920,71 @@ fn join_relative(mut folder: String, name: String) -> String {
     folder
 }
 
-/// The sets a node sits in, under `top`, as a slash path.
-fn set_of(nodes: &[Node], node: &Node, top: &str) -> String {
-    let mut chain: Vec<&str> = Vec::new();
-    let mut parent = node.parent;
-    // A cycle in a damaged catalog stops at the count of nodes.
-    for _ in 0..nodes.len() {
-        let Some(p) = parent.and_then(|id| nodes.iter().find(|n| n.id == id)) else {
+/// The most levels above a keyword or a collection that its path names,
+/// and the most bytes their names come to: many times the depth of any
+/// tree made by hand. A path past either keeps the levels nearest its
+/// own, so nothing is dropped but the far end of its path.
+const MOST_LEVELS: usize = 128;
+const MOST_ABOVE: usize = 8 << 10;
+
+/// The names from the top of a tree down to `parent`, `node` giving
+/// each one's name and its own parent; none, the tree's end. A damaged
+/// catalog's tree may go round, and ends where it does; and a chain with
+/// no end in reason stops at [`MOST_LEVELS`] and [`MOST_ABOVE`], or each
+/// of its rows would cost the length of it. One stopped so is counted in
+/// `cut`, for [`say_cut`].
+fn above<'a>(
+    mut parent: Option<i64>,
+    node: impl Fn(i64) -> Option<(&'a str, Option<i64>)>,
+    cut: &mut usize,
+) -> Vec<&'a str> {
+    let (mut chain, mut seen, mut bytes) = (Vec::new(), Vec::new(), 0);
+    while let Some(id) = parent {
+        let Some((name, next)) = node(id).filter(|_| !seen.contains(&id)) else {
             break;
         };
-        chain.push(&p.name);
-        parent = p.parent;
+        bytes += name.len();
+        if seen.len() == MOST_LEVELS || bytes > MOST_ABOVE {
+            *cut += 1;
+            break;
+        }
+        seen.push(id);
+        chain.push(name);
+        parent = next;
     }
     chain.reverse();
+    chain
+}
+
+/// Say in the log how many of the catalog's `what` had their paths `cut`
+/// ([`above`]): one line for them all.
+fn say_cut(what: &str, cut: usize) {
+    if cut > 0 {
+        log::warn!(
+            "the catalog: {cut} {what} more than {MOST_LEVELS} levels or {} KB of names deep; \
+             each path keeps the levels nearest its own",
+            MOST_ABOVE >> 10
+        );
+    }
+}
+
+/// The nodes by their ids, the first of any that share one.
+fn nodes_by_id(nodes: &[Node]) -> HashMap<i64, &Node> {
+    let mut map = HashMap::with_capacity(nodes.len());
+    for n in nodes {
+        map.entry(n.id).or_insert(n);
+    }
+    map
+}
+
+/// The sets a node sits in, under `top`, as a slash path; one cut
+/// counted in `cut` ([`above`]).
+fn set_of(nodes: &HashMap<i64, &Node>, node: &Node, top: &str, cut: &mut usize) -> String {
+    let up = |id| {
+        let up = nodes.get(&id).filter(|_| id != node.id)?;
+        Some((up.name.as_str(), up.parent))
+    };
+    let chain = above(node.parent, up, cut);
     let mut parts: Vec<&str> = Vec::new();
     if !top.is_empty() {
         parts.push(top);
@@ -3062,6 +3117,9 @@ pub(crate) fn map_roots(
             Some(to) => (Some(to), Found::Given),
             None => {
                 let here = PathBuf::from(&root.path);
+                if greycard_core::network::leads_off(&here) {
+                    log::debug!("{}: a network folder the catalog names", root.path);
+                }
                 let as_said = (here.is_absolute() && here.is_dir()).then_some(here);
                 // At the first file there: on a share, each look is a
                 // round trip, and the sample is counted again once taken.
@@ -3332,7 +3390,7 @@ pub(crate) fn read(path: &Path) -> Result<Catalog, ImportError> {
         Ok((image, blob))
     })?;
     for (image, blob) in rows.flatten() {
-        let Some(packet) = blob.as_deref().and_then(xmp_packet) else {
+        let Some(packet) = blob.as_deref().and_then(|b| xmp_packet(b, image)) else {
             continue;
         };
         if let Some(title) = xmp_title(&packet) {
@@ -3583,7 +3641,7 @@ pub(crate) fn read(path: &Path) -> Result<Catalog, ImportError> {
         }),
     )?;
     for (stack, image, collapsed) in members {
-        if let Some(at) = ids.iter().position(|&i| i == stack) {
+        if let Ok(at) = ids.binary_search(&stack) {
             stacks[at].images.push(image);
             stacks[at].collapsed = collapsed;
         }
@@ -3726,27 +3784,26 @@ fn keyword_paths(db: &Connection) -> rusqlite::Result<HashMap<i64, String>> {
         .query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?
         .collect::<Result<_, _>>()?;
     let mut out = HashMap::new();
-    for (&id, (name, _)) in &rows {
-        if name.as_deref().is_none_or(|n| n.trim().is_empty()) {
+    // A keyword's own name and its parent; none for the root's.
+    let named = |id: i64| {
+        let (name, parent) = rows.get(&id)?;
+        let name = name.as_deref()?.trim();
+        (!name.is_empty()).then_some((name, *parent))
+    };
+    let mut cut = 0;
+    for &id in rows.keys() {
+        let Some((name, parent)) = named(id) else {
             continue;
-        }
-        let mut chain: Vec<&str> = Vec::new();
-        let mut at = Some(id);
-        for _ in 0..rows.len() {
-            let Some((name, parent)) = at.and_then(|i| rows.get(&i)) else {
-                break;
-            };
-            match name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
-                Some(n) => chain.push(n),
-                None => break,
-            }
-            at = *parent;
-        }
-        chain.reverse();
+        };
+        // The keyword itself is not looked for above it, or a loop
+        // would name it twice.
+        let mut chain = above(parent, |up| named(up).filter(|_| up != id), &mut cut);
+        chain.push(name);
         // A slash in one of the catalog's names is a slash within it,
         // kept escaped as the meta keeps one.
         out.insert(id, greycard_edit::meta::join_parts(chain));
     }
+    say_cut("keywords", cut);
     Ok(out)
 }
 
@@ -3764,13 +3821,14 @@ fn label_of(text: &str) -> (Label, Option<String>) {
     }
 }
 
-/// An image's XMP as the catalog keeps it: four bytes of length and
-/// the packet deflated, or the packet as text.
-fn xmp_packet(blob: &[u8]) -> Option<String> {
+/// The XMP of the image `image` as the catalog keeps it: four bytes of
+/// length and the packet deflated, or the packet as text.
+fn xmp_packet(blob: &[u8], image: i64) -> Option<String> {
     if blob.first() == Some(&b'<') {
         Some(String::from_utf8_lossy(blob).into_owned())
     } else {
-        inflated(blob)
+        let lost = "its title and its tilt's focal length";
+        inflated(blob, image, lost)
     }
 }
 
@@ -3782,13 +3840,31 @@ fn xmp_title(packet: &str) -> Option<String> {
 
 /// Text the catalog keeps deflated: four bytes of its length, then the
 /// text through zlib. The XMP packets and the history steps' settings.
-pub(crate) fn inflated(blob: &[u8]) -> Option<String> {
-    let mut out = String::new();
+/// None for one past [`MOST_INFLATED`], inflated no further than that,
+/// and the log says which `image` it was and what is `lost` with it.
+pub(crate) fn inflated(blob: &[u8], image: i64, lost: &str) -> Option<String> {
+    let mut out = Vec::new();
     flate2::read::ZlibDecoder::new(blob.get(4..)?)
-        .read_to_string(&mut out)
+        .take(MOST_INFLATED + 1)
+        .read_to_end(&mut out)
         .ok()?;
-    Some(out)
+    // Before it is read as text: the stop may fall within a character.
+    if out.len() as u64 > MOST_INFLATED {
+        log::warn!(
+            "the catalog's image {image}: a text of over {} MB, passed over, \
+             and with it {lost}",
+            MOST_INFLATED >> 20
+        );
+        return None;
+    }
+    String::from_utf8(out).ok()
 }
+
+/// The most one of the catalog's deflated texts may inflate to. A real
+/// packet or step runs to some KB, and one with many painted masks to a
+/// few MB; zlib makes a thousand bytes of one, so a small catalog could
+/// otherwise ask for all the memory there is.
+const MOST_INFLATED: u64 = 32 << 20;
 
 /// Lightroom's six smart collections as every new catalog has them: the
 /// name, and the one rule's criteria, operation, value and units.
@@ -5530,7 +5606,7 @@ pub(crate) mod tests {
         assert_eq!(label_of("red"), (Label::Red, None));
         assert_eq!(label_of(""), (Label::None, None));
         assert_eq!(label_of("Approved"), (Label::None, Some("Approved".into())));
-        let title = |blob: &[u8]| xmp_packet(blob).and_then(|p| xmp_title(&p));
+        let title = |blob: &[u8]| xmp_packet(blob, 1).and_then(|p| xmp_title(&p));
         assert_eq!(title(&xmp_blob("Boats")).as_deref(), Some("Boats"));
         assert_eq!(title(b"junk"), None);
         let dir = scratch("lrcat-keywords");
@@ -7955,5 +8031,153 @@ pub(crate) mod tests {
             "no shared memory beside it"
         );
         greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// A packet of some KB that inflates to tens of MB of nothing is
+    /// passed over: one of 20 MB would come to 20 GB, on Check too.
+    #[test]
+    fn a_packet_that_inflates_without_end_is_passed_over() {
+        let mut blob = vec![0; 4];
+        let mut z = flate2::write::ZlibEncoder::new(&mut blob, flate2::Compression::best());
+        let zeros = vec![0u8; 1 << 20];
+        for _ in 0..64 {
+            z.write_all(&zeros).unwrap();
+        }
+        z.finish().unwrap();
+        assert!(blob.len() < 128 << 10, "{}", blob.len());
+        let made = inflated(&blob, 1, "it").map(|text| text.len());
+        assert_eq!(made, None, "bytes made of {}", blob.len());
+    }
+
+    /// A text of some MB, more than any real one, still reads whole.
+    #[test]
+    fn a_long_packet_is_read_whole() {
+        let text = "a painted mask's point, ".repeat(400_000);
+        let mut blob = (text.len() as u32).to_be_bytes().to_vec();
+        let mut z = flate2::write::ZlibEncoder::new(&mut blob, flate2::Compression::fast());
+        z.write_all(text.as_bytes()).unwrap();
+        z.finish().unwrap();
+        assert!(inflated(&blob, 1, "it") == Some(text));
+    }
+
+    /// A text is kept or passed over by its length alone, whatever
+    /// character the limit falls within.
+    #[test]
+    fn a_text_of_wide_characters_is_judged_by_its_length() {
+        let deflated = |text: &str| {
+            let mut blob = vec![0; 4];
+            let mut z = flate2::write::ZlibEncoder::new(&mut blob, flate2::Compression::fast());
+            z.write_all(text.as_bytes()).unwrap();
+            z.finish().unwrap();
+            blob
+        };
+        let to_the_most = "\u{e9}".repeat(MOST_INFLATED as usize / 2);
+        assert_eq!(to_the_most.len() as u64, MOST_INFLATED);
+        assert!(inflated(&deflated(&to_the_most), 1, "it").as_deref() == Some(&*to_the_most));
+        // The byte past the limit is half a character.
+        let past = to_the_most + "\u{e9}";
+        assert!(inflated(&deflated(&past), 1, "it").is_none());
+    }
+
+    /// Keywords that are each other's parents, in a catalog with many
+    /// more: the path stops where it comes round, rather than at the
+    /// count of keywords, which costs the catalog's square in memory.
+    #[test]
+    fn a_loop_of_keywords_is_walked_once_round() {
+        let dir = scratch("lrcat-keyword-loop");
+        let db = empty_catalog(&dir.join("k.lrcat"), "1504001");
+        db.execute_batch(
+            "INSERT INTO AgLibraryKeyword VALUES (1, 'a', 'Sea', 2);
+             INSERT INTO AgLibraryKeyword VALUES (2, 'b', 'Sky', 1);
+             WITH RECURSIVE n(i) AS (SELECT 10 UNION ALL SELECT i + 1 FROM n WHERE i < 209)
+             INSERT INTO AgLibraryKeyword SELECT i, 'k' || i, 'Other', NULL FROM n;",
+        )
+        .unwrap();
+        let paths = keyword_paths(&db).unwrap();
+        drop(db);
+        assert_eq!(paths.len(), 202);
+        let levels = paths[&1].split('/').count();
+        assert!(levels <= 2, "{levels} levels of a loop of two");
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// Collection sets that are each other's parents, the same: each
+    /// step up looks through every set there is, so a loop walked to
+    /// their count is the catalog's cube.
+    #[test]
+    fn a_loop_of_collection_sets_is_walked_once_round() {
+        let node = |id: i64, name: &str, parent: Option<i64>| Node {
+            id,
+            name: name.into(),
+            parent,
+            kind: Kind::Set,
+            system: false,
+            members: Vec::new(),
+        };
+        let mut nodes = vec![node(1, "Sea", Some(2)), node(2, "Sky", Some(1))];
+        nodes.extend((10..210).map(|i| node(i, "Other", None)));
+        let of = node(3, "Boats", Some(1));
+        let mut cut = 0;
+        let levels = set_of(&nodes_by_id(&nodes), &of, "", &mut cut)
+            .split('/')
+            .count();
+        assert_eq!(cut, 0, "a loop is ended, not cut");
+        assert!(levels <= 2, "{levels} levels of a loop of two");
+    }
+
+    /// A chain of keywords far longer than any made by hand, each the
+    /// next one's parent: every keyword is there, a deep one with the
+    /// levels nearest it, and all the paths together stay small. One of
+    /// as many levels as a path has keeps every one.
+    #[test]
+    fn a_long_chain_of_keywords_keeps_the_levels_nearest() {
+        let dir = scratch("lrcat-keyword-chain");
+        let db = empty_catalog(&dir.join("k.lrcat"), "1504001");
+        db.execute_batch(
+            "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 4999)
+             INSERT INTO AgLibraryKeyword
+             SELECT i, 'g' || i, 'k' || i, CASE i WHEN 0 THEN NULL ELSE i - 1 END FROM n;",
+        )
+        .unwrap();
+        let paths = keyword_paths(&db).unwrap();
+        drop(db);
+        assert_eq!(paths.len(), 5000);
+        let whole: Vec<String> = (0..=MOST_LEVELS).map(|i| format!("k{i}")).collect();
+        assert_eq!(paths[&(MOST_LEVELS as i64)], whole.join("/"));
+        let deep: Vec<&str> = paths[&4999].split('/').collect();
+        assert_eq!(deep.len(), MOST_LEVELS + 1);
+        assert_eq!((deep[0], deep[MOST_LEVELS]), ("k4871", "k4999"));
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// The same for collection sets, and for names so long that a few
+    /// of them are too much for every collection under them to repeat.
+    #[test]
+    fn a_long_chain_of_collection_sets_keeps_the_levels_nearest() {
+        let node = |id: i64, name: String| Node {
+            id,
+            name,
+            parent: (id > 0).then(|| id - 1),
+            kind: Kind::Set,
+            system: false,
+            members: Vec::new(),
+        };
+        let nodes: Vec<Node> = (0..5000).map(|i| node(i, format!("s{i}"))).collect();
+        let nodes = nodes_by_id(&nodes);
+        let mut cut = 0;
+        let mut of = |id| set_of(&nodes, nodes[&id], "Top", &mut cut);
+        assert_eq!(of(3), "Top/s0/s1/s2");
+        let deep = of(4999);
+        let deep: Vec<&str> = deep.split('/').collect();
+        assert_eq!(deep.len(), MOST_LEVELS + 1);
+        assert_eq!(
+            (deep[0], deep[1], deep[MOST_LEVELS]),
+            ("Top", "s4871", "s4998")
+        );
+        assert_eq!(cut, 1, "the deep one's, and not the other's");
+        let long: Vec<Node> = (0..5).map(|i| node(i, "n".repeat(3 << 10))).collect();
+        let long = nodes_by_id(&long);
+        assert_eq!(set_of(&long, long[&4], "", &mut cut).split('/').count(), 2);
+        assert_eq!(cut, 2);
     }
 }

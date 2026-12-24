@@ -2,8 +2,11 @@
 //! editor's guard reads the card: `mask_peak [IMAGE] [MODEL...]` with
 //! `GREYCARD_MODELS` set to a store root.
 //!
-//! MODEL is `sky`, `subject`, `sam`, `sam3` (the People model), or
-//! `depth`; with none named, each the store has. With
+//! MODEL is `sky`, `subject`, `sam`, `sam3` (the People model),
+//! `depth`, or `lama` (a Fill's, run on a window made up of its largest
+//! tile, or of `GREYCARD_PEAK_SIDES`, a list of `WxH`, in turn);
+//! `lama-load` loads it and runs nothing. With none named, each the
+//! store has. With
 //! `GREYCARD_PEAK_ON=cpu` each runs on the CPU instead and the figure is
 //! the process's resident memory over what it held before the load
 //! (Linux's `VmRSS`, read as the card's figure is), for a model whose
@@ -27,7 +30,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use greycard_ai::runtime::{self, webgpu_free_memory};
-use greycard_ai::{DEPTH, Depth, Provider, Rgb8, SAM, SAM3, SKY, Sam, Sam3, Sky, Store, Subject};
+use greycard_ai::{
+    DEPTH, Depth, FILL, Fill, Provider, Rgb8, Rgbf, SAM, SAM3, SKY, Sam, Sam3, Sky, Store, Subject,
+};
 
 const GIB: f64 = (1u64 << 30) as f64;
 
@@ -115,6 +120,40 @@ fn settle() {
     std::thread::sleep(Duration::from_millis(500));
 }
 
+/// The windows LaMa is run on: its largest tile, or those named.
+fn lama_sides() -> Vec<(usize, usize)> {
+    let max = greycard_ai::fill::MAX;
+    let Ok(named) = std::env::var("GREYCARD_PEAK_SIDES") else {
+        return vec![(max, max)];
+    };
+    named
+        .split(',')
+        .map(|s| {
+            let (w, h) = s.split_once('x').expect("WxH");
+            (w.parse().expect("a width"), h.parse().expect("a height"))
+        })
+        .collect()
+}
+
+/// A picture of `w` × `h` and a hole 128 across in its middle.
+fn holed(w: usize, h: usize) -> (Rgbf, Vec<f32>) {
+    let at = |i: usize| (i % w, i / w);
+    let data = (0..w * h)
+        .flat_map(|i| {
+            let (x, y) = at(i);
+            [x as f32 / w as f32, y as f32 / h as f32, 0.4]
+        })
+        .collect();
+    let hole = (0..w * h)
+        .map(|i| {
+            let (x, y) = at(i);
+            let inside = x.abs_diff(w / 2) < 64 && y.abs_diff(h / 2) < 64;
+            if inside { 1.0 } else { 0.0 }
+        })
+        .collect();
+    (Rgbf::new(w, h, data), hole)
+}
+
 /// One model loaded and run twice, held while `held` is read: a
 /// session kept alive by the closure's return.
 type Run = Box<dyn FnOnce(&Store, &Rgb8) -> Result<(Box<dyn std::any::Any>, String), String>>;
@@ -167,6 +206,34 @@ fn model(name: &str) -> Option<Run> {
             let p = m.provider().label().to_string();
             Ok((Box::new(m) as Box<dyn std::any::Any>, p))
         }),
+        "lama" | "lama-load" => {
+            let sides = if name == "lama" {
+                lama_sides()
+            } else {
+                Vec::new()
+            };
+            Box::new(move |store: &Store, _: &Rgb8| {
+                let t = Instant::now();
+                let mut m = Fill::load(store, &on).map_err(|e| e.to_string())?;
+                println!("lama: loaded in {:.2} s", t.elapsed().as_secs_f64());
+                for (w, h) in sides {
+                    let (image, hole) = holed(w, h);
+                    for _ in 0..2 {
+                        let before = free().unwrap_or(0);
+                        let t = Instant::now();
+                        let (made, least) = least_while(|| m.fill(&image, &hole));
+                        made.map_err(|e| e.to_string())?;
+                        println!(
+                            "lama: {w}x{h} in {:.2} s, {:.2} GiB over the session held",
+                            t.elapsed().as_secs_f64(),
+                            gib(before.saturating_sub(least.unwrap_or(before)))
+                        );
+                    }
+                }
+                let p = m.provider().label().to_string();
+                Ok((Box::new(m) as Box<dyn std::any::Any>, p))
+            })
+        }
         _ => return None,
     })
 }
@@ -174,7 +241,15 @@ fn model(name: &str) -> Option<Run> {
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let store = Store::at(std::env::var_os("GREYCARD_MODELS").expect("GREYCARD_MODELS"));
-    let known = ["sky", "subject", "sam", "sam3", "depth"];
+    let known = [
+        "sky",
+        "subject",
+        "sam",
+        "sam3",
+        "depth",
+        "lama",
+        "lama-load",
+    ];
     let (picture, mut names): (Option<&String>, Vec<&str>) = match a.first() {
         Some(first) if !known.contains(&first.as_str()) => {
             (Some(first), a[1..].iter().map(String::as_str).collect())
@@ -189,6 +264,8 @@ fn main() {
             }
             "sam" => store.have(&SAM),
             "depth" => store.have(&DEPTH),
+            "lama" => store.have(&FILL),
+            "lama-load" => false,
             _ => store.have(&SAM3),
         };
         names = known.into_iter().filter(|n| have(n)).collect();

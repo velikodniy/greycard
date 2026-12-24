@@ -13,6 +13,28 @@ fn export_of(n: usize) -> (Arc<queue::Set>, Of) {
     (set.clone(), Of::Export(set))
 }
 
+/// An export's job says where its frames go, in the words the log has
+/// (`queue::place`).
+#[test]
+fn an_exports_name_says_the_place_the_log_does() {
+    crate::i18n::select_on_this_thread(Some(""));
+    let out = || Some(PathBuf::from("/out"));
+    let sub = || Some(PathBuf::from("export"));
+    for n in [1, 3] {
+        for (folder, sub) in [(out(), None), (out(), sub()), (None, sub()), (None, None)] {
+            let set = queue::Set::new(
+                n,
+                folder,
+                crate::export::Settings::default(),
+                crate::export::OnExists::Increment,
+            )
+            .with_sub(sub);
+            let want = format!("Export {} {}", queue::frames(n), set.place());
+            assert_eq!(export_name(&set), want);
+        }
+    }
+}
+
 /// A job runs, says how far it has got, and ends done; the button's
 /// count and ring follow it, and once it has lingered it goes.
 #[test]

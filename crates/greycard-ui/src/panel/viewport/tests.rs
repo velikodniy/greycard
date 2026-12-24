@@ -256,6 +256,34 @@ fn develops_info_card_is_one_line_and_its_click_is_told() {
     assert_eq!(told.get(), 2);
 }
 
+/// The card opened shows the camera's style on a line of its own, and
+/// no line for a frame with none, in Develop's Info and in the Loupe.
+#[test]
+fn the_info_card_shows_the_cameras_style_where_there_is_one() {
+    let app = window(1);
+    let (_state, _worker) = crate::testing::state_for(&app, Vec::new());
+    app.set_file_name("A.RAF".into());
+    app.set_shot_camera("Fujifilm X-T5".into());
+    app.set_shot_exposure("1/250 s".into());
+    app.set_info_expanded(true);
+    app.set_culling(false);
+    let shown = || {
+        crate::testing::settle(&app);
+        crate::testing::count_id(&app, "PhotoCard::style-text")
+    };
+    for tab in ["Info", "Cull"] {
+        app.set_panel_tab(tab.into());
+        app.set_shot_style("".into());
+        assert_eq!(shown(), 0, "{tab}: no style, no line");
+        app.set_shot_style("Classic Chrome".into());
+        assert_eq!(shown(), 1, "{tab}");
+        assert_eq!(
+            crate::testing::label_of(&app, "PhotoCard::style-text"),
+            "Classic Chrome"
+        );
+    }
+}
+
 #[test]
 fn the_proof_badge_is_hidden_with_the_proof_off() {
     let app = window(1);
@@ -1277,6 +1305,30 @@ fn shift_or_space_held_over_a_tool_pans_rather_than_paints() {
     };
     let a = (to[1] - from[1]).atan2(to[0] - from[0]).to_degrees();
     assert!((a - 15.0).abs() < 1e-3, "on the step: {a}");
+}
+
+/// With no tool in hand Space zooms at its press, once: held, its
+/// repeats do not go in and out. Z the same.
+#[test]
+fn space_or_z_held_with_no_tool_zooms_once() {
+    use slint::platform::WindowEvent;
+    for key in [" ", "z"] {
+        let (app, _state, _worker) = hover_frame(1.0);
+        let zooms = Rc::new(std::cell::Cell::new(0));
+        let n = zooms.clone();
+        app.on_zoom_key(move |_| n.set(n.get() + 1));
+        let text: slint::SharedString = key.into();
+        app.window()
+            .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        assert_eq!(zooms.get(), 1, "{key:?}: at the press");
+        for _ in 0..3 {
+            app.window()
+                .dispatch_event(WindowEvent::KeyPressRepeated { text: text.clone() });
+        }
+        app.window()
+            .dispatch_event(WindowEvent::KeyReleased { text });
+        assert_eq!(zooms.get(), 1, "{key:?}: and no more");
+    }
 }
 
 /// Deleting a shape puts a brush in hand down, as deleting a mask

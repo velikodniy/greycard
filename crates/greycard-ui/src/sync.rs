@@ -1263,7 +1263,7 @@ pub(crate) fn heard_over(st: &mut State, app: &App, offline: &HashSet<PathBuf>) 
 /// show the old look until the first save joined them. The copy's (the
 /// window's) is brought home through the frame's queue, once a return
 /// (`Followed::homed`); the frame goes on following.
-fn bring_home_followed(st: &mut State, offline: &HashSet<PathBuf>) {
+pub(crate) fn bring_home_followed(st: &mut State, offline: &HashSet<PathBuf>) {
     if !st.window.write_sidecars {
         return;
     }

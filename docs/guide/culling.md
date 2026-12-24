@@ -143,8 +143,9 @@ and **Country**. It lives in Library's right panel (**I**), beside the
 grid and under **VIEW** in the Loupe, and in Develop's
 **Info** tab at the bottom of the right tool strip. Info starts with the
 frame's card: its name, when it was taken (with an asterisk if you
-shifted the time), and the exposure. Click it for the camera, the size,
-and the full time. The same card heads the Loupe's right panel, above
+shifted the time), and the exposure. Click it for the camera, its
+picture style (a Fujifilm's film simulation, say) where greycard reads
+one, the size, and the full time. The same card heads the Loupe's right panel, above
 **VIEW**. In Develop the card is one line, the exposure, and a click
 opens the name and the rest under it. The card stays open or shut as
 you last left it, in all three places and the next time greycard

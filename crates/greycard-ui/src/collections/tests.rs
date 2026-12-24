@@ -1034,3 +1034,86 @@ fn the_ones_added_to_last_are_kept_beside_the_collections() {
     assert!(back.list.is_empty() && back.smart.is_empty());
     greycard_render::testing::remove_dir_retry(&root);
 }
+
+/// A hint on a server the user never added is somebody else's word: its
+/// path is neither looked up nor asked about, by the view or by Forget
+/// missing, and its reference is kept, as one perhaps only out of reach.
+/// Told on any platform by hints that are found when the disk is asked,
+/// `//` being `/` off Windows.
+#[cfg(unix)]
+#[test]
+fn a_hint_on_a_strangers_server_is_not_asked_about() {
+    use greycard_core::network::as_windows;
+    let dir = scratch("server-hint");
+    let shoot = dir.join("shoot");
+    std::fs::create_dir_all(&shoot).unwrap();
+    let (a, b) = (shoot.join("a.tif"), shoot.join("b.tif"));
+    write_frame(&a, &R5, 1);
+    write_frame(&b, &R6, 2);
+    let mut lib = Library::open_in_memory().unwrap();
+    lib.index_tree(&dir, &mut |_| {}).unwrap();
+    let hb = lib.by_path(&b).unwrap().unwrap().hash;
+    let served = |p: &Path| format!("/{}", p.display());
+    let mut c = Collection::new("Theirs");
+    c.refs = vec![
+        r("feedface", &served(&a)),
+        r("decade", &served(&shoot.join("never.tif"))),
+        // A version of a file that is here, last seen on the server.
+        Reference {
+            version: Some("v1".into()),
+            ..r(&hb, &served(&shoot.join("c.tif")))
+        },
+    ];
+    let id = c.id.clone();
+    let mut store = Store::default();
+    store.list.push(c.clone());
+
+    let shown = resolve(&lib, &c.refs, &[], &[], None).unwrap();
+    assert_eq!(shown.listed.len(), 1, "asked, the first is found");
+    assert_eq!((shown.missing, shown.away), (2, 0));
+
+    let shown = as_windows(|| resolve(&lib, &c.refs, &[], &[], None)).unwrap();
+    assert!(shown.listed.is_empty() && shown.changes.is_empty());
+    assert_eq!((shown.missing, shown.away), (3, 3));
+    assert!(shown.gone.is_empty() && shown.lost.is_empty());
+    let asked = |dirs: &[PathBuf]| -> std::collections::HashMap<PathBuf, Option<bool>> {
+        panic!("asked about {dirs:?}")
+    };
+    let forgot = as_windows(|| store.forget_missing(&id, Some(&lib), &[], &[], &asked)).unwrap();
+    assert_eq!((forgot.forgotten, forgot.away), (0, 3));
+    assert_eq!(store.list[0].refs, c.refs);
+    greycard_render::testing::remove_dir_retry(&dir);
+}
+
+/// A hint under a root on a share is the user's own, and is looked up;
+/// one on the share beside it is not. The index holds the files by
+/// another path, so only the roots' list can vouch for the first.
+#[cfg(unix)]
+#[test]
+fn a_hint_under_a_root_on_a_share_is_looked_up() {
+    let (dir, other) = (scratch("share-root"), scratch("share-beside"));
+    let (a, b) = (dir.join("a.tif"), other.join("b.tif"));
+    write_frame(&a, &R5, 1);
+    write_frame(&b, &R6, 2);
+    let served = |p: &Path| format!("/{}", p.canonicalize().unwrap().display());
+    let file = dir.join("library.db");
+    std::fs::write(
+        greycard_library::roots::Roots::path_beside(&file),
+        serde_json::json!({"version": 1, "roots": [served(&dir)]}).to_string(),
+    )
+    .unwrap();
+    let mut lib = Library::open(&file).unwrap();
+    lib.index_tree(&dir, &mut |_| {}).unwrap();
+    lib.index_tree(&other, &mut |_| {}).unwrap();
+    let refs = [r("feedface", &served(&a)), r("decade", &served(&b))];
+    let shown = resolve(&lib, &refs, &[], &[], None).unwrap();
+    assert_eq!(shown.listed.len(), 2, "off Windows, both are found");
+    let shown =
+        greycard_core::network::as_windows(|| resolve(&lib, &refs, &[], &[], None)).unwrap();
+    let listed: Vec<_> = shown.listed.iter().map(|(p, _)| p.clone()).collect();
+    assert_eq!(listed, [a.canonicalize().unwrap()]);
+    assert_eq!((shown.missing, shown.away), (1, 1));
+    drop(lib);
+    greycard_render::testing::remove_dir_retry(&dir);
+    greycard_render::testing::remove_dir_retry(&other);
+}

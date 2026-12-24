@@ -115,6 +115,37 @@ fn a_list_read_out_across_the_lens_switch_lands_as_it_says_now() {
     assert!(!line.recorded());
 }
 
+/// A frame edited while a move holds it, its list left, comes back in a
+/// list merged before the move lands: with the edit, which is not on
+/// disk yet, and not as its file has it.
+#[test]
+fn a_frame_a_move_holds_comes_back_in_a_merge_with_its_edit() {
+    let dir = scratch("move-held");
+    let (from, to) = (dir.join("from"), dir.join("to"));
+    std::fs::create_dir_all(&from).unwrap();
+    std::fs::create_dir_all(&to).unwrap();
+    frames(&from, &["x.tif"]);
+    let files = vec![from.join("x.tif")];
+    let app = window(0);
+    let (state, worker) = state_for(&app, files.clone());
+    {
+        let mut st = state.borrow_mut();
+        st.window.write_sidecars = true;
+        crate::panel::move_frames::start_move(&mut st, &app, &worker, files.clone(), to);
+        st.sidecars[0].meta.rating = 4;
+        crate::sidecars::write_file(&mut st, 0);
+    }
+    merge_read(&state, &app, &worker, Vec::new(), None);
+    assert!(state.borrow().files.is_empty());
+    merge_read(&state, &app, &worker, files.clone(), None);
+    let st = state.borrow();
+    assert_eq!(st.files, files);
+    assert_eq!(st.sidecars[0].meta.rating, 4);
+    drop(st);
+    drop(state);
+    crate::testing::remove_dir_retry(&dir);
+}
+
 /// The merge asks the disk nothing: a list whose folders are all
 /// gone merges as given, and a read landed after its folder went
 /// merges what the read saw.

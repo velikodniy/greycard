@@ -4,6 +4,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::tr;
+use greycard_core::raw::ShotSummary;
 use greycard_edit::geometry::Geometry;
 use greycard_edit::{Edit, Sidecar, meta};
 use greycard_edit_io::xmp;
@@ -974,14 +975,15 @@ pub(crate) fn control_over_frame(st: &mut State, app: &App) -> Option<Edit> {
     }
 }
 
-/// What the library index knows of how `file` was shot, in the words
-/// the edit panel uses. Culling develops nothing, so the file is not
+/// What the library index knows of how `file` was shot: the summary in
+/// the words the edit panel uses, and the camera's style by its bare
+/// name. Culling develops nothing, so the file is not
 /// opened for it; the row is read by the id the window already holds,
 /// so the disk is not asked either. A frame the index has not reached,
 /// or one under a root that is offline, reads empty. None when the
 /// index could not be asked just now (busy, or no reader yet), which
 /// is not an answer.
-pub(crate) fn shot_text(st: &State, file: usize) -> Option<greycard_core::raw::ShotSummary> {
+fn indexed_shot(st: &State, file: usize) -> Option<(ShotSummary, String)> {
     let path = st.files.get(file)?;
     if st.views.library.offline.iter().any(|r| path.starts_with(r)) {
         return Some(Default::default());
@@ -991,14 +993,32 @@ pub(crate) fn shot_text(st: &State, file: usize) -> Option<greycard_core::raw::S
         return Some(Default::default());
     };
     match reader.by_id(id) {
-        Ok(Some(entry)) => Some(
+        Ok(Some(entry)) => Some((
             entry
                 .exif
                 .shot()
                 .summary(&entry.exif.make, &entry.exif.model),
-        ),
+            entry.exif.style.style_name().unwrap_or_default().into(),
+        )),
         Ok(None) => Some(Default::default()),
         Err(_) => None,
+    }
+}
+
+/// [`indexed_shot`]'s summary alone.
+pub(crate) fn shot_text(st: &State, file: usize) -> Option<ShotSummary> {
+    indexed_shot(st, file).map(|(shot, _)| shot)
+}
+
+/// Info's line on the camera's style for the frame on screen, in
+/// Develop as in culling: the file's open does not read it, so it is
+/// the index's to say. The line already up stays when the index could
+/// not be asked.
+pub(crate) fn show_style(st: &State, app: &App) {
+    if let Some(file) = st.current.and_then(|c| st.file_at(c))
+        && let Some((_, style)) = indexed_shot(st, file)
+    {
+        app.set_shot_style(style.into());
     }
 }
 
@@ -1047,8 +1067,9 @@ pub(crate) fn cull_select(st: &mut State, app: &App, cell: usize) {
     crate::panel::viewport::settle_source_size(st);
     app.set_selected(row as i32);
     crate::panel::browser::show_file_name(st, app, Some(st.path_of(cell)));
-    let shot = shot_text(st, st.file_of(cell)).unwrap_or_default();
+    let (shot, style) = indexed_shot(st, st.file_of(cell)).unwrap_or_default();
     app.set_shot_camera(shot.camera.as_str().into());
+    app.set_shot_style(style.into());
     app.set_shot_exposure(shot.exposure.as_str().into());
     app.set_shot_size("".into());
     crate::panel::time_shift::show_shot_time(st, app);
@@ -4583,6 +4604,12 @@ pub(crate) fn move_rejects(st: &mut State, app: &App, worker: &Worker) {
     );
     status.push_str(&left_words(&moved.skipped));
     status.push_str(&half_words(&moved.companions_left));
+    status.push_str(&crate::panel::move_frames::sidecars_left_words(
+        &moved.sidecars_left,
+    ));
+    status.push_str(&crate::panel::move_frames::rollback_left_words(
+        &moved.rollback_left,
+    ));
     tracing::info!("rejects: {status}");
     hand_moves(st, &moved);
     hand_folders(st, &moved);
@@ -4592,19 +4619,22 @@ pub(crate) fn move_rejects(st: &mut State, app: &App, worker: &Worker) {
 /// The window's own moves told to the indexer, each row taken from the
 /// old path to the new: a pass would see a move only by the content
 /// key, and not at all out of a folder the move emptied, which it
-/// takes for a drive that is away. Called with the list still holding
+/// takes for a drive that is away. An XMP a frame owes is owed at its new
+/// path. Called with the list still holding
 /// the old paths, and ahead of the folders' passes.
-fn hand_moves(st: &State, moved: &cull::Moved) {
+fn hand_moves(st: &mut State, moved: &cull::Moved) {
+    let pairs: Vec<(PathBuf, PathBuf)> = moved
+        .files
+        .iter()
+        .zip(&moved.to)
+        .map(|(&i, to)| (st.files[i].clone(), to.clone()))
+        .chain(moved.companions.iter().cloned())
+        .collect();
+    for (from, to) in &pairs {
+        crate::panel::saves::debt_moved(st, from, to);
+    }
     if let Some(indexer) = &st.views.index {
-        indexer.moved(
-            moved
-                .files
-                .iter()
-                .zip(&moved.to)
-                .map(|(&i, to)| (st.files[i].clone(), to.clone()))
-                .chain(moved.companions.iter().cloned())
-                .collect(),
-        );
+        indexer.moved(pairs);
     }
 }
 
@@ -4779,6 +4809,12 @@ pub(crate) fn move_back(st: &mut State, app: &App, worker: &Worker) {
     };
     status.push_str(&left_words(&moved.skipped));
     status.push_str(&half_words(&moved.companions_left));
+    status.push_str(&crate::panel::move_frames::sidecars_left_words(
+        &moved.sidecars_left,
+    ));
+    status.push_str(&crate::panel::move_frames::rollback_left_words(
+        &moved.rollback_left,
+    ));
     tracing::info!("rejects: {status}");
     // The frames' flags written at their new paths, then the index told
     // of the moves, then both folders passed over. A save's word that

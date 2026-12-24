@@ -426,6 +426,7 @@ fn an_export_from_a_version_is_named_for_it() {
         read_position: false,
         seed_blend: false,
         ours: None,
+        ours_beside: Vec::new(),
         out: named[1].0.clone(),
         moved_from: None,
     };

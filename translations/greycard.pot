@@ -1081,6 +1081,12 @@ msgstr ""
 msgid "BLACK & WHITE"
 msgstr ""
 
+#. Spoken by a screen reader: black and white's color filters
+#: crates/greycard-slint/ui/panel/color.slint
+msgctxt "lens filter"
+msgid "Filter"
+msgstr ""
+
 #. Black & white: the filter's slider
 #: crates/greycard-slint/ui/panel/color.slint
 msgid "Weight"
@@ -1996,7 +2002,9 @@ msgstr ""
 msgid "LENS BLUR"
 msgstr ""
 
+#. Lens blur: the distance kept sharp, near to far
 #: crates/greycard-slint/ui/panel/edit.slint
+msgctxt "focus distance"
 msgid "Focus"
 msgstr ""
 
@@ -2552,6 +2560,7 @@ msgstr ""
 
 #. Import sheet: the choice of which files a copy takes
 #: crates/greycard-slint/ui/panel/import-sheet.slint
+msgctxt "files to import"
 msgid "Take"
 msgstr ""
 
@@ -4948,9 +4957,23 @@ msgid_plural "{n} failed"
 msgstr[0] ""
 msgstr[1] ""
 
+#. Jobs list: an export into one folder
 #: crates/greycard-ui/src/jobs.rs
-msgid "Export {n} frame {place}"
-msgid_plural "Export {n} frames {place}"
+msgid "Export {n} frame to {folder}"
+msgid_plural "Export {n} frames to {folder}"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Jobs list: an export into a subfolder of each file's own folder
+#: crates/greycard-ui/src/jobs.rs
+msgid "Export {n} frame into {folder} beside their files"
+msgid_plural "Export {n} frames into {folder} beside their files"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/greycard-ui/src/jobs.rs
+msgid "Export {n} frame beside their files"
+msgid_plural "Export {n} frames beside their files"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -9369,6 +9392,73 @@ msgid "; stopped early"
 msgstr ""
 
 #: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the whole person..."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the face..."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the facial skin..."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the eyebrows..."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the eyes..."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the iris..."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the lips..."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the teeth..."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the skin..."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the hair..."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the hands..."
+msgstr ""
+
+#. Status line: the clothing on the upper body
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the top..."
+msgstr ""
+
+#. Status line: the clothing on the lower body, trousers or a skirt
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the bottoms..."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the shoes..."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the all clothing..."
+msgstr ""
+
+#. Status line: a part of a person this version has no name for
+#: crates/greycard-ui/src/panel/parts.rs
+msgid "finding the part..."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/parts.rs
 msgid "{label} is not on the People menu"
 msgstr ""
 
@@ -9390,10 +9480,6 @@ msgstr ""
 
 #: crates/greycard-ui/src/panel/parts.rs
 msgid "click the person, or All people"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/parts.rs
-msgid "finding the {part}..."
 msgstr ""
 
 #: crates/greycard-ui/src/panel/parts.rs
@@ -11063,6 +11149,12 @@ msgstr ""
 
 #: crates/greycard-ui/src/sort.rs
 msgid "Date edited"
+msgstr ""
+
+#. Sort menu: by how sharp the frames are
+#: crates/greycard-ui/src/sort.rs
+msgctxt "sort order"
+msgid "Focus"
 msgstr ""
 
 #: crates/greycard-ui/src/sync.rs

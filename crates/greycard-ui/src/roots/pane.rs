@@ -528,7 +528,10 @@ fn remove_listed(state: &Rc<Shared>, app: &App, worker: &Rc<Worker>, dir: &Path)
     // without the root, which asks the disk nothing.
     // A network mount below the root goes with it.
     st.views.library.remote.retain(|(r, _)| !r.starts_with(dir));
+    // Added again, it is a new root, not one back.
+    st.views.library.offline.remove(dir);
     restart_poll(&mut st);
+    super::look_while_offline(&mut st);
     watch(&mut st, app);
     recount(&mut st);
     let view = st.views.view.clone();

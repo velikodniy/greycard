@@ -11,10 +11,11 @@
 //! status line says, so it is tested without a raw or a window.
 
 use crate::naming::safe;
-use greycard_core::output::Resolved;
+use greycard_core::output::{Resolved, occupied};
 use greycard_core::stop::Stop;
 use greycard_edit::Edit;
-use greycard_render::export::{Format, OnExists, Settings};
+use greycard_render::export::{Format, OnExists, Onto, Settings, land};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -50,12 +51,17 @@ pub struct Frame {
     /// A raw with no sidecar yet: its learned-denoiser blend is seeded
     /// from its ISO, as its first open would.
     pub seed_blend: bool,
-    /// Under [`OnExists::OverwriteIfChanged`], what the frame's newest
-    /// record for `out` says it wrote there, when the file there is
+    /// Under [`OnExists::OverwriteIfChanged`], what the frame's records
+    /// of `out`'s name say it wrote, when the file there is
     /// that size ([`ours`]): the worker hashes the file before it passes
     /// it over or writes over it unasked. None for a file nobody
-    /// recorded, which the window asked about.
+    /// recorded, written over only where [`Set::over`] names it.
     pub ours: Option<Ours>,
+    /// The numbered names beside `out` that the frame's records say it
+    /// wrote, and what of each ([`ours_beside`]): where an export moved
+    /// aside went before, to be passed over or written over in place
+    /// rather than doubled under the next number.
+    pub ours_beside: Vec<(PathBuf, Ours)>,
     /// The name asked for; the policy may write another beside it.
     pub out: PathBuf,
     /// When naming the set moved `out` off a file already on disk
@@ -142,6 +148,16 @@ pub struct Set {
     /// for: each written beside what is there, as Increment writes,
     /// while the set's other frames keep its policy ([`resolve`]).
     pub beside: Vec<PathBuf>,
+    /// Those it was answered Overwrite for under
+    /// [`OnExists::OverwriteIfChanged`]: each written over though no
+    /// record says it is the frame's ([`resolve`]).
+    pub over: Vec<PathBuf>,
+    /// The names that are the set's own, as [`name_key`] has them:
+    /// every frame's planned one ([`Set::plan`]), and those taken since
+    /// by frames moved aside.
+    names: Mutex<HashSet<String>>,
+    /// The files the set is made from ([`Set::plan`]).
+    sources: std::sync::OnceLock<Vec<PathBuf>>,
     /// What every frame's fingerprint takes from the set, made by the
     /// worker as it takes the set's first frame
     /// ([`crate::fingerprint::of`]).
@@ -166,6 +182,9 @@ impl Set {
             on_exists,
             preset: None,
             beside: Vec::new(),
+            over: Vec::new(),
+            names: Mutex::default(),
+            sources: std::sync::OnceLock::new(),
             print: std::sync::OnceLock::new(),
             started: std::time::Instant::now(),
             canceled: Stop::new(),
@@ -188,6 +207,79 @@ impl Set {
     /// ([`Set::beside`]).
     pub fn with_beside(self, beside: Vec<PathBuf>) -> Self {
         Self { beside, ..self }
+    }
+
+    /// The set, the files `over` names written over ([`Set::over`]).
+    pub fn with_over(self, over: Vec<PathBuf>) -> Self {
+        Self { over, ..self }
+    }
+
+    /// Hold the names `frames` were given and the files they are of, so
+    /// none of them moved aside takes another's: the worker's, as it is
+    /// handed the set.
+    pub(crate) fn plan(&self, frames: &[Frame]) {
+        let mut names = self.names.lock().expect("the set's names");
+        names.extend(frames.iter().map(|f| name_key(&f.out)));
+        let _ = self
+            .sources
+            .set(frames.iter().map(|f| f.source.clone()).collect());
+    }
+
+    /// Where `frame`, moved aside, went before: the first numbered name
+    /// whose file a record of the frame's wrote with `fingerprint`,
+    /// passed over, else the first a record wrote at all, written over.
+    /// Held from then on, as [`Set::aside`] holds its own. None when
+    /// nothing there is proved the frame's; never a name another frame
+    /// of the set has, nor a file the set is made from.
+    fn aside_before(&self, frame: &Frame, fingerprint: &str) -> Option<Resolved> {
+        let mut names = self.names.lock().expect("the set's names");
+        let mut stale = None;
+        for (path, ours) in &frame.ours_beside {
+            if names.contains(&name_key(path)) {
+                continue;
+            }
+            let Some(held) = ours.holding(path) else {
+                continue;
+            };
+            if wrote(&held, fingerprint) {
+                names.insert(name_key(path));
+                return Some(Resolved::Skipped(path.clone()));
+            }
+            let source = || {
+                self.sources
+                    .get()
+                    .is_some_and(|s| s.iter().any(|s| same_file(path, s)))
+            };
+            if stale.is_none() && !source() {
+                stale = Some(path);
+            }
+        }
+        let stale = stale?;
+        names.insert(name_key(stale));
+        Some(Resolved::Replaced(stale.clone()))
+    }
+
+    /// `frame`'s name as Increment writes it: itself when nothing is
+    /// there, else the first beside the one it asked for that is neither on the disk nor the
+    /// set's, which is the set's from then on. A frame of the set may
+    /// not have its file on the disk yet (`worker::writer`).
+    fn aside(&self, frame: &Frame) -> Resolved {
+        if !occupied(&frame.out) {
+            return Resolved::Free(frame.out.clone());
+        }
+        let path = frame.moved_from.as_deref().unwrap_or(&frame.out);
+        let mut names = self.names.lock().expect("the set's names");
+        let free = greycard_core::output::free_name_but(path, |p| names.contains(&name_key(p)));
+        match free {
+            Some(free) => {
+                names.insert(name_key(&free));
+                Resolved::Renamed {
+                    path: free,
+                    asked: path.to_path_buf(),
+                }
+            }
+            None => Resolved::Skipped(path.to_path_buf()),
+        }
     }
 
     /// Where the frames go, for the status line and the log: "to
@@ -292,22 +384,35 @@ impl Ours {
     }
 }
 
+/// Whether one of `held` is a record of the export `fingerprint` is of.
+fn wrote(held: &[&Written], fingerprint: &str) -> bool {
+    held.iter()
+        .any(|w| w.fingerprint.as_deref() == Some(fingerprint))
+}
+
+/// Whether a plain file of `bytes` is at `path`: a link is none, as no
+/// export of ours makes one.
 fn sized(path: &Path, bytes: u64) -> bool {
-    std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() == bytes)
+    std::fs::symlink_metadata(path).is_ok_and(|m| m.is_file() && m.len() == bytes)
 }
 
 /// [`Ours`] of `sidecar`'s `version` (none for the file's own line) for
-/// the file `out`: its records there with a size and a hash, those of
-/// the size the file is now, any of them, whatever its time. Only the
+/// the file `out`: its records of that file name with a size and a hash,
+/// those of the size the file is now, any of them, whatever its time and
+/// whatever folder it was written in, as a folder renamed or copied since
+/// keeps its files. Only the
 /// size is looked at here, for the window's thread; [`resolve`] hashes
 /// the file on the worker's. The window asks before writing over any
 /// file this is none for, and a set sends it on each frame, so the two
 /// take one answer.
 pub fn ours(sidecar: &greycard_edit::Sidecar, version: Option<&str>, out: &Path) -> Option<Ours> {
-    let bytes = std::fs::metadata(out).ok().filter(|m| m.is_file())?.len();
+    let there = std::fs::symlink_metadata(out).ok();
+    let bytes = there.filter(|m| m.is_file())?.len();
     // The line's last export is also its state's: one record, once.
     let mut written: Vec<Written> = Vec::new();
-    for r in sidecar.exports_for(version, out) {
+    let name = out.file_name()?;
+    let line = sidecar.line(version)?;
+    for r in line.exports_named(name) {
         if let (Some(b), Some(hash)) = (r.bytes, &r.hash)
             && b == bytes
         {
@@ -323,10 +428,40 @@ pub fn ours(sidecar: &greycard_edit::Sidecar, version: Option<&str>, out: &Path)
     (!written.is_empty()).then_some(Ours { bytes, written })
 }
 
+/// [`ours`] of the numbered names beside `out` (`X-1.jpg`, `X-2.jpg`)
+/// that the line's records name, lowest first, a gap among them or not.
+pub fn ours_beside(
+    sidecar: &greycard_edit::Sidecar,
+    version: Option<&str>,
+    out: &Path,
+) -> Vec<(PathBuf, Ours)> {
+    let Some(line) = sidecar.line(version) else {
+        return Vec::new();
+    };
+    let numbers: std::collections::BTreeSet<u32> = line
+        .all_exports()
+        .filter_map(|r| {
+            let name = Path::new(greycard_edit::file_name_of(&r.file));
+            let (_, n) = name.file_stem()?.to_str()?.rsplit_once('-')?;
+            let n = n.parse().ok()?;
+            let beside = greycard_core::output::numbered(out, n);
+            (name_key(Path::new(beside.file_name()?)) == name_key(name)).then_some(n)
+        })
+        .collect();
+    numbers
+        .into_iter()
+        .filter_map(|n| {
+            let path = greycard_core::output::numbered(out, n);
+            let ours = ours(sidecar, version, &path)?;
+            Some((path, ours))
+        })
+        .collect()
+}
+
 /// What an export's record knows its file by: the fingerprint of what
 /// made it, none when it went without something the edit names; and
 /// the size and BLAKE3 of the bytes written, hashed as they went to
-/// the disk (`export::write_seen`).
+/// the disk (`export::encode`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Proof {
     pub fingerprint: Option<String>,
@@ -364,31 +499,37 @@ pub fn hash_file(path: &Path) -> std::io::Result<(u64, String)> {
 /// only when a record of the frame's wrote it ([`Ours`], by its hash)
 /// with `fingerprint`, this export's; one a record wrote otherwise,
 /// an earlier state's, is written over in place. One no record wrote
-/// is another's put there since, which nobody was asked about: written
-/// beside, as Increment writes, never over and never passed over.
+/// is another's: written over where the user was asked about it and
+/// said so ([`Set::over`]), and otherwise beside, never over and never
+/// passed over. Beside is where the frame's export went before, when a
+/// record proves it is there still ([`Set::aside_before`]), so a run
+/// again adds no copy; else as Increment writes. Keep both, answered
+/// for the file, always writes as Increment does: a new file each time.
+///
+/// A name beside is never one planned for or taken by another frame of
+/// the set ([`Set::plan`]), and is held from then on: asked once a frame.
 pub fn resolve(set: &Set, frame: &Frame, fingerprint: &str) -> Resolved {
     // Keep both, answered for this file.
-    let policy = if set.beside.contains(&frame.out) {
-        OnExists::Increment
-    } else {
-        set.on_exists
-    };
-    let resolved = match (policy, &frame.ours) {
-        (OnExists::OverwriteIfChanged, Some(ours)) if frame.out.exists() => {
-            if let Some(held) = ours.holding(&frame.out) {
-                let current = held
-                    .iter()
-                    .any(|w| w.fingerprint.as_deref() == Some(fingerprint));
-                policy.resolve_for(&frame.out, current)
+    let beside = set.beside.contains(&frame.out);
+    let resolved = match set.on_exists {
+        _ if beside => set.aside(frame),
+        OnExists::OverwriteIfChanged if occupied(&frame.out) => {
+            if let Some(held) = frame.ours.as_ref().and_then(|o| o.holding(&frame.out)) {
+                let current = wrote(&held, fingerprint);
+                OnExists::OverwriteIfChanged.resolve_for(&frame.out, current)
+            } else if set.over.contains(&frame.out) {
+                Resolved::Replaced(frame.out.clone())
             } else {
                 tracing::info!(
-                    "{}: not the file its record wrote; written beside it",
+                    "{}: not a file its records wrote; left as it is",
                     frame.out.display()
                 );
-                OnExists::Increment.resolve(&frame.out)
+                set.aside_before(frame, fingerprint)
+                    .unwrap_or_else(|| set.aside(frame))
             }
         }
-        (policy, _) => policy.resolve(&frame.out),
+        OnExists::Increment => set.aside(frame),
+        policy => policy.resolve(&frame.out),
     };
     match (resolved, &frame.moved_from) {
         (Resolved::Free(path), Some(asked)) => Resolved::Renamed {
@@ -397,6 +538,60 @@ pub fn resolve(set: &Set, frame: &Frame, fingerprint: &str) -> Resolved {
         },
         (resolved, _) => resolved,
     }
+}
+
+/// `bytes`, the frame's export, put where `resolved` says ([`resolve`]),
+/// and where that came to be. The name was chosen before the frame was
+/// developed: a file that came there since, or in place of the frame's
+/// own that was to be written over, is not the one it was chosen for.
+/// It stays, and the policy is asked again with it there: another name,
+/// passed over, or, under Overwrite, written over after all.
+pub(crate) fn put(
+    set: &Set,
+    frame: &Frame,
+    fingerprint: &str,
+    mut resolved: Resolved,
+    bytes: &[u8],
+) -> Result<Resolved, String> {
+    // More names lost one after another than any program takes by chance.
+    let mut tries = 100;
+    loop {
+        let Some(path) = resolved.path().map(Path::to_path_buf) else {
+            return Ok(resolved);
+        };
+        let still_ours = || {
+            let beside = frame.ours_beside.iter().find(|(p, _)| *p == path);
+            let ours = if path == frame.out {
+                frame.ours.as_ref()
+            } else {
+                beside.map(|(_, ours)| ours)
+            };
+            ours.is_some_and(|o| o.holding(&path).is_some())
+        };
+        let proved = set.on_exists == OnExists::OverwriteIfChanged && !set.over.contains(&path);
+        let onto = match &resolved {
+            Resolved::Replaced(_) if proved => Onto::If(&still_ours),
+            Resolved::Replaced(_) => Onto::Any,
+            _ => Onto::Nothing,
+        };
+        match land(&path, bytes, onto) {
+            Ok(()) => return Ok(resolved),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && tries > 0 => {
+                tries -= 1;
+                tracing::info!(
+                    "{}: another file came there while the frame was developed",
+                    path.display()
+                );
+                resolved = resolve(set, frame, fingerprint);
+            }
+            Err(e) => return Err(format!("writing {}: {e}", path.display())),
+        }
+    }
+}
+
+/// `path` as a case-blind file system compares it.
+fn name_key(path: &Path) -> String {
+    path.to_string_lossy().to_lowercase()
 }
 
 fn file_name(path: &Path) -> String {
@@ -503,20 +698,19 @@ pub fn named_as(
     format: Format,
     on_exists: OnExists,
 ) -> Vec<(PathBuf, Option<PathBuf>)> {
-    let key = |p: &Path| p.to_string_lossy().to_lowercase();
     // Every source of the set is taken before any name is given: a
     // frame's export must never land on another frame's file (a raw's
     // `X.jpg` on the camera's `X.JPG`, which a case-blind file system
     // holds as one), or that frame would be read back from the export.
-    let mut taken: Vec<String> = sources.iter().map(|(s, _)| key(s)).collect();
+    let mut taken: Vec<String> = sources.iter().map(|(s, _)| name_key(s)).collect();
     // Under Increment a file already there is taken too, so a pair
     // sharing a name goes to the next two free ones (`X-1`, `X-2`)
     // rather than the second hunting past the first on its own.
     // Overwrite and Skip leave the name to the policy.
     let clashes = |path: &Path, taken: &[String]| {
-        taken.contains(&key(path))
+        taken.contains(&name_key(path))
             || sources.iter().any(|(s, _)| same_file(path, s))
-            || (on_exists == OnExists::Increment && path.exists())
+            || (on_exists == OnExists::Increment && occupied(path))
     };
     // A folder chosen that is a frame's own is beside it all the same:
     // the camera's `X.JPG` there is never offered to be written over by
@@ -574,11 +768,11 @@ pub fn named_as(
             let mut n = 1;
             let mut moved = false;
             while clashes(&path, &taken) {
-                moved |= on_exists == OnExists::Increment && path.exists();
+                moved |= on_exists == OnExists::Increment && occupied(&path);
                 path = greycard_core::output::numbered(&base, n);
                 n += 1;
             }
-            taken.push(key(&path));
+            taken.push(name_key(&path));
             (path, moved.then_some(base))
         })
         .collect()
@@ -1089,6 +1283,7 @@ mod tests {
             read_position: false,
             seed_blend: false,
             ours: None,
+            ours_beside: Vec::new(),
             out: dir.join("X-1.jpg"),
             moved_from: Some(dir.join("X.jpg")),
         };
@@ -1323,6 +1518,7 @@ mod tests {
             read_position: false,
             seed_blend: false,
             ours,
+            ours_beside: Vec::new(),
             out: out.to_path_buf(),
             moved_from: None,
         }
@@ -1338,6 +1534,55 @@ mod tests {
         .record(out, None, at)
     }
 
+    /// A link at the name is never ours, whatever it leads to: a set
+    /// goes beside it or passes it over, and a dangling one is not taken
+    /// for a free name when the names are planned.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_at_the_name_is_never_ours() {
+        let dir = crate::testing::scratch_dir("link-at-the-name");
+        let (out, away) = (dir.join("IMG_0001.jpg"), dir.join("away"));
+        std::fs::write(&away, b"ours-ours!").unwrap();
+        let mut s = greycard_edit::Sidecar::default();
+        let edit = s.current().clone();
+        let source = dir.join("IMG_0001.CR3");
+        s.record_export(&edit, record(&away, 200, "current"));
+        let mut kept = record(&away, 201, "current");
+        kept.file = out.to_string_lossy().into_owned();
+        s.record_export(&edit, kept);
+        let held = super::ours(&s, None, &away);
+        let set = |policy| Set::new(1, Some(dir.to_path_buf()), Settings::default(), policy);
+        for target in [away.clone(), dir.join("nothing")] {
+            std::os::unix::fs::symlink(&target, &out).unwrap();
+            assert_eq!(super::ours(&s, None, &out), None);
+            // Proved while a file was there, and a link in its place now.
+            let frame = changed_frame(&source, &out, held.clone());
+            for policy in [OnExists::OverwriteIfChanged, OnExists::Increment] {
+                assert_eq!(
+                    resolve(&set(policy), &frame, "current"),
+                    Resolved::Renamed {
+                        path: dir.join("IMG_0001-1.jpg"),
+                        asked: out.clone()
+                    }
+                );
+            }
+            assert_eq!(
+                resolve(&set(OnExists::Skip), &frame, "current"),
+                Resolved::Skipped(out.clone())
+            );
+            let named = names(
+                std::slice::from_ref(&dir.join("elsewhere").join("IMG_0001.CR3")),
+                Some(&dir),
+                None,
+                Format::Jpeg,
+                OnExists::Increment,
+            );
+            assert_eq!(named, [dir.join("IMG_0001-1.jpg")]);
+            std::fs::remove_file(&out).unwrap();
+        }
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
     /// A file is passed over only when its bytes hash as a record of the
     /// frame's says it wrote them and that record's fingerprint is this
     /// export's. Another file of the same size there is not ours:
@@ -1350,27 +1595,30 @@ mod tests {
         let mut s = greycard_edit::Sidecar::default();
         let edit = s.current().clone();
         s.record_export(&edit, record(&out, 200, "current"));
-        let set = Set::new(
-            1,
-            Some(dir.to_path_buf()),
-            Settings::default(),
-            OnExists::OverwriteIfChanged,
-        );
+        // Each export a set of its own: a set holds the names it gave.
+        let set = || {
+            Set::new(
+                1,
+                Some(dir.to_path_buf()),
+                Settings::default(),
+                OnExists::OverwriteIfChanged,
+            )
+        };
         let ours = super::ours(&s, None, &out);
         assert!(ours.is_some(), "its size is the record's");
         let frame = changed_frame(&dir.join("IMG_0001.CR3"), &out, ours);
         assert_eq!(
-            resolve(&set, &frame, "current"),
+            resolve(&set(), &frame, "current"),
             Resolved::Skipped(out.clone())
         );
         assert_eq!(
-            resolve(&set, &frame, "edited since"),
+            resolve(&set(), &frame, "edited since"),
             Resolved::Replaced(out.clone())
         );
         std::fs::write(&out, b"theirs!!!!").unwrap();
         for print in ["current", "edited since"] {
             assert_eq!(
-                resolve(&set, &frame, print),
+                resolve(&set(), &frame, print),
                 Resolved::Renamed {
                     path: dir.join("IMG_0001-1.jpg"),
                     asked: out.clone()
@@ -1380,7 +1628,7 @@ mod tests {
         }
         std::fs::remove_file(&out).unwrap();
         assert_eq!(
-            resolve(&set, &frame, "current"),
+            resolve(&set(), &frame, "current"),
             Resolved::Free(out.clone())
         );
         crate::testing::remove_dir_retry(&dir);
@@ -1411,7 +1659,11 @@ mod tests {
         let ours = super::ours(&s, None, &out).expect("proved");
         assert_eq!(ours.written.len(), 1);
         assert_eq!(ours.written[0].fingerprint.as_deref(), Some("f"));
-        assert_eq!(super::ours(&s, None, &other), None, "another path");
+        assert_eq!(
+            super::ours(&s, None, &other),
+            Some(ours),
+            "the name in another folder, its bytes the hash's to prove"
+        );
         std::fs::write(&out, b"1234").unwrap();
         assert_eq!(super::ours(&s, None, &out), None, "cut short");
         crate::testing::remove_dir_retry(&dir);
@@ -1518,6 +1770,153 @@ mod tests {
             resolve(&set, &frame, "then"),
             Resolved::Skipped(out.clone())
         );
+        crate::testing::remove_dir_retry(&dir);
+    }
+
+    /// Overwrite, answered for the file the sheet named: that one is
+    /// written over; one that turned up since is not.
+    #[test]
+    fn overwrite_answered_writes_over_only_the_files_it_was_answered_for() {
+        let dir = crate::testing::scratch_dir("if-changed-over");
+        let (named, since) = (dir.join("IMG_0001.jpg"), dir.join("IMG_0002.jpg"));
+        std::fs::write(&named, b"theirs").unwrap();
+        std::fs::write(&since, b"theirs").unwrap();
+        let set = Set::new(
+            2,
+            Some(dir.to_path_buf()),
+            Settings::default(),
+            OnExists::OverwriteIfChanged,
+        )
+        .with_over(vec![named.clone()]);
+        let source = dir.join("IMG_0001.CR3");
+        assert_eq!(
+            resolve(&set, &changed_frame(&source, &named, None), "current"),
+            Resolved::Replaced(named.clone())
+        );
+        assert_eq!(
+            resolve(&set, &changed_frame(&source, &since, None), "current"),
+            Resolved::Renamed {
+                path: dir.join("IMG_0002-1.jpg"),
+                asked: since.clone()
+            }
+        );
+        crate::testing::remove_dir_retry(&dir);
+    }
+
+    /// A file there that no record of the frame's names, which nobody
+    /// was asked about (a queue's run, the command line, or one put
+    /// there since the sheet looked): written beside, never over.
+    #[test]
+    fn a_file_with_no_record_is_written_beside_when_nobody_was_asked() {
+        let dir = crate::testing::scratch_dir("if-changed-no-record");
+        let out = dir.join("IMG_0001.jpg");
+        std::fs::write(&out, b"theirs").unwrap();
+        let set = Set::new(
+            1,
+            Some(dir.to_path_buf()),
+            Settings::default(),
+            OnExists::OverwriteIfChanged,
+        );
+        let frame = changed_frame(&dir.join("IMG_0001.CR3"), &out, None);
+        assert_eq!(
+            resolve(&set, &frame, "current"),
+            Resolved::Renamed {
+                path: dir.join("IMG_0001-1.jpg"),
+                asked: out.clone()
+            }
+        );
+        crate::testing::remove_dir_retry(&dir);
+    }
+
+    /// A run again, the stranger's file still at the name: the frame's
+    /// own file beside it is passed over while it is current, a later
+    /// number before an earlier one gone stale; written over in place
+    /// once the edit moved on; and never one with no proof, one another
+    /// frame of the set has, or one the set is made from.
+    #[test]
+    fn a_run_again_finds_where_the_export_went_before() {
+        let dir = crate::testing::scratch_dir("if-changed-again");
+        let out = dir.join("IMG_0001.jpg");
+        let beside = |n| greycard_core::output::numbered(&out, n);
+        std::fs::write(&out, b"theirs").unwrap();
+        std::fs::write(beside(1), b"theirs too").unwrap();
+        std::fs::write(beside(2), b"ours, then").unwrap();
+        std::fs::write(beside(4), b"ours, now!").unwrap();
+        let mut s = greycard_edit::Sidecar::default();
+        let edit = s.current().clone();
+        s.record_export(&edit, record(&beside(2), 100, "then"));
+        s.record_export(&edit, record(&beside(4), 200, "now"));
+        // Recorded with no hash: no proof.
+        s.record_export(
+            &edit,
+            greycard_edit::Exported {
+                hash: None,
+                ..record(&beside(1), 300, "now")
+            },
+        );
+        let source = dir.join("IMG_0001.CR3");
+        let frame = Frame {
+            ours_beside: ours_beside(&s, None, &out),
+            ..changed_frame(&source, &out, super::ours(&s, None, &out))
+        };
+        let held: Vec<_> = frame.ours_beside.iter().map(|(p, _)| p.clone()).collect();
+        assert_eq!(held, [beside(2), beside(4)]);
+        let set = |others: &[Frame]| {
+            let set = Set::new(
+                1,
+                Some(dir.to_path_buf()),
+                Settings::default(),
+                OnExists::OverwriteIfChanged,
+            );
+            set.plan(&[std::slice::from_ref(&frame), others].concat());
+            set
+        };
+        let resolved = |set: &Set, print| resolve(set, &frame, print);
+        assert_eq!(resolved(&set(&[]), "now"), Resolved::Skipped(beside(4)));
+        assert_eq!(resolved(&set(&[]), "later"), Resolved::Replaced(beside(2)));
+        let named = changed_frame(&dir.join("other.CR3"), &beside(2), None);
+        assert_eq!(
+            resolved(&set(&[named]), "later"),
+            Resolved::Replaced(beside(4))
+        );
+        let made_from = changed_frame(&beside(2), &dir.join("other.jpg"), None);
+        assert_eq!(
+            resolved(&set(&[made_from]), "later"),
+            Resolved::Replaced(beside(4))
+        );
+        // Another program's since, of the same size.
+        std::fs::write(beside(2), b"not ours!!").unwrap();
+        std::fs::write(beside(4), b"nor this!!").unwrap();
+        assert_eq!(
+            resolved(&set(&[]), "later"),
+            Resolved::Renamed {
+                path: beside(3),
+                asked: out.clone()
+            }
+        );
+        crate::testing::remove_dir_retry(&dir);
+    }
+
+    /// A name planned for another frame of the set is taken whatever its
+    /// case: the two are one file where the file system is case-blind.
+    #[test]
+    fn a_name_of_the_set_in_another_case_is_taken() {
+        let dir = crate::testing::scratch_dir("set-names-case");
+        let out = dir.join("IMG_0001.jpg");
+        std::fs::write(&out, b"theirs").unwrap();
+        for policy in [OnExists::Increment, OnExists::OverwriteIfChanged] {
+            let set = Set::new(2, Some(dir.to_path_buf()), Settings::default(), policy);
+            let frame = changed_frame(&dir.join("a.CR3"), &out, None);
+            let other = changed_frame(&dir.join("b.CR3"), &dir.join("img_0001-1.JPG"), None);
+            set.plan(&[frame.clone(), other]);
+            assert_eq!(
+                resolve(&set, &frame, "current"),
+                Resolved::Renamed {
+                    path: dir.join("IMG_0001-2.jpg"),
+                    asked: out.clone()
+                }
+            );
+        }
         crate::testing::remove_dir_retry(&dir);
     }
 }

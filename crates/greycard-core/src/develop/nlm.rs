@@ -623,14 +623,12 @@ fn accumulate<const C: usize>(
     accumulate_body::<C>(input, p, s, xs, ys);
 }
 
-/// [`accumulate`]'s body compiled for AVX2.
-///
-/// # Safety
-///
-/// Only on a processor that has AVX2.
+/// [`accumulate`]'s body compiled for AVX2. Safe in itself, and unsafe
+/// to call from code not compiled for AVX2, which must first see that
+/// the processor has it.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
-unsafe fn accumulate_avx2<const C: usize>(
+fn accumulate_avx2<const C: usize>(
     input: &[f32],
     p: &Params,
     s: &mut Scratch,
@@ -768,86 +766,20 @@ fn pass<const C: usize>(
     // Row `j` of the ring's coordinates, `0..eh`, is image row
     // `ey0 + j`; only the covered part carries differences.
     let (dlo, dhi) = ((px0 - ex0) as usize, (px1 - ex0) as usize);
-    let row = |j: usize, dst: &mut [f32]| {
-        let y = ey0 + j as isize;
-        if y < py0 || y >= py1 {
-            dst.fill(0.0);
-            return;
-        }
-        dst[..dlo].fill(0.0);
-        dst[dhi..].fill(0.0);
-        let n = (px1 - px0) as usize;
-        let (ia, ib) = (window.at(y, px0), window.at(y + dr, px0 + dc));
-        let dst = &mut dst[dlo..dhi][..n];
-        let a: [&[f32]; C] = std::array::from_fn(|c| &window.plane(c)[ia..][..n]);
-        let b: [&[f32]; C] = std::array::from_fn(|c| &window.plane(c)[ib..][..n]);
-        for (i, o) in dst.iter_mut().enumerate() {
-            // The channels summed in order, as three were.
-            let e = a[0][i] - b[0][i];
-            let mut d = e * e;
-            for c in 1..C {
-                let e = a[c][i] - b[c][i];
-                d += e * e;
-            }
-            *o = d;
-        }
-    };
-    // Row `j` made into `dst` and the window slid onto it in the same
-    // pass: `vsum` gains the row and loses `old`, the row leaving, as
-    // `vsum + (new - old)` each, as the two passes did.
-    let slide = |j: usize, dst: &mut [f32], old: &[f32], vsum: &mut [f32]| {
-        let y = ey0 + j as isize;
-        let gone = |dst: &mut [f32], old: &[f32], vsum: &mut [f32]| {
-            for ((o, &q), v) in dst.iter_mut().zip(old).zip(vsum) {
-                *o = 0.0;
-                *v += 0.0 - q;
-            }
-        };
-        if y < py0 || y >= py1 {
-            gone(dst, old, vsum);
-            return;
-        }
-        gone(&mut dst[..dlo], &old[..dlo], &mut vsum[..dlo]);
-        gone(&mut dst[dhi..], &old[dhi..], &mut vsum[dhi..]);
-        let n = (px1 - px0) as usize;
-        let (ia, ib) = (window.at(y, px0), window.at(y + dr, px0 + dc));
-        let dst = &mut dst[dlo..dhi][..n];
-        let old = &old[dlo..dhi][..n];
-        let vsum = &mut vsum[dlo..dhi][..n];
-        let a: [&[f32]; C] = std::array::from_fn(|c| &window.plane(c)[ia..][..n]);
-        let b: [&[f32]; C] = std::array::from_fn(|c| &window.plane(c)[ib..][..n]);
-        for i in 0..n {
-            let e = a[0][i] - b[0][i];
-            let mut d = e * e;
-            for c in 1..C {
-                let e = a[c][i] - b[c][i];
-                d += e * e;
-            }
-            dst[i] = d;
-            vsum[i] += d - old[i];
-        }
-    };
-    // A row of weights, `wts`, given to `n` of the tile's sums from
-    // `o`, of the window's pixels from `iq`.
-    let mut add = |o: usize, iq: usize, wts: &[f32]| {
-        let n = wts.len();
-        for c in 0..C {
-            let q = &window.plane(c)[iq..iq + n];
-            let a = &mut acc[c * plane + o..][..n];
-            for ((a, &wt), &q) in a.iter_mut().zip(wts).zip(q) {
-                *a += wt * q;
-            }
-        }
-        for (a, &wt) in acc[3 * plane + o..][..n].iter_mut().zip(wts) {
-            *a += wt;
-        }
+    let diff = Differences {
+        window,
+        offset: (dr, dc),
+        ey0,
+        xs: (px0, px1),
+        ys: (py0, py1),
+        covered: (dlo, dhi),
     };
 
     // The window over rows `0..span`, summed in that order.
     vsum.fill(0.0);
     for k in 0..span {
         let (lo, hi) = (k * ew, k * ew + ew);
-        row(k, &mut ring[lo..hi]);
+        diff.row::<C>(k, &mut ring[lo..hi]);
         for (v, d) in vsum.iter_mut().zip(&ring[lo..hi]) {
             *v += *d;
         }
@@ -920,13 +852,20 @@ fn pass<const C: usize>(
                 let n = (hi - lo) as usize;
                 let o = (y - y0) as usize * tw + (lo - x0) as usize;
                 let k = (lo - bx0) as usize;
-                add(o, window.at(yy, lo + dc), &wrow[k..k + n]);
+                add::<C>(
+                    acc,
+                    plane,
+                    o,
+                    window,
+                    window.at(yy, lo + dc),
+                    &wrow[k..k + n],
+                );
             }
             if let Some((lo, hi)) = mirrored.filter(|(lo, hi)| lo < hi) {
                 let n = (hi - lo) as usize;
                 let o = (yy - y0) as usize * tw + (lo + dc - x0) as usize;
                 let k = (lo - bx0) as usize;
-                add(o, window.at(y, lo), &wrow[k..k + n]);
+                add::<C>(acc, plane, o, window, window.at(y, lo), &wrow[k..k + n]);
             }
         }
         if ty + span < eh {
@@ -939,9 +878,132 @@ fn pass<const C: usize>(
                 let (lo, hi) = ring.split_at_mut(o);
                 (&mut lo[n..n + ew], &hi[..ew])
             };
-            slide(ty + span, dst, leaving, &mut vsum[..ew]);
+            diff.slide::<C>(ty + span, dst, leaving, &mut vsum[..ew]);
         }
         old = wrap(old + 1);
+    }
+}
+
+/// The rows of one offset's squared differences: where they are in the
+/// window, and which of the ring's columns and rows carry any.
+///
+/// Its loops and [`add`] are functions inlined into [`pass`] rather than
+/// closures in it. The compiler left the closures out of line, compiled
+/// once for the base target, and the AVX2 copy called those, so its
+/// widest loops ran four floats a step.
+struct Differences<'a> {
+    window: &'a Window,
+    offset: (isize, isize),
+    /// The image row of the ring's coordinate 0.
+    ey0: isize,
+    /// The columns and rows, in the image, where both pixels of a pair
+    /// exist.
+    xs: (isize, isize),
+    ys: (isize, isize),
+    /// `xs` in the ring's coordinates.
+    covered: (usize, usize),
+}
+
+impl Differences<'_> {
+    /// The two runs of each plane that row `y`'s differences are of.
+    #[inline(always)]
+    fn pair<const C: usize>(&self, y: isize) -> ([&[f32]; C], [&[f32]; C]) {
+        let ((dr, dc), (px0, px1)) = (self.offset, self.xs);
+        let n = (px1 - px0) as usize;
+        let (ia, ib) = (self.window.at(y, px0), self.window.at(y + dr, px0 + dc));
+        (
+            std::array::from_fn(|c| &self.window.plane(c)[ia..][..n]),
+            std::array::from_fn(|c| &self.window.plane(c)[ib..][..n]),
+        )
+    }
+
+    /// Row `j` of the ring's coordinates made into `dst`.
+    #[inline(always)]
+    fn row<const C: usize>(&self, j: usize, dst: &mut [f32]) {
+        let y = self.ey0 + j as isize;
+        if y < self.ys.0 || y >= self.ys.1 {
+            dst.fill(0.0);
+            return;
+        }
+        let (dlo, dhi) = self.covered;
+        dst[..dlo].fill(0.0);
+        dst[dhi..].fill(0.0);
+        let (a, b) = self.pair::<C>(y);
+        let dst = &mut dst[dlo..dhi][..a[0].len()];
+        for (i, o) in dst.iter_mut().enumerate() {
+            *o = squared(&a, &b, i);
+        }
+    }
+
+    /// Row `j` made into `dst` and the window slid onto it in the same
+    /// pass: `vsum` gains the row and loses `old`, the row leaving, as
+    /// `vsum + (new - old)` each, as the two passes did.
+    #[inline(always)]
+    fn slide<const C: usize>(&self, j: usize, dst: &mut [f32], old: &[f32], vsum: &mut [f32]) {
+        let y = self.ey0 + j as isize;
+        if y < self.ys.0 || y >= self.ys.1 {
+            gone(dst, old, vsum);
+            return;
+        }
+        let (dlo, dhi) = self.covered;
+        gone(&mut dst[..dlo], &old[..dlo], &mut vsum[..dlo]);
+        gone(&mut dst[dhi..], &old[dhi..], &mut vsum[dhi..]);
+        let (a, b) = self.pair::<C>(y);
+        let n = a[0].len();
+        let dst = &mut dst[dlo..dhi][..n];
+        let old = &old[dlo..dhi][..n];
+        let vsum = &mut vsum[dlo..dhi][..n];
+        for i in 0..n {
+            let d = squared(&a, &b, i);
+            dst[i] = d;
+            vsum[i] += d - old[i];
+        }
+    }
+}
+
+/// The squared difference of a pair, the channels summed in order, as
+/// three were.
+#[inline(always)]
+fn squared<const C: usize>(a: &[&[f32]; C], b: &[&[f32]; C], i: usize) -> f32 {
+    let e = a[0][i] - b[0][i];
+    let mut d = e * e;
+    for c in 1..C {
+        let e = a[c][i] - b[c][i];
+        d += e * e;
+    }
+    d
+}
+
+/// [`Differences::slide`] where the new row carries no differences.
+#[inline(always)]
+fn gone(dst: &mut [f32], old: &[f32], vsum: &mut [f32]) {
+    for ((o, &q), v) in dst.iter_mut().zip(old).zip(vsum) {
+        *o = 0.0;
+        *v += 0.0 - q;
+    }
+}
+
+/// A row of weights, `wts`, given to as many of the tile's sums from
+/// `o`, of the window's pixels from `iq`.
+#[inline(always)]
+fn add<const C: usize>(
+    acc: &mut [f32],
+    plane: usize,
+    o: usize,
+    window: &Window,
+    iq: usize,
+    wts: &[f32],
+) {
+    let n = wts.len();
+    for c in 0..C {
+        let q = &window.plane(c)[iq..iq + n];
+        let a = &mut acc[c * plane + o..][..n];
+        for ((a, &wt), &q) in a.iter_mut().zip(wts).zip(q) {
+            *a += wt * q;
+        }
+    }
+    for (a, &wt) in acc[3 * plane + o..][..n].iter_mut().zip(wts) {
+        *a += wt;
     }
 }
 
@@ -1219,6 +1281,55 @@ mod tests {
             }
         }
         eprintln!("worst relative difference {worst:e}");
+    }
+
+    /// The base target's code and the AVX2 copy give the means the same
+    /// bits, over one channel and three, over the automatic patch, whose
+    /// window is summed in the weight's loop, and the others, and over
+    /// tiles cut short.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn the_avx2_means_give_the_base_ones_bits() {
+        fn wide<const C: usize>(
+            input: &[f32],
+            p: &Params,
+            s: &mut Scratch,
+            xs: (usize, usize),
+            ys: (usize, usize),
+        ) {
+            // SAFETY: the test has seen that the processor has AVX2.
+            unsafe { accumulate_avx2::<C>(input, p, s, xs, ys) }
+        }
+        fn compare<const C: usize>(g: &mut Gauss) {
+            for &(w, h) in &[(5, 3), (23, 19), (97, 130)] {
+                let noisy: Vec<f32> = (0..w * h * C)
+                    .map(|i| if i % (C * w) < C * w / 3 { 8.0 } else { 20.0 } + g.next())
+                    .collect();
+                for patch in [0, 1, 2] {
+                    let options = NlmOptions {
+                        patch_radius: Some(patch),
+                        ..Default::default()
+                    };
+                    let means = |sums: Accumulate| {
+                        let mut out = noisy.clone();
+                        denoise_stabilized_by::<C>(&mut out, w, h, 0.03, 1.5, &options, sums);
+                        out.iter().map(|x| x.to_bits()).collect::<Vec<_>>()
+                    };
+                    assert_eq!(
+                        means(accumulate_body::<C>),
+                        means(wide::<C>),
+                        "{C} channels {w}x{h} patch {patch}"
+                    );
+                }
+            }
+        }
+        if !std::arch::is_x86_feature_detected!("avx2") {
+            eprintln!("no AVX2 on this processor, nothing compared");
+            return;
+        }
+        let mut g = Gauss(31);
+        compare::<1>(&mut g);
+        compare::<3>(&mut g);
     }
 
     #[test]

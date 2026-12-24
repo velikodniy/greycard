@@ -35,7 +35,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use rusqlite::{TransactionBehavior, params};
+use rusqlite::params;
 
 use crate::{Library, Result, path_bytes, path_from_bytes};
 
@@ -422,9 +422,7 @@ impl Library {
     /// the row's mtime is still the one the look was made from: a file
     /// that changed meanwhile keeps none, and is looked at again.
     pub fn keep_looks(&mut self, looks: &[(PathBuf, i64, Look)]) -> Result<()> {
-        let tx = self
-            .conn
-            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let tx = crate::index::begin(&mut self.conn)?;
         {
             let mut stmt = tx.prepare_cached(
                 "INSERT OR REPLACE INTO looks (file, mtime, signature, focus) \

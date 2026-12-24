@@ -35,6 +35,9 @@ arrow in a section's header puts back that section alone.
    - Hold **Alt** as you drag, inside the rectangle or outside it,
      to draw a new crop the same way. Some desktops keep Alt and a
      drag for moving windows; use **Draw** there.
+   - To move the picture, zoom in with the mouse wheel, then hold
+     **Space** and drag, or drag with the middle button. The crop
+     stays as it is.
 3. Click **Done**, press Esc, or switch to another tab. The picture
    shows cropped. With **Draw**, **Level**, or a guide in hand, the
    first Esc puts it down and the next leaves the crop.

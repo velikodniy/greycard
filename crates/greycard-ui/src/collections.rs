@@ -755,6 +755,27 @@ pub fn resolve(
     let mut shown = Shown::default();
     let mut found: Vec<FoundFrame> = Vec::new();
     let mut seen: HashSet<(String, Option<String>)> = HashSet::new();
+    // A hint on a server the user added nothing of is the word of whoever
+    // sent the collection: on Windows, asking the disk about it would
+    // offer that server the account's login. It is not asked about, here
+    // or by Forget missing, and is kept as one out of reach.
+    let trusted = std::cell::OnceCell::new();
+    let not_asked = std::cell::RefCell::new(HashSet::new());
+    let refused = |p: &Path| {
+        let refused = greycard_core::network::leads_off(p)
+            && trusted
+                .get_or_init(|| {
+                    lib.trusted_folders().unwrap_or_else(|e| {
+                        tracing::warn!("library: {e}");
+                        Default::default()
+                    })
+                })
+                .refuses(p);
+        if refused {
+            not_asked.borrow_mut().insert(p.to_path_buf());
+        }
+        refused
+    };
     let is_away = |p: &Path| away.iter().any(|r| p.starts_with(r));
     let on_archive = |p: &Path| archives.iter().any(|r| p.starts_with(r));
     let held: HashSet<&str> = refs.iter().map(|r| r.hash.as_str()).collect();
@@ -766,6 +787,7 @@ pub fn resolve(
         // overwritten with another member's content is that member, and
         // this reference stays missing rather than be dropped for it.
         if rows.is_empty()
+            && !refused(Path::new(&r.hint))
             && let Some(at_hint) = lib.by_path(Path::new(&r.hint))?.filter(|e| !e.missing)
             && !held.contains(at_hint.hash.as_str())
         {
@@ -780,7 +802,7 @@ pub fn resolve(
         if rows.is_empty() {
             shown.missing += 1;
             // The index alone: the disk is never asked here.
-            if is_away(Path::new(&r.hint)) {
+            if is_away(Path::new(&r.hint)) || refused(Path::new(&r.hint)) {
                 shown.away += 1;
             } else {
                 shown.gone.push(r.clone());
@@ -806,6 +828,7 @@ pub fn resolve(
             // version: shown from it, the reference taking its hash.
             if rows.is_empty()
                 && at_hint.is_none()
+                && !refused(Path::new(&r.hint))
                 && let Some(at) = lib.by_path(Path::new(&r.hint))?.filter(|e| !e.missing)
                 && at.hash != hash
             {
@@ -829,7 +852,7 @@ pub fn resolve(
                     });
                 }
                 shown.missing += 1;
-                if is_away(&looked_in) {
+                if is_away(&looked_in) || refused(&looked_in) {
                     shown.away += 1;
                 } else {
                     shown.lost.push((r.clone(), looked_in.clone()));
@@ -868,6 +891,15 @@ pub fn resolve(
             });
         }
         found.push((row.path, Some(row.row), r.version.clone(), row.taken));
+    }
+    let not_asked = not_asked.into_inner();
+    if let Some(one) = not_asked.iter().next() {
+        tracing::info!(
+            "{} of a collection's paths lead to a network folder the library holds nothing of, \
+             {} one; not asked about",
+            not_asked.len(),
+            one.display()
+        );
     }
     if let Some(order) = order {
         // By the order's rule; the sort is stable, so the collection's

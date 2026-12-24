@@ -1,6 +1,6 @@
 // Expandable frame summary card at the top of Info: filename and short
 // capture time on the first line, exposure (or camera/dimensions) on the
-// second, expanding to camera/lens, dimensions, full timestamp, and paired JPEG.
+// second, expanding to camera/lens, the camera's style, dimensions, full timestamp, and paired JPEG.
 // When `one-line` is set (Develop), it shows exposure alone and expands to the
 // filename and remaining details.
 
@@ -13,6 +13,8 @@ export component PhotoCard inherits HorizontalLayout {
     /// Paired camera JPEG alongside the raw file, or empty if none.
     in property <string> file-companion;
     in property <string> shot-camera;
+    /// The camera's picture style or film simulation, or empty if none was read.
+    in property <string> shot-style;
     in property <string> shot-exposure;
     in property <string> shot-size;
     /// Full capture timestamp (e.g. "2026-07-25 10:08:05", marked when shifted).
@@ -74,6 +76,12 @@ export component PhotoCard inherits HorizontalLayout {
             color: Theme.text-secondary;
             font-size: Theme.font-xs;
             wrap: word-wrap;
+        }
+        if root.shot-style != "": style-text := Text {
+            text: root.shot-style;
+            color: Theme.text-secondary;
+            font-size: Theme.font-xs;
+            overflow: elide;
         }
         // Show dimensions here unless they already occupy the summary line.
         if root.shot-size != "" && (root.shot-exposure != "" || root.shot-camera != "" || root.one-line): Text {

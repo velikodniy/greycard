@@ -7574,6 +7574,29 @@ mod tests {
         assert!(brushed.is_empty());
     }
 
+    /// A sidecar whose brush runs to a point far off the picture is
+    /// rastered as an export has it, in bounded work, and paints the
+    /// line as far as the picture goes. On a thread, so that one that
+    /// never ends fails the test rather than hanging the suite.
+    #[test]
+    fn a_sidecar_with_a_far_brush_point_is_rastered_in_time() {
+        let json = r#"{"current":{"version":10,"adjustments":[{"id":1,"mask":{"components":[
+            {"shape":{"kind":"brush","strokes":[{"points":[[0.0,0.3],[1e9,0.3]],
+            "radius":0.05,"feather":0.5,"flow":1.0}]}}]}}]}}"#;
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let edit = greycard_edit::Sidecar::from_json(json, &greycard_edit::Edit::default())
+                .unwrap()
+                .current()
+                .clone();
+            let a = &edit.adjustments[0];
+            let local = Local::of(a, 0.667, rasterize(&a.mask, 0.667, |_| None), None);
+            tx.send([local.weight(0.9, 0.3), local.weight(0.9, 0.5)])
+        });
+        let weights = rx.recv_timeout(std::time::Duration::from_secs(60));
+        assert_eq!(weights, Ok([1.0, 0.0]));
+    }
+
     /// A working-space color from Oklab lightness, hue and chroma.
     fn from_lch(l: f32, hue: f32, chroma: f32) -> [f32; 3] {
         let ok = Oklab::for_working_space();

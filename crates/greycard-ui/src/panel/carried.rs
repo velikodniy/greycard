@@ -721,7 +721,6 @@ mod tests {
     /// A deletion is kept before the window goes on: a quit while the
     /// writer waits on a share that does not answer does not bring the
     /// set back at the next launch.
-    #[cfg(unix)]
     #[test]
     fn a_deletion_survives_a_quit_while_the_writer_is_held_up() {
         let dir = crate::testing::scratch_dir("carried-quit");
@@ -742,25 +741,19 @@ mod tests {
             &data,
             Carrier::start_limited(&collections, std::time::Duration::from_millis(300)),
         );
-        // A folder whose share stalls: its deletion's file a pipe no one
-        // writes to, so a read of it never returns.
+        // A folder whose share stalls: a read of its deletion's file
+        // never returns.
         let mut y = crate::collections::Collection::new("Slow");
         y.refs = vec![r(9, &other[0])];
         let yid = y.id.clone();
         std::fs::create_dir_all(carry::sets_dir(&slow)).unwrap();
-        let fifo = carry::sets_dir(&slow).join(format!("{yid}.gone.json"));
-        assert!(
-            std::process::Command::new("mkfifo")
-                .arg(&fifo)
-                .status()
-                .unwrap()
-                .success()
-        );
+        let deletion = carry::sets_dir(&slow).join(format!("{yid}.gone.json"));
+        let stalled = greycard_core::testing::stall_reads(&deletion);
         a.collections.list.push(y);
         a.collections.save(&yid);
         a.collections.delete(&id);
         drop(a);
-        std::fs::remove_file(&fifo).unwrap();
+        stalled.leave();
         let mut a = machine(&data);
         let mut lib = greycard_library::Library::open_in_memory().unwrap();
         assert!(!a.pass(&mut lib, &[&f]));
@@ -848,7 +841,6 @@ mod tests {
     /// A set deleted on its first save, while that save's write is still
     /// out on a share that does not answer: the folder already written
     /// takes the deletion, so another machine does not take the set.
-    #[cfg(unix)]
     #[test]
     fn a_deletion_while_the_first_write_is_out_reaches_the_folders_it_wrote() {
         let dir = crate::testing::scratch_dir("carried-in-flight");
@@ -864,24 +856,17 @@ mod tests {
         let mut picks = crate::collections::Collection::new("Picks");
         picks.refs = vec![r(0, &ff[0]), r(1, &sf[0])];
         let id = picks.id.clone();
-        // The slow folder's deletion file a pipe no one writes to: its
-        // read never returns.
+        // A read of the slow folder's deletion file never returns.
         std::fs::create_dir_all(carry::sets_dir(&slow)).unwrap();
-        let fifo = carry::sets_dir(&slow).join(format!("{id}.gone.json"));
-        assert!(
-            std::process::Command::new("mkfifo")
-                .arg(&fifo)
-                .status()
-                .unwrap()
-                .success()
-        );
+        let deletion = carry::sets_dir(&slow).join(format!("{id}.gone.json"));
+        let stalled = greycard_core::testing::stall_reads(&deletion);
         a.collections.list.push(picks);
         a.collections.save(&id);
         std::thread::sleep(std::time::Duration::from_millis(500));
         a.collections.delete(&id);
         let carrier = a.collections.carrier.clone().unwrap();
         assert!(carrier.wait(std::time::Duration::from_secs(10)));
-        std::fs::remove_file(&fifo).unwrap();
+        stalled.leave();
         let names: Vec<String> = carry::read_folder(&fast)
             .into_iter()
             .map(|f| f.name)
@@ -897,7 +882,6 @@ mod tests {
     /// A write that did not answer in time and finished after: the
     /// folder it reached is kept as one the set may be in, so when its
     /// frames leave that folder the copy is taken out of it.
-    #[cfg(unix)]
     #[test]
     fn a_write_that_answers_late_is_taken_out_when_its_frames_leave() {
         let dir = crate::testing::scratch_dir("carried-late");
@@ -913,24 +897,18 @@ mod tests {
         let mut picks = crate::collections::Collection::new("Picks");
         picks.refs = vec![r(0, &ff[0]), r(1, &sf[0])];
         let id = picks.id.clone();
-        // The slow folder's deletion file a pipe: its read waits until
-        // something writes to it, past the folder's limit.
+        // A read of the slow folder's deletion file waits past the
+        // folder's limit.
         std::fs::create_dir_all(carry::sets_dir(&slow)).unwrap();
-        let fifo = carry::sets_dir(&slow).join(format!("{id}.gone.json"));
-        assert!(
-            std::process::Command::new("mkfifo")
-                .arg(&fifo)
-                .status()
-                .unwrap()
-                .success()
-        );
+        let deletion = carry::sets_dir(&slow).join(format!("{id}.gone.json"));
+        let stalled = greycard_core::testing::stall_reads(&deletion);
         a.collections.list.push(picks);
         a.collections.save(&id);
         let carrier = a.collections.carrier.clone().unwrap();
         assert!(carrier.wait(std::time::Duration::from_secs(10)));
         assert!(carry::read_folder(&slow).is_empty(), "still out");
         // The share answers: the write goes on, after its time.
-        std::fs::write(&fifo, "not a deletion").unwrap();
+        drop(stalled);
         let copy = carry::sets_dir(&slow).join(format!("{id}.json"));
         let start = std::time::Instant::now();
         while !copy.exists() || carrier.out_on(&slow) {

@@ -546,13 +546,27 @@ fn let_go_after(weak: slint::Weak<App>, wait: std::time::Duration) {
 }
 
 /// An export set's job name: its frames, and where they go, as the
-/// set says it ("to Exports", "beside their files").
+/// set says it (`queue::place`: "to Exports", "beside their files"),
+/// here a whole sentence each, for the catalog.
 pub(crate) fn export_name(set: &queue::Set) -> String {
     let n = set.total;
-    tr!(
-        "Export {n} frame {place}" | "Export {n} frames {place}" % n,
-        place = set.place()
-    )
+    match (&set.folder, &set.sub) {
+        // Jobs list: an export into one folder
+        (Some(folder), _) => tr!(
+            "Export {n} frame to {folder}" | "Export {n} frames to {folder}" % n,
+            folder = folder.display()
+        ),
+        // Jobs list: an export into a subfolder of each file's own folder
+        (None, Some(sub)) => tr!(
+            "Export {n} frame into {folder} beside their files"
+                | "Export {n} frames into {folder} beside their files" % n,
+            folder = sub.display()
+        ),
+        // Jobs list: an export into each file's own folder
+        (None, None) => {
+            tr!("Export {n} frame beside their files" | "Export {n} frames beside their files" % n)
+        }
+    }
 }
 
 /// A root's pass begun (a root added): its row, shown.

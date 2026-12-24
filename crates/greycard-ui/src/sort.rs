@@ -29,7 +29,7 @@ use std::path::PathBuf;
 use greycard_library::{Order, SortBy};
 use serde::{Deserialize, Serialize};
 
-use crate::marked;
+use crate::{marked, tr};
 
 /// What the browser lists.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -276,16 +276,27 @@ const _LOWER_WORDS: [&str; 10] = [
     crate::marked::tr!("highest first"),
 ];
 
-/// `SortBy::words`, which greycard-library holds, marked here for the
-/// catalog: the menu translates them where it shows them.
-const _BY_WORDS: [&str; 5] = [
-    // Sort menu: what the frames are sorted by
-    marked::tr!("Capture time"),
-    marked::tr!("Name"),
-    marked::tr!("Rating"),
-    marked::tr!("Date edited"),
-    marked::tr!("Focus"),
-];
+/// `SortBy::words`, which greycard-library holds, in the user's
+/// language.
+pub fn by_shown(by: SortBy) -> String {
+    match by {
+        // Sort menu: what the frames are sorted by
+        SortBy::Taken => tr!("Capture time"),
+        SortBy::Name => tr!("Name"),
+        SortBy::Rating => tr!("Rating"),
+        SortBy::Edited => tr!("Date edited"),
+        // Sort menu: by how sharp the frames are
+        SortBy::Focus => tr!("sort order" => "Focus"),
+    }
+}
+
+/// [`button_words`] in the user's language.
+pub fn button_shown(choice: Choice) -> String {
+    match choice {
+        Choice::Hand => tr!("Hand order"),
+        Choice::By(o) => by_shown(o.by),
+    }
+}
 
 /// The choice after the menu's entry `entry` is picked over `now`: an
 /// order keeps the way up it had, so a pick of the same order again
@@ -319,8 +330,10 @@ mod tests {
     /// The words marked for the catalog are the library's own.
     #[test]
     fn the_marked_order_words_are_the_librarys() {
-        let words: Vec<&str> = SortBy::ALL.iter().map(|b| b.words()).collect();
-        assert_eq!(words, _BY_WORDS);
+        crate::i18n::select_on_this_thread(Some(""));
+        for by in SortBy::ALL {
+            assert_eq!(by_shown(by), by.words());
+        }
         // Each in lower case, as a sentence says it, is marked too.
         let mut said: Vec<String> = vec![button_words(Choice::Hand).to_lowercase()];
         for by in SortBy::ALL {

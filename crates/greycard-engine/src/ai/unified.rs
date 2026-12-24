@@ -671,7 +671,7 @@ impl Ai {
     /// Every WebGPU session but the remove's dropped
     /// ([`Ai::holds_other_webgpu_sessions`]); Core ML's and the CPU's
     /// stay, and what any made is kept, as [`Ai::drop_sessions`] keeps it.
-    fn drop_webgpu_sessions(&mut self) {
+    pub(super) fn drop_webgpu_sessions(&mut self) {
         let web = |p: Provider| p == Provider::WebGpu;
         let pair = |(a, b): (Provider, Provider)| web(a) || web(b);
         if self.subject.as_ref().is_some_and(|m| web(m.provider())) {

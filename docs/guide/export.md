@@ -314,22 +314,33 @@ The name must go down from the raw's folder. A full path, or one with
 **If it exists** decides:
 
 - **Increment** writes beside it as `IMG_0001-1.jpg`.
-- **Overwrite** replaces it.
+- **Overwrite** replaces it, whatever it is, a file that another
+  program puts at the name while the frame is being developed too.
 - **Overwrite if changed** passes over a file that is already what
   this export would write, and writes over a file greycard made that
   is out of date, such as after you edited the frame, without asking.
-  A file greycard did not make is asked about on the menu below,
-  where **Keep both** writes beside it. A frame whose last export was
+  A file greycard did not make, or cannot prove it made, is asked
+  about on the menu below, where **Keep both** writes beside it. The
+  queue and the command line do not ask: they write beside it, and the
+  next run passes over or updates that new file rather than adding
+  another. greycard proves a file by the frame's own export record, so
+  it cannot prove an export made before 0.14.0, one changed since by
+  another program, or one from the command line with `--no-sidecars` or
+  with a setting such as `--exposure` in place of the frame's edit.
+  Under those two, each run adds another copy. A file that another
+  program puts at the name while the frame is being developed is
+  treated the same way. A frame whose last export was
   made without something its edit names, such as a model that was not
   downloaded, is never passed over.
 - **Skip** leaves it and writes nothing.
 
 Under **Overwrite**, greycard first checks for files it would replace;
-under **Overwrite if changed**, for files it did not make.
+under **Overwrite if changed**, for files it cannot prove it made.
 If any are there, a menu lists every one by its full path and asks:
 
 - **Keep both** (the default, and what Enter does) writes each new
-  file beside the old one under the next free name.
+  file beside the old one under the next free name. It never writes
+  over an earlier copy, so answering it again adds another file.
 - **Overwrite**, in red, replaces them. Only a click reaches it.
 - **Cancel** or Esc exports nothing.
 

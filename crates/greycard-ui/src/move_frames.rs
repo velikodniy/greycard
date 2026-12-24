@@ -616,7 +616,7 @@ pub fn move_into(
 
 /// How an individual file in a frame's bundle reached the destination.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum LandedBy {
+pub(crate) enum LandedBy {
     /// Moved in place on the same filesystem (`rename_noreplace`).
     Renamed,
     /// Copied and BLAKE3-verified across filesystems (source still intact
@@ -777,7 +777,7 @@ fn remove_source(from: &Path, opts: &MoveOptions<'_>) -> std::io::Result<()> {
 /// frame then stays at the destination with everything that landed beside
 /// it, so its sidecars are never split from it. A copied raw's source is
 /// still whole, so a copy that cannot be removed is only stranded.
-fn rollback_landed(
+pub(crate) fn rollback_landed(
     landed: &[(PathBuf, PathBuf, LandedBy)],
     opts: &MoveOptions<'_>,
 ) -> Result<Vec<(PathBuf, String)>, (PathBuf, String)> {
@@ -908,10 +908,10 @@ fn copy_verified(from: &Path, to: &Path, opts: &MoveOptions<'_>) -> std::io::Res
         return Err(std::io::Error::other(msg));
     }
     let inner = || -> anyhow::Result<()> {
-        let meta = std::fs::metadata(from)?;
+        let mut src = greycard_core::fs::open_regular(from)?;
+        let meta = src.metadata()?;
         let modified = meta.modified().ok();
         let len = meta.len();
-        let mut src = std::fs::File::open(from)?;
         #[allow(clippy::needless_update)]
         let how = Landing {
             ending: TEMPORARY,

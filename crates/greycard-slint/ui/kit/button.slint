@@ -212,7 +212,9 @@ export component PanelButton inherits Rectangle {
             // Disabled while it held the focus: its own keys taken and
             // nothing done, as a Switch's.
             if (e.text == " " || e.text == Key.Return) {
-                if (root.enabled) { root.clicked(); }
+                // Held, one click: Done reached by a click with Space
+                // down would open and close the crop at each repeat.
+                if (root.enabled && !e.repeat) { root.clicked(); }
                 return accept;
             }
             return ButtonKeys.pass(e) ? accept : reject;

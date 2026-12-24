@@ -303,7 +303,10 @@ fn shots(
                 rusqlite::types::ValueRef::Blob(b) if b.starts_with(b"s =") => {
                     Some(String::from_utf8_lossy(b).into_owned())
                 }
-                rusqlite::types::ValueRef::Blob(b) => lightroom_catalog::inflated(b),
+                rusqlite::types::ValueRef::Blob(b) => {
+                    let lost = "the settings of one of its history steps";
+                    lightroom_catalog::inflated(b, image, lost)
+                }
                 rusqlite::types::ValueRef::Text(t) => Some(String::from_utf8_lossy(t).into_owned()),
                 _ => None,
             };

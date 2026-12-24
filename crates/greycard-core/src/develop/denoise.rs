@@ -1393,8 +1393,45 @@ const FLOOR: f32 = 60.0;
 ///
 /// Out of line so the loop holds no `&mut` into the frame: the sums go
 /// to the scratch and the frame is only read (notes §128).
+///
+/// On an x86-64 processor with AVX2 the same body runs compiled for it,
+/// as the means' `accumulate` does: eight floats a step for four, the
+/// same operations in the same order, and the sums the same to the bit.
 #[inline(never)]
 fn tap<const C: usize>(
+    p: [&[f32]; C],
+    q: [&[f32]; C],
+    f: f32,
+    inv_sigma2: f32,
+    sum: &mut [Vec<f32>; C],
+    wgt: &mut [f32],
+) {
+    #[cfg(target_arch = "x86_64")]
+    if std::arch::is_x86_feature_detected!("avx2") {
+        // SAFETY: the processor was just seen to have AVX2.
+        unsafe { tap_avx2::<C>(p, q, f, inv_sigma2, sum, wgt) };
+        return;
+    }
+    tap_body::<C>(p, q, f, inv_sigma2, sum, wgt);
+}
+
+/// [`tap`]'s body compiled for AVX2.
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+fn tap_avx2<const C: usize>(
+    p: [&[f32]; C],
+    q: [&[f32]; C],
+    f: f32,
+    inv_sigma2: f32,
+    sum: &mut [Vec<f32>; C],
+    wgt: &mut [f32],
+) {
+    tap_body::<C>(p, q, f, inv_sigma2, sum, wgt);
+}
+
+/// [`tap`] itself, inlined into each target's copy.
+#[inline(always)]
+fn tap_body<const C: usize>(
     p: [&[f32]; C],
     q: [&[f32]; C],
     f: f32,
@@ -1901,6 +1938,49 @@ mod tests {
         for ((a, r), i) in acc.iter().zip(&cur).zip(&input) {
             assert!((a + r - i).abs() < 1e-4);
         }
+    }
+
+    /// The taps of a block added up by the base target's code and by the
+    /// AVX2 copy, on differences from under the guard to far past its
+    /// floor, compared to the bit. The lengths leave every remainder a
+    /// step of four or eight can, and a whole block.
+    #[cfg(target_arch = "x86_64")]
+    fn avx2_taps_match_the_base_ones<const C: usize>() {
+        let bits = |v: &[f32]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+        let mut g = Gauss(11);
+        for n in (0..=33).chain([BLOCK - 1, BLOCK]) {
+            let mut planes = |spread: f32| -> [Vec<f32>; C] {
+                std::array::from_fn(|_| (0..n).map(|_| spread * g.next()).collect())
+            };
+            let center = planes(1.0);
+            let taps = [0.0, 0.1, 1.0, 10.0, 1e3].map(&mut planes);
+            let p: [&[f32]; C] = std::array::from_fn(|c| &center[c][..]);
+            let zeros = || -> [Vec<f32>; C] { std::array::from_fn(|_| vec![0.0; n]) };
+            let (mut base, mut base_wgt) = (zeros(), vec![0.0; n]);
+            let (mut wide, mut wide_wgt) = (zeros(), vec![0.0; n]);
+            for (k, tap) in taps.iter().enumerate() {
+                let q: [&[f32]; C] = std::array::from_fn(|c| &tap[c][..]);
+                let f = FILTER[k] * FILTER[1];
+                tap_body(p, q, f, 2.5, &mut base, &mut base_wgt);
+                // SAFETY: the test has seen that the processor has AVX2.
+                unsafe { tap_avx2(p, q, f, 2.5, &mut wide, &mut wide_wgt) };
+            }
+            assert_eq!(bits(&base_wgt), bits(&wide_wgt), "weights, {C} by {n}");
+            for c in 0..C {
+                assert_eq!(bits(&base[c]), bits(&wide[c]), "plane {c}, {C} by {n}");
+            }
+        }
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn the_avx2_tap_gives_the_base_ones_bits() {
+        if !std::arch::is_x86_feature_detected!("avx2") {
+            eprintln!("no AVX2 on this processor, nothing compared");
+            return;
+        }
+        avx2_taps_match_the_base_ones::<3>();
+        avx2_taps_match_the_base_ones::<1>();
     }
 
     #[test]

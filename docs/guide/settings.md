@@ -309,7 +309,7 @@ frame while you crop.
 | Choice | The crop opens at |
 |---|---|
 | **Original** (default) | The frame's own shape, so dragging a corner keeps it |
-| **Last used** | The aspect you last picked from the **Aspect** list, on any frame, this session or an earlier one |
+| **Last used** | The aspect you last picked from the **Aspect** list, on any frame, this session or an earlier one. Turn **Portrait** against the frame, a tall crop on a wide frame, and later crops open that way up too; turn it back and each crop follows its frame |
 | **Free** | Any shape |
 
 Opening the crop changes nothing in the frame's edit until you drag,

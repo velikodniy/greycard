@@ -615,6 +615,7 @@ impl Worker {
             }
             job @ Job::ExportFrame { .. } => q.exports.push_back(job),
             Job::ExportSet { set, frames } => {
+                set.plan(&frames);
                 for (index, frame) in frames.into_iter().enumerate() {
                     q.exports.push_back(Job::ExportFrame {
                         set: set.clone(),

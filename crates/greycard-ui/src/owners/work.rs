@@ -51,7 +51,7 @@ pub(crate) struct Work {
     /// The policy that opened the overwrite sheet (`Overwrite` or
     /// `OverwriteIfChanged`), restored when the user confirms overwrite.
     pub(crate) export_pending_policy: greycard_render::export::OnExists,
-    /// The files the overwrite sheet names, for a Keep both under
+    /// The files the overwrite sheet names, for its answer under
     /// Overwrite if changed (`deliver::overwrite_answered`).
     pub(crate) export_pending_there: Vec<std::path::PathBuf>,
     /// The sets waiting to be exported, oldest first, as

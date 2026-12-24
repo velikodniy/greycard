@@ -482,36 +482,87 @@ pub fn is_indexed_path(path: &Path) -> bool {
     !greycard_core::decode::is_hidden(path) && greycard_core::decode::is_frame_path(path)
 }
 
+/// Whether `path` is a regular file or a link to one, or may be: a look
+/// that failed otherwise than "not there" has not said.
+pub(crate) fn is_file_or_unsure(path: &Path) -> bool {
+    match std::fs::metadata(path) {
+        Ok(m) => m.is_file(),
+        Err(e) => !greycard_edit::looked_not_there(&e),
+    }
+}
+
 /// The files of one folder, sorted, not descending.
 #[cfg(test)]
 fn list_folder(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
-    list_folder_marked(dir).map(|(files, _)| files)
+    list_folder_marked(dir).map(|l| l.files)
 }
 
-/// [`list_folder`], and whether the sidecars' folder is in it: where it
-/// is not, there are no carried sets to look for.
-fn list_folder_marked(dir: &Path) -> std::io::Result<(Vec<PathBuf>, bool)> {
+/// A folder as [`list_folder_marked`] found it.
+struct Listed {
+    files: Vec<PathBuf>,
+    /// Whether the sidecars' folder is in it: where it is not, there are
+    /// no carried sets to look for.
+    hidden: bool,
+    /// Why an entry would not read: it has no name, so a file not listed
+    /// may still be there.
+    cut: Option<String>,
+}
+
+/// [`list_folder`], with what else its listing says.
+fn list_folder_marked(dir: &Path) -> std::io::Result<Listed> {
+    let entries = std::fs::read_dir(dir)?;
+    #[cfg(test)]
+    let entries = entries.chain(
+        LISTING_CUT
+            .lock()
+            .unwrap()
+            .contains(dir)
+            .then(|| Err(std::io::Error::other("cut short"))),
+    );
+    Ok(listed_of(entries))
+}
+
+/// The folders whose listing a test cuts short.
+#[cfg(test)]
+static LISTING_CUT: std::sync::LazyLock<std::sync::Mutex<HashSet<PathBuf>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// [`list_folder_marked`] of the folder's entries. One that will not
+/// read is passed over, and the listing says so ([`Listed::cut`]).
+fn listed_of(entries: impl Iterator<Item = std::io::Result<std::fs::DirEntry>>) -> Listed {
     let mut hidden = false;
-    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)?
-        .filter_map(|e| e.ok())
-        .inspect(|e| {
-            hidden |= e.file_name() == greycard_edit::SIDECAR_FOLDER
-                && e.file_type().is_ok_and(|t| t.is_dir());
-        })
-        .filter(|e| is_indexed_path(&e.path()))
+    let mut files = Vec::new();
+    let mut cut = None;
+    for e in entries {
+        let e = match e {
+            Ok(e) => e,
+            Err(e) => {
+                cut.get_or_insert_with(|| e.to_string());
+                continue;
+            }
+        };
+        hidden |= e.file_name() == greycard_edit::SIDECAR_FOLDER
+            && e.file_type().is_ok_and(|t| t.is_dir());
+        let path = e.path();
+        if !is_indexed_path(&path) {
+            continue;
+        }
         // Regular files, or links to them: a named pipe's read would
         // never return. The entry's own type, from the listing, so a
         // folder over a share costs no round trip a file; only a link
-        // is followed.
-        .filter(|e| match e.file_type() {
-            Ok(t) if t.is_symlink() => e.path().is_file(),
+        // is followed. One whose look fails, not for being gone, is
+        // listed: the pass says so and keeps its row.
+        let file = match e.file_type() {
+            Ok(t) if t.is_symlink() => is_file_or_unsure(&path),
             Ok(t) => t.is_file(),
-            Err(_) => false,
-        })
-        .map(|e| e.path())
-        .collect();
+            Err(e) => !greycard_edit::looked_not_there(&e),
+        };
+        if file {
+            files.push(path);
+        }
+    }
     files.sort();
-    Ok((files, hidden))
+    Listed { files, hidden, cut }
 }
 
 /// Whether a folder is gone: not there, or something not a folder in
@@ -528,14 +579,7 @@ fn is_gone(dir: &Path) -> std::io::Result<bool> {
 fn gone_of(meta: std::io::Result<std::fs::Metadata>) -> std::io::Result<bool> {
     match meta {
         Ok(m) => Ok(!m.is_dir()),
-        Err(e)
-            if matches!(
-                e.kind(),
-                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
-            ) =>
-        {
-            Ok(true)
-        }
+        Err(e) if greycard_edit::looked_not_there(&e) => Ok(true),
         Err(e) => Err(e),
     }
 }
@@ -1227,15 +1271,25 @@ impl Library {
             Err(Error::Io(e)) if far_said(&e) => return Ok(unanswered()),
             Err(e) => return Err(e),
         }
-        let (files, hidden) = if exists {
+        let Listed { files, hidden, cut } = if exists {
             match read_far(far, &dir, list_folder_marked) {
                 Ok(listed) => listed,
                 Err(e) if far_said(&e) => return Ok(unanswered()),
                 Err(e) => return Err(e.into()),
             }
         } else {
-            (Vec::new(), false)
+            Listed {
+                files: Vec::new(),
+                hidden: false,
+                cut: None,
+            }
         };
+        if let Some(e) = &cut {
+            log::warn!(
+                "{}: entry unreadable ({e}); no file taken for gone",
+                dir.display()
+            );
+        }
         let empty = || match read_far(far, &dir, is_empty_dir) {
             Ok(empty) => Ok(Some(empty)),
             Err(e) if far_said(&e) => Ok(None),
@@ -1298,7 +1352,11 @@ impl Library {
             self.conn_mut(),
             &dir,
             &files,
-            true,
+            if cut.is_some() {
+                Given::Part
+            } else {
+                Given::Whole
+            },
             existing,
             progress,
             stop,
@@ -1354,7 +1412,7 @@ impl Library {
             if self.sets_seen.get(&path) == Some(&stamp) {
                 continue;
             }
-            match read_far(far, &path, |p| std::fs::read(p)) {
+            match read_far(far, &path, crate::carry::read_file) {
                 Ok(bytes) => {
                     self.sets_seen.insert(path, stamp);
                     found.push(crate::carry::File {
@@ -1363,7 +1421,13 @@ impl Library {
                         bytes,
                     });
                 }
-                Err(e) => log::warn!("carried set {}: {e}", path.display()),
+                Err(e) => {
+                    crate::carry::say_unread(&path, &e);
+                    // Not opened again until it changes.
+                    if crate::carry::never_read(&e) {
+                        self.sets_seen.insert(path, stamp);
+                    }
+                }
             }
         }
         (found, stale)
@@ -1763,11 +1827,18 @@ impl Library {
     /// a `meta` name of its own, so no schema step is needed; how many
     /// were marked, `None` when it was done before.
     pub fn seed_walked_whole(&mut self, roots: &[PathBuf]) -> Result<Option<usize>> {
-        let tx = self.conn_mut().transaction()?;
-        let done = tx
-            .prepare_cached("SELECT 1 FROM meta WHERE name = ?")?
+        const DONE: &str = "SELECT 1 FROM meta WHERE name = ?";
+        // Asked before the lock is taken: every launch but one ends here.
+        let done = self
+            .conn_mut()
+            .prepare_cached(DONE)?
             .exists(params![WALKED_SEEDED])?;
         if done {
+            return Ok(None);
+        }
+        // And again under it: another editor may have seeded meanwhile.
+        let tx = begin(self.conn_mut())?;
+        if tx.prepare_cached(DONE)?.exists(params![WALKED_SEEDED])? {
             return Ok(None);
         }
         let mut marked = 0;
@@ -1826,7 +1897,7 @@ impl Library {
             })
             .collect();
         not_abandoned()?;
-        let tx = self.conn_mut().transaction()?;
+        let tx = begin(self.conn_mut())?;
         let mut gone = 0;
         {
             let mut rows = tx.prepare_cached("DELETE FROM files WHERE folder = ?")?;
@@ -1865,19 +1936,22 @@ impl Library {
         if let Some(row) = row_at(self.conn_mut(), &path_bytes(&path))? {
             existing.insert(path_bytes(&path), row);
         }
+        // One whose stat fails for another reason than not being there
+        // is passed on, for the pass to say so and keep its row.
         // A hidden file is no row, as its folder's listing has it.
-        let files: Vec<PathBuf> = if path.is_file() && !greycard_core::decode::is_hidden(&path) {
-            vec![path]
-        } else {
-            Vec::new()
-        };
+        let files: Vec<PathBuf> =
+            if is_file_or_unsure(&path) && !greycard_core::decode::is_hidden(&path) {
+                vec![path]
+            } else {
+                Vec::new()
+            };
         let takes = self.lightroom;
         let read = self.files_read.clone();
         index_paths(
             self.conn_mut(),
             &folder,
             &files,
-            false,
+            Given::Named,
             existing,
             &mut |_| {},
             &|| false,
@@ -2151,7 +2225,7 @@ fn copy_new(
     to: &Path,
     write: impl FnOnce(&mut std::fs::File, &[u8]) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
-    let bytes = std::fs::read(from)?;
+    let bytes = Sidecar::bytes_at(from)?;
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -2300,7 +2374,7 @@ fn sidecar_of(raw: &Path, looks: bool) -> SidecarRead {
         };
     }
     let json = match path.as_deref() {
-        Some(p) => match std::fs::read(p) {
+        Some(p) => match Sidecar::bytes_at(p) {
             Ok(bytes) => Some(bytes),
             Err(e) => {
                 if !greycard_edit::looked_not_there(&e) {
@@ -2411,8 +2485,8 @@ impl Row {
 /// rather than waiting, so two passes on two folders, or a pass and
 /// the editor's `index_file`, collided instead of taking turns.
 /// Immediate takes the lock up front, under the connection's busy
-/// timeout.
-fn begin(conn: &mut Connection) -> Result<Transaction<'_>> {
+/// timeout. Every write of more than one statement begins here.
+pub(crate) fn begin(conn: &mut Connection) -> Result<Transaction<'_>> {
     Ok(conn.transaction_with_behavior(TransactionBehavior::Immediate)?)
 }
 
@@ -2529,7 +2603,7 @@ fn said_buffers() {
 /// wasted on a rare move costs less than a second round trip on every
 /// file. Each field the pass takes is taken out, so it is used once.
 struct Ahead {
-    stat: std::result::Result<(u64, i64), String>,
+    stat: Stat,
     hash: Option<std::result::Result<String, String>>,
     /// The probe and its lines for the report.
     exif: Option<(Probed, Vec<(PathBuf, String)>)>,
@@ -2566,11 +2640,37 @@ fn read_ahead(path: &Path, hint: Option<Row>, looks: bool) -> Ahead {
     ahead
 }
 
+/// A file's size and mtime, or why they could not be had.
+type Stat = std::result::Result<(u64, i64), NoStat>;
+
+/// A stat that failed, as the report says it, and whether it was for
+/// the file not being there.
+#[derive(Clone)]
+struct NoStat {
+    said: String,
+    not_there: bool,
+}
+
+/// `path`'s stat. What is not a regular file is no frame, and is not
+/// read (a pipe's read would never return): one listed for want of an
+/// answer may turn out to be one.
+fn stat_of(path: &Path) -> Stat {
+    match std::fs::metadata(path) {
+        Ok(m) if m.is_file() => Ok((m.len(), mtime_of(&m))),
+        Ok(_) => Err(NoStat {
+            not_there: true,
+            said: "not a file".into(),
+        }),
+        Err(e) => Err(NoStat {
+            not_there: greycard_edit::looked_not_there(&e),
+            said: e.to_string(),
+        }),
+    }
+}
+
 /// [`read_ahead`]'s reads, kept as they are made.
 fn read_ahead_kept(path: &Path, hint: Option<Row>, looks: bool) -> Ahead {
-    let stat = std::fs::metadata(path)
-        .map(|m| (m.len(), mtime_of(&m)))
-        .map_err(|e| e.to_string());
+    let stat = stat_of(path);
     let mut ahead = Ahead {
         stat: stat.clone(),
         hash: None,
@@ -2623,9 +2723,22 @@ fn read_ahead_kept(path: &Path, hint: Option<Row>, looks: bool) -> Ahead {
     ahead
 }
 
+/// What the files given to a pass are of their folder.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Given {
+    /// All of them: a row's file not among them is gone.
+    Whole,
+    /// Those its listing could name, an entry having failed to read: a
+    /// file not among them may be there.
+    Part,
+    /// The ones asked for, `existing` holding their rows alone.
+    Named,
+}
+
 /// The pass over `files`, which are all in `folder`, against
 /// `existing`, the folder's rows by path; what is left of `existing`
-/// at the end is marked missing.
+/// at the end is marked missing, but for a folder listed in part
+/// ([`Given::Part`]).
 ///
 /// Two phases a batch. The first stats, hashes and probes the files
 /// with no transaction open, which is where the time goes — a cold
@@ -2644,7 +2757,7 @@ fn index_paths(
     conn: &mut Connection,
     folder: &Path,
     files: &[PathBuf],
-    whole_folder: bool,
+    given: Given,
     mut existing: HashMap<Vec<u8>, Row>,
     progress: &mut dyn FnMut(Progress<'_>),
     stop: &dyn Fn() -> bool,
@@ -2661,7 +2774,7 @@ fn index_paths(
     let mut looked: Vec<Looked<'_>> = Vec::with_capacity(BATCH);
     let mut disk = Disk {
         folder: &folder_bytes,
-        listed: whole_folder.then(|| files.iter().map(|p| path_bytes(p)).collect()),
+        listed: (given == Given::Whole).then(|| files.iter().map(|p| path_bytes(p)).collect()),
         in_use: HashMap::new(),
         far,
         unanswered: None,
@@ -2748,15 +2861,18 @@ fn index_paths(
             Some(a) => a.stat.clone(),
             None => {
                 disk_call();
-                std::fs::metadata(path)
-                    .map(|m| (m.len(), mtime_of(&m)))
-                    .map_err(|e| e.to_string())
+                stat_of(path)
             }
         };
         let (size, mtime) = match stat {
             Ok(s) => s,
             Err(e) => {
-                report.errors.push((path.clone(), e));
+                // Only one not there leaves its row to be marked
+                // missing: any other error says nothing of that.
+                if !e.not_there {
+                    existing.remove(&key);
+                }
+                report.errors.push((path.clone(), e.said));
                 continue;
             }
         };
@@ -3111,6 +3227,10 @@ fn index_paths(
     // file's row, from before the listing passed over them, was never
     // a frame: it goes rather than waits under missing.
     let hidden = |key: &[u8]| greycard_core::decode::is_hidden(&path_from_bytes(key));
+    if given == Given::Part {
+        // One not listed may be the entry that would not read.
+        existing.retain(|key, _| hidden(key));
+    }
     if existing.iter().any(|(k, r)| !r.missing || hidden(k)) {
         not_abandoned()?;
         let tx = begin(conn)?;
@@ -3808,17 +3928,23 @@ struct Disk<'a> {
 
 impl Disk<'_> {
     /// Whether a row's file is on disk: for a row in the folder being
-    /// indexed whole, by the listing; for any other, by a stat.
+    /// indexed whole, by the listing; for any other, by a stat, one that
+    /// failed otherwise than "not there" taken for there, so no move is
+    /// claimed from it.
     fn has(&mut self, row_folder: &[u8], row_path: &[u8]) -> bool {
         match &self.listed {
             Some(listed) if row_folder == self.folder => listed.contains(row_path),
             _ => {
                 disk_call();
                 let path = path_from_bytes(row_path);
-                let Some(f) = self.far else {
-                    return path.exists();
+                let look = move || match std::fs::metadata(&path) {
+                    Ok(_) => true,
+                    Err(e) => !greycard_edit::looked_not_there(&e),
                 };
-                match f.one(move || path.exists()) {
+                let Some(f) = self.far else {
+                    return look();
+                };
+                match f.one(look) {
                     Ok(there) => there,
                     // Taken for there, which claims no move; the caller
                     // drops the file for this pass.
@@ -3877,7 +4003,7 @@ fn follow_missing(conn: &mut Connection, pairs: &[(PathBuf, PathBuf)]) -> Result
     if pairs.is_empty() {
         return Ok(0);
     }
-    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let tx = begin(conn)?;
     let mut n = 0;
     for (from, to) in pairs {
         let rows = tx
@@ -4556,7 +4682,7 @@ impl Row {
 /// its history are not read, and a sidecar whose edit this build
 /// cannot read still gives up its stars.
 pub fn read_meta(sidecar: &Path) -> Meta {
-    match std::fs::read(sidecar) {
+    match Sidecar::bytes_at(sidecar) {
         Ok(json) => meta_from_json(&json, sidecar),
         Err(e) => {
             log::warn!("{}: {e}", sidecar.display());
@@ -7240,7 +7366,7 @@ pub(crate) mod tests {
                 lib.conn_mut(),
                 &root,
                 slice,
-                false,
+                Given::Named,
                 HashMap::new(),
                 &mut quiet(),
                 &|| false,
@@ -7263,7 +7389,7 @@ pub(crate) mod tests {
                 lib.conn_mut(),
                 &root,
                 slice,
-                false,
+                Given::Named,
                 existing,
                 &mut quiet(),
                 &|| false,
@@ -7376,6 +7502,35 @@ pub(crate) mod tests {
             panic!("{:?}", again.sets);
         };
         assert_eq!(back.name, "Renamed");
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// A carried set's file past the size we read is passed over, its
+    /// size asked first, and the others beside it still read.
+    #[test]
+    fn a_carried_set_too_large_is_passed_over() {
+        let dir = scratch("carried-large");
+        let (r5, _r6, _a7) = shoot(&dir);
+        let mut c = crate::collections::Collection::new("Picks");
+        c.add(&[(hash::hash_file(&r5).unwrap(), r5.clone(), None)]);
+        c.stamp(1, "laptop");
+        crate::carry::put(&dir, &crate::carry::Item::Collection(c.clone())).unwrap();
+        let large = crate::carry::sets_dir(&dir).join("abcdef.json");
+        let file = std::fs::File::create(&large).unwrap();
+        file.set_len((64 << 20) + 1).unwrap();
+        let mut lib = Library::open_in_memory().unwrap();
+        let names = |sets: &[crate::carry::File]| -> Vec<String> {
+            sets.iter().map(|f| f.name.clone()).collect()
+        };
+        let want = [format!("{}.json", c.id)];
+        let first = lib.index_folder(&dir, &mut quiet()).unwrap();
+        assert_eq!(names(&first.sets), want);
+        assert_eq!(lib.sets_seen.len(), 2, "neither is opened again");
+        assert_eq!(names(&crate::carry::read_folder(&dir)), want);
+        // At the limit it is read, whatever it then says.
+        file.set_len(64 << 20).unwrap();
+        let again = lib.index_folder(&dir, &mut quiet()).unwrap();
+        assert_eq!(names(&again.sets), ["abcdef.json"]);
         greycard_core::testing::remove_dir_retry(&dir);
     }
 
@@ -11638,6 +11793,58 @@ pub(crate) mod tests {
         lib.index_folder(&rejects, &mut quiet()).unwrap();
         assert!(names(&lib, "missing:yes").is_empty());
         assert!(!lib.file_moved(&from, &to).unwrap(), "nothing left at from");
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// What the editor writes after a read of its own waits for another
+    /// connection's write (the focus scorer's) rather than failing. A
+    /// move begun as a read failed at once, its row left at the old path
+    /// and the window never told of it.
+    #[test]
+    fn the_editors_own_writes_wait_for_another_connections() {
+        let dir = scratch("writes-wait");
+        let shots = dir.join("shots");
+        std::fs::create_dir_all(&shots).unwrap();
+        let (from, ..) = shoot(&shots);
+        let path = dir.join("library.sqlite");
+        let mut lib = Library::open(&path).unwrap();
+        lib.index_folder(&shots, &mut quiet()).unwrap();
+        let to = shots.join("moved.tif");
+        std::fs::rename(&from, &to).unwrap();
+        let mut other = Library::open(&path).unwrap();
+        type Write<'a> = (&'a str, &'a dyn Fn(&mut Library) -> bool);
+        let writes: [Write; 3] = [
+            ("move", &|l| l.file_moved(&from, &to).unwrap()),
+            ("keys", &|l| {
+                l.settle_develop_keys_under("a test's").unwrap().is_some()
+            }),
+            ("walked", &|l| {
+                l.seed_walked_whole(std::slice::from_ref(&shots)).unwrap() == Some(1)
+            }),
+        ];
+        for (what, write) in writes {
+            let (held, is_held) = std::sync::mpsc::channel();
+            std::thread::scope(|s| {
+                let other = &mut other;
+                s.spawn(move || {
+                    let tx = begin(other.conn_mut()).unwrap();
+                    tx.execute("UPDATE files SET focus = 0.5", []).unwrap();
+                    held.send(()).unwrap();
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                    tx.commit().unwrap();
+                });
+                is_held.recv().unwrap();
+                assert!(write(&mut lib), "{what}");
+            });
+        }
+        assert!(lib.by_path(&to).unwrap().is_some());
+        // Both of a launch's done before: neither asks for the lock.
+        let tx = begin(other.conn_mut()).unwrap();
+        lib.set_busy_timeout(std::time::Duration::ZERO).unwrap();
+        assert_eq!(lib.settle_develop_keys_under("a test's").unwrap(), None);
+        assert_eq!(lib.seed_walked_whole(&[shots]).unwrap(), None);
+        drop(tx);
+        drop((lib, other));
         greycard_core::testing::remove_dir_retry(&dir);
     }
 
@@ -15983,6 +16190,46 @@ pub(crate) mod tests {
         greycard_core::testing::remove_dir_retry(&dir);
     }
 
+    /// Pipes in the places of a frame's `.gcd` and XMP: the pass goes by
+    /// them at once, says the `.gcd` was not looked at, as for any that
+    /// will not read, and reads the frame beside them. On a thread of its
+    /// own, so a pass that waits fails the test.
+    #[cfg(unix)]
+    #[test]
+    fn a_pass_waits_on_no_pipe_in_a_sidecars_place() {
+        use greycard_edit_io::xmp;
+        let dir = scratch("sidecar-pipe");
+        let (piped, rated) = (dir.join("piped.tif"), dir.join("rated.tif"));
+        for (i, p) in [&piped, &rated].iter().enumerate() {
+            write_frame(p, &R6, i as u16 + 1);
+        }
+        let gcd = Sidecar::path_for(&piped);
+        for path in [&gcd, &xmp::short_path(&piped), &xmp::short_path(&rated)] {
+            let made = std::process::Command::new("mkfifo").arg(path).status();
+            assert!(made.expect("mkfifo runs").success());
+        }
+        let mut s = Sidecar::default();
+        s.meta.rating = 2;
+        s.save(&rated).unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (d, g) = (dir.to_path_buf(), gcd.clone());
+        std::thread::spawn(move || {
+            let read = sidecar_of(&d.join("piped.tif"), true);
+            assert!(read.now.is_none() && read.unlooked.is_some());
+            assert_eq!(read_meta(&g), Meta::default());
+            assert!(copy_new(&g, &d.join("copy.gcd"), |_, _| Ok(())).is_err());
+            let mut lib = Library::open_in_memory().unwrap();
+            lib.index_folder(&d, &mut quiet()).unwrap();
+            let rating = |n: &str| lib.by_path(&d.join(n)).unwrap().unwrap().meta.rating;
+            tx.send((rating("piped.tif"), rating("rated.tif"))).unwrap();
+        });
+        let ratings = rx
+            .recv_timeout(Duration::from_secs(30))
+            .expect("the pass goes by the pipes");
+        assert_eq!(ratings, (0, 2));
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
     /// A culling tool's `IMG.xmp` beside a raw and its JPEG rates the
     /// raw's row, and the JPEG's row reads nothing of it.
     #[test]
@@ -16923,6 +17170,135 @@ pub(crate) mod tests {
     #[cfg(unix)]
     fn reads_shut(p: &Path) -> bool {
         std::fs::read_dir(p).is_ok() || std::fs::read(p).is_ok()
+    }
+
+    /// A file its folder lists but whose own stat fails, not for being
+    /// gone, is an error of the pass and no more: its row is not marked
+    /// missing, which would take the frame out of every list and let a
+    /// prune forget it.
+    #[cfg(unix)]
+    #[test]
+    fn a_listed_file_whose_stat_fails_is_not_marked_missing() {
+        let dir = scratch("stat-fails");
+        let folder = dir.join("shoot");
+        std::fs::create_dir_all(&folder).unwrap();
+        let frame = folder.join("a.tif");
+        write_frame(&frame, &R5, 1);
+        let mut lib = Library::open_in_memory().unwrap();
+        lib.index_folder(&folder, &mut quiet()).unwrap();
+        // Readable and not searchable: the names list, no stat answers.
+        let modes = Modes::set(&[&folder], 0o400);
+        let stat = std::fs::metadata(&frame);
+        let passed = lib.index_folder(&folder, &mut quiet());
+        // The same of the row's own pass, after a save.
+        let alone = lib.index_file(&frame);
+        // And of a read ahead, as a pass over a share makes it.
+        let ahead = read_ahead(&frame, None, false).stat;
+        drop(modes);
+        // Run as root, the mode stops nothing, and there is nothing to test.
+        if stat.is_err() {
+            for report in [passed.unwrap(), alone.unwrap()] {
+                assert_eq!(report.errors.len(), 1, "{report:?}");
+                assert_eq!(report.missing, 0, "{report:?}");
+            }
+            assert!(ahead.is_err_and(|e| !e.not_there));
+            assert!(!lib.by_path(&frame).unwrap().unwrap().missing);
+        }
+        // One surely gone is still marked.
+        std::fs::remove_file(&frame).unwrap();
+        assert_eq!(lib.index_file(&frame).unwrap().missing, 1);
+        assert!(lib.by_path(&frame).unwrap().unwrap().missing);
+        drop(lib);
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// A link whose target cannot be looked at stays listed, its row
+    /// kept and the pass saying so; one whose target is gone is missing.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_whose_target_cannot_be_looked_at_keeps_its_row() {
+        let dir = scratch("link-shut");
+        let (folder, store) = (dir.join("shoot"), dir.join("store"));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::create_dir_all(&store).unwrap();
+        let (target, link) = (store.join("a.tif"), folder.join("a.tif"));
+        write_frame(&target, &R5, 1);
+        write_frame(&folder.join("b.tif"), &R5, 2);
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        let mut lib = Library::open_in_memory().unwrap();
+        lib.index_folder(&folder, &mut quiet()).unwrap();
+        let modes = Modes::set(&[&store], 0o000);
+        let shut = std::fs::metadata(&link).is_err();
+        let report = lib.index_folder(&folder, &mut quiet()).unwrap();
+        drop(modes);
+        // Run as root, the mode stops nothing, and there is nothing to test.
+        if shut {
+            assert_eq!(report.missing, 0, "{report:?}");
+            assert_eq!(report.errors.len(), 1, "{report:?}");
+            assert!(!lib.by_path(&link).unwrap().unwrap().missing);
+        }
+        std::fs::remove_file(&target).unwrap();
+        let report = lib.index_folder(&folder, &mut quiet()).unwrap();
+        assert_eq!(report.missing, 1, "{report:?}");
+        drop(lib);
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// A folder with an entry that will not read is indexed all the same,
+    /// its new files too, and no row of it is marked missing: the entry
+    /// has no name, and may be any of them. A walk goes on past it, at
+    /// its root included. Read whole again, what is gone is missing.
+    #[test]
+    fn an_entry_that_will_not_read_marks_nothing_missing() {
+        let dir = canonical(&scratch("cut-listing")).unwrap();
+        let under = dir.join("under");
+        std::fs::create_dir_all(&under).unwrap();
+        let (gone, new) = (dir.join("a.tif"), dir.join("b.tif"));
+        write_frame(&gone, &R5, 1);
+        write_frame(&dir.join("c.tif"), &R5, 2);
+        let mut lib = Library::open_in_memory().unwrap();
+        lib.index_folder(&dir, &mut quiet()).unwrap();
+        std::fs::remove_file(&gone).unwrap();
+        write_frame(&new, &R5, 3);
+        write_frame(&under.join("d.tif"), &R5, 4);
+        LISTING_CUT.lock().unwrap().insert(dir.clone());
+        let report = lib.index_tree(&dir, &mut quiet());
+        LISTING_CUT.lock().unwrap().remove(&dir);
+        let report = report.unwrap();
+        assert_eq!((report.added, report.missing), (2, 0), "{report:?}");
+        assert!(!lib.by_path(&gone).unwrap().unwrap().missing);
+        assert!(lib.by_path(&new).unwrap().is_some());
+        let report = lib.index_folder(&dir, &mut quiet()).unwrap();
+        assert_eq!(report.missing, 1, "{report:?}");
+        drop(lib);
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    /// A copy of a frame whose own stat fails is a copy, and not taken
+    /// for where the frame moved to.
+    #[cfg(unix)]
+    #[test]
+    fn a_copy_of_a_frame_out_of_reach_is_not_its_move() {
+        let dir = scratch("copy-of-shut");
+        let (from, to) = (dir.join("from"), dir.join("to"));
+        std::fs::create_dir_all(&from).unwrap();
+        std::fs::create_dir_all(&to).unwrap();
+        let frame = from.join("a.tif");
+        write_frame(&frame, &R5, 1);
+        let mut lib = Library::open_in_memory().unwrap();
+        lib.index_folder(&from, &mut quiet()).unwrap();
+        std::fs::copy(&frame, to.join("a.tif")).unwrap();
+        // Readable and not searchable: in use, and no stat answers.
+        let modes = Modes::set(&[&from], 0o400);
+        let shut = std::fs::metadata(&frame).is_err();
+        let report = lib.index_folder(&to, &mut quiet()).unwrap();
+        drop(modes);
+        if shut {
+            assert_eq!((report.moved, report.added), (0, 1), "{report:?}");
+            assert!(lib.by_path(&frame).unwrap().is_some());
+        }
+        drop(lib);
+        greycard_core::testing::remove_dir_retry(&dir);
     }
 
     /// A pass that cannot look at a frame's `.gcd` (its hidden folder

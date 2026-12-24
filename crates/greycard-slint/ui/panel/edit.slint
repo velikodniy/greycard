@@ -1116,7 +1116,8 @@ export component LensBlurSection inherits Section {
         changed(v) => { root.develop-changed(); }
     }
     lens-blur-focus-slider := EditSlider {
-        label: @tr("Focus");
+        // Lens blur: the distance kept sharp, near to far
+        label: @tr("focus distance" => "Focus");
         enabled: root.lens-blur-enabled;
         minimum: 0;
         maximum: 0.99;
@@ -1327,7 +1328,7 @@ export component FilmSection inherits Section {
             accessible-role: none;
             width: LabelColumn.width;
             // Film: the colored filter in front of the lens
-            text: @tr("Filter");
+            text: @tr("lens filter" => "Filter");
             color: root.film-enabled ? Theme.text : Theme.text-muted;
             font-size: Theme.font-sm;
             vertical-alignment: center;

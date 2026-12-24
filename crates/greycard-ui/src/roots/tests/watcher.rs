@@ -745,6 +745,313 @@ fn the_timer_passes_over_the_network_roots_that_answer() {
     assert_eq!(n, 0);
 }
 
+/// The look at the roots offline takes one tick, as its thread and the
+/// event loop would: the roots it is on now looked at if due, those that
+/// answer landed. The roots it is on; none when it is stopped.
+fn look_tick(state: &Rc<Shared>, app: &App) -> Vec<PathBuf> {
+    let looked = looking(state);
+    let aways = state.borrow().views.library.aways.clone();
+    let mut once = !looked.is_empty();
+    poll(
+        || looked.clone(),
+        || std::mem::replace(&mut once, false),
+        |r| look_at_due(&aways, r),
+        &|back| answered(&mut state.borrow_mut(), app, &back),
+    );
+    looked
+}
+
+/// The roots the look is on; none when it is stopped.
+fn looking(state: &Rc<Shared>) -> Vec<PathBuf> {
+    let st = state.borrow();
+    let look = st.views.library.back_look.as_ref();
+    look.map(Poll::roots).unwrap_or_default()
+}
+
+/// Issue 877: a root whose drive is not there at the launch comes back
+/// once it is mounted, with no click, and is watched and walked, whether
+/// the network folders' rescan is on or off. The root beside it, online,
+/// is not looked at or walked again, and the look stops with the last
+/// root offline back.
+#[test]
+fn a_drive_mounted_after_the_launch_is_back_without_a_click() {
+    for every in [Some(Duration::from_secs(600)), None] {
+        let dir = scratch("mounted-later");
+        let (a, b, c) = (dir.join("a"), dir.join("b"), dir.join("c"));
+        std::fs::create_dir_all(&a).unwrap();
+        for root in [&a, &b, &c] {
+            on(root, None);
+        }
+        let (app, state, worker, rx) = indexed_window(&dir);
+        {
+            let mut st = state.borrow_mut();
+            st.views.library.roots = Roots::from_list(vec![a.clone(), b.clone(), c.clone()]);
+            st.views.library.poll_every = every;
+            start(&mut st, &app);
+            let plan = builds().into_iter().next().unwrap();
+            assert!(build_in_place(&mut st, plan));
+        }
+        settle(&state, &app, &worker, &rx);
+        assert_eq!(state.borrow().views.library.poll.is_some(), every.is_some());
+        assert_eq!(look_tick(&state, &app), [b.clone(), c.clone()]);
+        assert!(builds().is_empty(), "still away");
+
+        // The first drive mounted: back, the other still looked for.
+        std::fs::create_dir_all(&b).unwrap();
+        frames(&b, &["x.tif"]);
+        look_tick(&state, &app);
+        {
+            let mut st = state.borrow_mut();
+            assert_eq!(st.views.library.offline, HashSet::from([c.clone()]));
+            let walks: Vec<_> = st.views.library.back_after_watch.iter().collect();
+            assert!(matches!(walks[..], [(root, _)] if *root == b), "{walks:?}");
+            let plan = builds().into_iter().next().expect("watched again");
+            assert!(build_in_place(&mut st, plan));
+            assert_eq!(watched(&st), [a.clone(), b.clone()]);
+        }
+        let mut landed = Vec::new();
+        settle_noting(&state, &app, &worker, &rx, &mut landed);
+        assert!(landed.contains(&b) && !landed.contains(&a), "{landed:?}");
+        let count = |root: &Path| {
+            let st = state.borrow();
+            let index = st.views.index_reader.as_ref().unwrap();
+            index.count_under_canonical(root).unwrap()
+        };
+        assert_eq!(count(&b), 1, "walked");
+        assert_eq!(looking(&state), std::slice::from_ref(&c));
+
+        // The last one back: nothing looked for any more.
+        std::fs::create_dir_all(&c).unwrap();
+        look_tick(&state, &app);
+        assert!(state.borrow().views.library.back_look.is_none());
+        let plan = builds().into_iter().next().expect("watched again");
+        assert!(build_in_place(&mut state.borrow_mut(), plan));
+        assert!(state.borrow().views.library.back_look.is_none());
+        settle(&state, &app, &worker, &rx);
+        leave_indexed(state, worker, &dir);
+    }
+}
+
+/// A root that goes offline while the editor runs is looked for from the
+/// read that finds it so, and not once it is back or out of the library.
+#[test]
+fn a_root_a_read_finds_offline_is_looked_for() {
+    let (dir, writer, app, state, worker) = three_under_a_root("gone-mid-session");
+    let a = dir.join("a");
+    open_view(&state, &app, &worker, View::Roots(None));
+    land_all(&state, &app, &worker);
+    assert!(state.borrow().views.library.back_look.is_none());
+    for taken_out in [false, true] {
+        NOT_ANSWERING.with(|n| n.borrow_mut().push(a.clone()));
+        open_view(&state, &app, &worker, View::Roots(None));
+        land_all(&state, &app, &worker);
+        assert_eq!(look_tick(&state, &app), std::slice::from_ref(&a));
+        assert!(state.borrow().views.library.offline.contains(&a));
+        NOT_ANSWERING.with(|n| n.borrow_mut().clear());
+        if taken_out {
+            remove(&state, &app, &worker, &a);
+        } else {
+            look_tick(&state, &app);
+            assert!(state.borrow().views.library.offline.is_empty());
+        }
+        assert!(state.borrow().views.library.back_look.is_none());
+    }
+    land_all(&state, &app, &worker);
+    state.borrow_mut().views.index_reader = None;
+    drop(writer);
+    drop(worker);
+    crate::testing::remove_scratch(state, &dir);
+}
+
+/// The offline roots' clock moved on by `secs`.
+fn later(secs: u64) {
+    LATER.with(|l| *l.borrow_mut() += Duration::from_secs(secs));
+}
+
+/// A root offline is looked at at every tick for three minutes, then
+/// every 30 s. One that comes back for a moment, over and over, stays on
+/// the slow looks; one that stayed online a minute starts over.
+#[test]
+fn an_offline_root_is_looked_at_less_often_after_a_while() {
+    let dir = scratch("backoff");
+    let a = dir.join("a");
+    std::fs::create_dir_all(&a).unwrap();
+    let (app, state, _worker) = watched_window(&dir, std::slice::from_ref(&a));
+    // Built with the root there or not, as a build after it went would.
+    let build = |there: bool| {
+        NOT_ANSWERING.with(|n| {
+            n.borrow_mut().clear();
+            if !there {
+                n.borrow_mut().push(a.clone());
+            }
+        });
+        watch(&mut state.borrow_mut(), &app);
+        let plan = builds().pop().unwrap();
+        assert!(build_in_place(&mut state.borrow_mut(), plan));
+    };
+    // The looks made in `ticks` ticks of 4 s.
+    let looks = |ticks: usize| {
+        let aways = state.borrow().views.library.aways.clone();
+        let mut looks = 0;
+        for _ in 0..ticks {
+            later(4);
+            let due = aways.lock().unwrap().due(std::slice::from_ref(&a), clock());
+            looks += due.len();
+        }
+        looks
+    };
+    build(false);
+    assert_eq!(looks(44), 44, "every tick, to 176 s");
+    // Every eighth tick, 32 s, the first that is 30 s on.
+    assert_eq!(looks(80), 10, "then the slow looks");
+    for _ in 0..5 {
+        // Back at the tick that is due, and gone again soon after.
+        NOT_ANSWERING.with(|n| n.borrow_mut().clear());
+        later(32);
+        look_tick(&state, &app);
+        assert!(looking(&state).is_empty(), "back");
+        later(20);
+        build(false);
+        assert_eq!(looks(16), 2, "still slow");
+    }
+    // Online for a minute, then gone: the quick looks again.
+    build(true);
+    assert!(looking(&state).is_empty());
+    later(60);
+    build(false);
+    assert_eq!(looks(44), 44);
+    NOT_ANSWERING.with(|n| n.borrow_mut().clear());
+    LATER.with(|l| *l.borrow_mut() = Duration::ZERO);
+    leave(&state, &dir);
+}
+
+/// A watcher's build that is the first to see a root back, its drive
+/// mounted since the look's last tick, brings it back whole: its tiles
+/// undimmed, and one walk of it, with no other build asked for.
+#[test]
+fn a_build_that_sees_a_root_back_first_brings_it_back_whole() {
+    let dir = scratch("build-sees-back");
+    let (a, b) = (dir.join("a"), dir.join("b"));
+    for root in [&a, &b] {
+        std::fs::create_dir_all(root).unwrap();
+        on(root, None);
+    }
+    frames(&b, &["x.tif"]);
+    let (app, state, worker, rx) = indexed_window(&dir);
+    let build = || {
+        let plan = builds().pop().expect("a build");
+        assert!(build_in_place(&mut state.borrow_mut(), plan));
+        settle(&state, &app, &worker, &rx);
+    };
+    state.borrow_mut().views.library.roots = Roots::from_list(vec![a.clone(), b.clone()]);
+    start(&mut state.borrow_mut(), &app);
+    build();
+    // The drive goes, its watches with it (a rename would keep them, and
+    // see the frames written below), found so by the view's read, which
+    // dims its frame.
+    state.borrow_mut().views.library.watcher = None;
+    let aside = dir.join("aside");
+    greycard_core::testing::rename_retry(&b, &aside);
+    {
+        let mut st = state.borrow_mut();
+        st.views.index_path = Some(dir.join("data").join("library.sqlite"));
+    }
+    open_view(&state, &app, &worker, View::Roots(None));
+    land_all(&state, &app, &worker);
+    let dimmed = || {
+        use slint::Model;
+        let tiles = app.get_thumbs();
+        tiles.iter().map(|t| t.offline).collect::<Vec<_>>()
+    };
+    assert_eq!(dimmed(), [true]);
+    assert_eq!(looking(&state), std::slice::from_ref(&b));
+    // Mounted, and a build asked for something else sees it first.
+    greycard_core::testing::rename_retry(&aside, &b);
+    frames(&b, &["x.tif", "y.tif"]);
+    watch(&mut state.borrow_mut(), &app);
+    let plan = builds().pop().unwrap();
+    assert!(build_in_place(&mut state.borrow_mut(), plan));
+    assert_eq!(dimmed(), [false]);
+    assert!(state.borrow().views.library.offline.is_empty());
+    assert!(looking(&state).is_empty(), "nothing left to look for");
+    assert!(builds().is_empty(), "this build watches it");
+    // The look's tick, had it been out meanwhile, brings nothing more.
+    answered(&mut state.borrow_mut(), &app, std::slice::from_ref(&b));
+    assert!(builds().is_empty());
+    let mut landed = Vec::new();
+    settle_noting(&state, &app, &worker, &rx, &mut landed);
+    assert_eq!(landed, std::slice::from_ref(&b), "walked once");
+    assert_eq!(state.borrow().files.len(), 2);
+    leave_indexed(state, worker, &dir);
+}
+
+/// The look's own thread, by the real look: nothing for a root that is
+/// not there, and the root handed over once it is.
+#[test]
+fn the_looks_thread_hands_over_a_root_once_it_is_there() {
+    let dir = scratch("look-thread");
+    let root = dir.join("drive");
+    let away = vec![root.clone()];
+    let aways = Arc::new(Mutex::new(Aways::default()));
+    aways.lock().unwrap().set(&away, &away, Instant::now());
+    let (tx, rx) = std::sync::mpsc::channel();
+    let look = back_look(away.clone(), aways, Duration::from_millis(10), move |r| {
+        let _ = tx.send(r);
+    })
+    .expect("a thread");
+    assert!(rx.recv_timeout(Duration::from_millis(200)).is_err());
+    std::fs::create_dir_all(&root).unwrap();
+    assert_eq!(rx.recv_timeout(Duration::from_secs(10)).unwrap(), away);
+    drop(look);
+    crate::testing::remove_dir_retry(&dir);
+}
+
+/// Lets the look `hangs` holds go.
+static BACK_LET_GO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn hangs(_: &Path) -> bool {
+    while !BACK_LET_GO.load(Ordering::SeqCst) {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    true
+}
+
+/// A root whose look has not answered is not looked at a second time,
+/// however many ticks go by; when it answers, it is handed over.
+#[test]
+fn a_look_still_out_is_not_started_again() {
+    let checks = std::sync::Arc::new(Checks::new(hangs));
+    let (ticked, ticks) = std::sync::mpsc::channel();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let held = checks.clone();
+    let hung = PathBuf::from("/hung/back");
+    let look = Poll::start_with(
+        "greycard roots back",
+        vec![hung.clone()],
+        Duration::from_millis(5),
+        move |r| {
+            let away = held.offline(r, Duration::from_millis(20));
+            let _ = ticked.send(());
+            away
+        },
+        move |back| {
+            let _ = tx.send(back);
+        },
+    )
+    .expect("a thread");
+    for _ in 0..6 {
+        ticks.recv_timeout(Duration::from_secs(10)).expect("a tick");
+    }
+    let started = checks.started.load(Ordering::Relaxed);
+    let early = rx.try_recv();
+    BACK_LET_GO.store(true, Ordering::SeqCst);
+    assert_eq!(started, 1, "one look out");
+    assert!(early.is_err());
+    let back = rx.recv_timeout(Duration::from_secs(10)).expect("back");
+    assert_eq!(back, [hung]);
+    drop(look);
+}
+
 /// The timer on its own thread: it asks, and it stops when dropped.
 #[test]
 fn the_timer_asks_and_stops_when_dropped() {

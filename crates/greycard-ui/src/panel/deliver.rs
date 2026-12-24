@@ -832,6 +832,7 @@ pub(crate) fn deliver(app: &App, outcome: Outcome) {
             show_looks_again(&st, app);
             app.set_shot_camera(shot.camera.as_str().into());
             app.set_shot_exposure(shot.exposure.as_str().into());
+            crate::panel::cull::show_style(&st, app);
             // The camera's time from the decode, for a frame the index
             // does not hold (a folder outside the roots).
             if let (Some(taken), Some(c)) = (taken, st.current) {
@@ -1598,9 +1599,6 @@ pub(crate) fn deliver(app: &App, outcome: Outcome) {
             // A Part asking which person it is of here: the picking,
             // with the people outlined; settled, it asks no more. An
             // ask made on a picture no longer open is that picture's.
-            // A part made, though with a word on the status line (a
-            // Whole person that kept SAM's edge): shown as any other.
-            let settled = matches!(shape, Shape::Part { .. }) && part.is_none();
             match part {
                 Some(crate::ai::Unresolved::Ask(ask))
                     if file
@@ -1615,33 +1613,9 @@ pub(crate) fn deliver(app: &App, outcome: Outcome) {
                 }
             }
             let name = shape.name().to_lowercase();
-            // A subject found is shown, so the find can be judged —
-            // unless its shape was switched off while the model ran,
-            // when showing a mask it is no longer part of would be a
-            // surprise.
-            let live = st
-                .develop
-                .edit
-                .adjustments
-                .iter()
-                .find(|a| a.id == key.0)
-                .and_then(|a| a.mask.components.get(key.1))
-                .is_some_and(|c| c.enabled);
-            if live
-                && asked
-                && matches!(
-                    shape,
-                    Shape::Subject {}
-                        | Shape::Background {}
-                        | Shape::Sky { .. }
-                        | Shape::Landscape { .. }
-                        | Shape::Part { .. }
-                )
-                && provider.is_some()
-                && (note.is_none() || settled)
-            {
-                app.set_show_mask(true);
-            }
+            // The find's red is up already where its mask has no edit
+            // (`mask::shape_landed`, at the ask). Show mask turned off
+            // since, by a slider or by hand, stays off as it lands.
             st.develop.learned.insert(key, (shape, raster));
             // A sky the gate did not find is said every time, cached or
             // not: the empty mask is the answer, not a failure.
@@ -2741,7 +2715,7 @@ pub(crate) fn start_set(
     set: Pending,
     on_exists: export::OnExists,
 ) -> Option<Arc<queue::Set>> {
-    start_set_beside(st, app, set, on_exists, Vec::new())
+    start_set_answered(st, app, set, on_exists, Vec::new(), Vec::new())
 }
 
 /// [`queue::ours`] of the frame of `source` and `version` for `out`.
@@ -2756,13 +2730,15 @@ fn frame_ours(
 }
 
 /// [`start_set`], the files `beside` names written beside what is
-/// there ([`queue::Set::beside`]).
-fn start_set_beside(
+/// there ([`queue::Set::beside`]) and those `over` names over it
+/// ([`queue::Set::over`]).
+fn start_set_answered(
     st: &mut State,
     app: &App,
     set: Pending,
     on_exists: export::OnExists,
     beside: Vec<PathBuf>,
+    over: Vec<PathBuf>,
 ) -> Option<Arc<queue::Set>> {
     let Pending {
         frames,
@@ -2805,12 +2781,15 @@ fn start_set_beside(
                 // Read once: a frame the window never read is read
                 // from disk here.
                 let sidecar = frame_sidecar(st, &source);
-                let ours = (on_exists == export::OnExists::OverwriteIfChanged)
-                    .then(|| {
-                        let version = version.as_ref().map(|v| v.id.as_str());
-                        queue::ours(&sidecar, version, &out)
-                    })
-                    .flatten();
+                let (ours, ours_beside) = if on_exists == export::OnExists::OverwriteIfChanged {
+                    let version = version.as_ref().map(|v| v.id.as_str());
+                    (
+                        queue::ours(&sidecar, version, &out),
+                        queue::ours_beside(&sidecar, version, &out),
+                    )
+                } else {
+                    (None, Vec::new())
+                };
                 queue::Frame {
                     time_shift: match st.file_by_path(&source) {
                         Some(f) => st.sidecars[f].meta.time_shift,
@@ -2824,6 +2803,7 @@ fn start_set_beside(
                     turn,
                     seed_blend,
                     ours,
+                    ours_beside,
                     out,
                     moved_from,
                 }
@@ -2834,7 +2814,8 @@ fn start_set_beside(
         queue::Set::new(frames.len(), folder, settings, on_exists)
             .with_preset(preset)
             .with_sub(sub)
-            .with_beside(beside),
+            .with_beside(beside)
+            .with_over(over),
     );
     tracing::info!(
         "exporting {} {}: {}",
@@ -2891,8 +2872,8 @@ pub(crate) struct Pending {
 
 /// `start_set`, unless the policy is Overwrite and some of the files
 /// the set would write are there, or the policy is OverwriteIfChanged
-/// and some of those are not the frame's own, as its newest record for
-/// the file says it wrote it ([`queue::ours`]): then the overwrite
+/// and some of those are not the frame's own, as its records of the
+/// file's name say it wrote it ([`queue::ours`]): then the overwrite
 /// sheet names every one of them and the set waits for its answer. A
 /// file the record says is ours is hashed on the worker before it is
 /// passed over or written over, and one that hashes otherwise is
@@ -2960,6 +2941,8 @@ fn start_or_ask(st: &mut State, app: &App, set: Pending, on_exists: export::OnEx
 /// since goes beside too. Under Overwrite if changed only the files the
 /// sheet named go beside; the rest are the frames' own, and keep the
 /// policy, so one stranger among a set does not double the set.
+/// Overwrite likewise goes over only the files the sheet named: one put
+/// there since is written beside.
 fn overwrite_answered(st: &mut State, app: &App, answer: i32) {
     app.set_overwrite_open(false);
     let there = std::mem::take(&mut st.work.export_pending_there);
@@ -2967,10 +2950,10 @@ fn overwrite_answered(st: &mut State, app: &App, answer: i32) {
         return;
     };
     let policy = st.work.export_pending_policy;
-    let (on_exists, beside) = match answer {
-        1 if policy == export::OnExists::OverwriteIfChanged => (policy, there),
-        1 => (export::OnExists::Increment, Vec::new()),
-        2 => (policy, Vec::new()),
+    let (on_exists, beside, over) = match answer {
+        1 if policy == export::OnExists::OverwriteIfChanged => (policy, there, Vec::new()),
+        1 => (export::OnExists::Increment, Vec::new(), Vec::new()),
+        2 => (policy, Vec::new(), there),
         _ => {
             st.work.export_choosing = false;
             crate::panel::plate::say_done(st, app, tr!("export canceled"));
@@ -2980,7 +2963,7 @@ fn overwrite_answered(st: &mut State, app: &App, answer: i32) {
     if let Some(name) = &p.preset {
         remember_recent_preset(st, name);
     }
-    start_set_beside(st, app, p, on_exists, beside);
+    start_set_answered(st, app, p, on_exists, beside, over);
 }
 
 /// The Subfolder field as the export reads it: the line under the

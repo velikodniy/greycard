@@ -5965,6 +5965,55 @@ fn the_shot_lines_follow_the_focus_in_culling() {
     crate::testing::remove_dir_retry(&dir);
 }
 
+/// The camera's style under the camera is the index's, without the
+/// maker: in Develop, and following the focus in culling. A frame the
+/// index has no style for shows none, not the last one's, and a style
+/// the pass reads later fills in.
+#[test]
+fn the_camera_style_follows_the_frame() {
+    use greycard_library::fixture::{A7, R5, write_frame};
+    let dir = crate::testing::scratch_dir("cull-style");
+    std::fs::create_dir_all(&dir).unwrap();
+    let dir = dunce::canonicalize(&dir).unwrap();
+    let files: Vec<PathBuf> = ["a.tif", "b.tif"].iter().map(|n| dir.join(n)).collect();
+    write_frame(&files[0], &R5, 1);
+    write_frame(&files[1], &A7, 2);
+    let db = dir.join("index").join("library.sqlite");
+    let mut writer = greycard_library::Library::open(&db).unwrap();
+    writer.index_folder(&dir, &mut |_| {}).unwrap();
+    drop(writer);
+    let style = |name: &str, maker: &str, style: &str| {
+        rusqlite::Connection::open(&db)
+            .unwrap()
+            .execute(
+                "UPDATE files SET maker = ?2, style = ?3 WHERE name = ?1",
+                [name, maker, style],
+            )
+            .unwrap();
+    };
+    style("a.tif", "Fujifilm", "Fujifilm Classic Chrome");
+    let app = window(files.len());
+    let (state, _worker) = state_for(&app, files);
+    state.borrow_mut().views.index_reader =
+        Some(greycard_library::Library::open_read_only(&db).unwrap());
+    app.invoke_select(0);
+    crate::library::refresh_ids(&mut state.borrow_mut());
+    assert!(state.borrow().culling.cull.is_none());
+    show_style(&state.borrow(), &app);
+    assert_eq!(app.get_shot_style(), "Classic Chrome", "in Develop");
+
+    enter_cull(&mut state.borrow_mut(), &app, 1);
+    assert_eq!(app.get_shot_style(), "Classic Chrome", "in culling");
+    cull_select(&mut state.borrow_mut(), &app, 1);
+    assert_eq!(app.get_shot_style(), "", "none read for this one");
+    style("b.tif", "Sony", "Sony Standard");
+    show_style(&state.borrow(), &app);
+    assert_eq!(app.get_shot_style(), "Standard");
+    state.borrow_mut().views.index_reader = None;
+    drop(state);
+    crate::testing::remove_dir_retry(&dir);
+}
+
 /// With a version in the list, a cell is not its file's place: the
 /// shot lines are read at the cell's own file.
 #[test]

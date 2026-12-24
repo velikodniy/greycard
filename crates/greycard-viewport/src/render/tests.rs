@@ -11863,3 +11863,54 @@ fn the_shaders_depth_masks_are_the_cpus() {
     assert!(worst <= 1.5 / 255.0, "max {worst}");
     assert!(mean <= 0.5 / 255.0, "mean {mean}");
 }
+
+/// A view larger than the device's textures, as a window past them has
+/// (issue 839), is drawn on a target held to them, both ways a view is
+/// drawn, and one within them at its own size.
+#[test]
+fn a_view_past_the_devices_textures_is_held_to_them() {
+    let Some((device, queue)) = device("the view's size check") else {
+        return;
+    };
+    let mut renderer = Renderer::new(&device, &queue);
+    let most = renderer.most_target;
+    let v = View::blank();
+    let (t, _) = renderer.render(most + 1, 8, &v);
+    assert_eq!((t.width(), t.height()), (most, 8));
+    // Culling: a tile the size of the view, one half past the target,
+    // and one wholly past it, with peaking over them.
+    let picture = renderer.encoded_texture(4, 4, &[128; 64]);
+    let over = most + 100;
+    for (view, rects) in [
+        (
+            (8, over),
+            [(0, 0, 8, over), (0, most - 8, 8, 50), (0, most + 4, 8, 50)],
+        ),
+        (
+            (over, 8),
+            [(0, 0, over, 8), (most - 8, 0, 50, 8), (most + 4, 0, 50, 8)],
+        ),
+    ] {
+        let tiles = rects.map(|rect| Tile {
+            texture: &picture,
+            full: (4, 4),
+            view: View {
+                frame_size: (4.0, 4.0),
+                ..View::blank()
+            },
+            rect,
+        });
+        let peaking = Some([1.0, 0.0, 0.0]);
+        let t = renderer.render_encoded(view.0, view.1, [0.0; 3], &tiles, peaking);
+        assert_eq!(
+            (t.width(), t.height()),
+            (view.0.min(most), view.1.min(most))
+        );
+    }
+    let cut = super::draw::cut_to;
+    assert_eq!(cut((2, 3, 10, 10), (100, 100)), Some((2, 3, 10, 10)));
+    assert_eq!(cut((95, 3, 10, 10), (100, 100)), Some((95, 3, 5, 10)));
+    assert_eq!(cut((100, 3, 10, 10), (100, 100)), None);
+    let (t, _) = renderer.render(120, 80, &v);
+    assert_eq!((t.width(), t.height()), (120, 80));
+}

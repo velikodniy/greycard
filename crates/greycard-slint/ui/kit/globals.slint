@@ -164,6 +164,10 @@ export global SliderKeys {
     // counted up, and the key.
     in-out property <int> passed: 0;
     in-out property <KeyEvent> passed-key;
+    // A key let go of while a slider has the keys: counted up, and the
+    // key's text.
+    in-out property <int> let-go: 0;
+    in-out property <string> let-go-text;
 }
 
 // A develop slider held under the pointer, for the history: the

@@ -424,6 +424,12 @@ pub struct Settings {
     /// `panel::crop::aspect_key` spells it ("3:2", "Custom 7:3"):
     /// what "Last used" opens under. Written as it is picked.
     pub crop_last: String,
+    /// The Portrait switch "Last used" opens with, where it was last
+    /// turned against the frame's way up: true for a tall crop even
+    /// on a wide frame, false for a wide one even on a tall frame.
+    /// None (and a file from before it) follows each frame. Written
+    /// as the switch is turned or a ratio picked.
+    pub crop_last_portrait: Option<bool>,
     /// The ratios typed in the crop's custom box and kept in its aspect
     /// list, as the box reads them ("7:3", "2.7:1"), the latest first, a
     /// few at most. Written as one is accepted.
@@ -1152,6 +1158,7 @@ impl Default for Settings {
             sync_shift: SyncShift::default(),
             crop_start: "Original".into(),
             crop_last: "Free".into(),
+            crop_last_portrait: None,
             crop_saved_aspects: Vec::new(),
             crop_overlay: "Thirds".into(),
             crop_overlay_turn: 0,
@@ -2041,6 +2048,7 @@ mod tests {
             },
             crop_start: "Last used".into(),
             crop_last: "Custom 7:3".into(),
+            crop_last_portrait: Some(true),
             crop_saved_aspects: vec!["7:3".into(), "2.7:1".into()],
             crop_overlay: "Golden spiral".into(),
             crop_overlay_turn: 3,

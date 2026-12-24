@@ -2738,39 +2738,16 @@ impl Line {
         }
     }
 
-    fn all_exports(&self) -> impl Iterator<Item = &Exported> {
+    /// Every export record on this line, in no order: which of them
+    /// wrote a file is the hash's to say ([`Exported::hash`]), never the
+    /// time, as two machines' clocks may disagree.
+    pub fn all_exports(&self) -> impl Iterator<Item = &Exported> {
         self.history
             .iter()
             .flat_map(|s| s.exports.iter())
             .chain(self.current_exports.iter())
             .chain(self.redo.iter().flat_map(|s| s.exports.iter()))
             .chain(self.last_export.iter())
-    }
-
-    /// Every export record on this line whose `file` names `path`, in
-    /// no order: which of them wrote the file there is the hash's to say
-    /// ([`Exported::hash`]), never the time, as two machines' clocks may
-    /// disagree. The file names are compared first, so a record of
-    /// another file costs no look at the disk; two paths of one name
-    /// spelled otherwise are resolved, `path` once.
-    pub fn exports_for_path<'a>(
-        &'a self,
-        path: &'a Path,
-    ) -> impl Iterator<Item = &'a Exported> + 'a {
-        let resolved = std::cell::OnceCell::new();
-        self.all_exports().filter(move |e| {
-            let file = Path::new(&e.file);
-            if file.file_name() != path.file_name() {
-                return false;
-            }
-            if file == path {
-                return true;
-            }
-            let Some(path) = resolved.get_or_init(|| path.canonicalize().ok()) else {
-                return false;
-            };
-            file.canonicalize().is_ok_and(|f| f == *path)
-        })
     }
 
     /// Every export record on this line written under the file name

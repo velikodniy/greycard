@@ -255,6 +255,34 @@ const fn mask_peak(model: MaskModel) -> u64 {
     tenths * TENTH_GIB
 }
 
+/// What one fill of LaMa's asks of the card, its session loaded for
+/// it, as the guard reads the card: measured on an RTX 5070 Ti under
+/// ONNX Runtime's WebGPU provider with `mask_peak` (greycard-ai's
+/// example), a process a size. Its largest tile, 1024 square, took 2.16
+/// GiB, the most of thirteen sizes; a window's tiles are all one size,
+/// and its later tiles took no more. A queue of mixed sizes reached
+/// 2.77, but each of its fills is asked for by itself.
+const LAMA_PEAK: u64 = 22 * TENTH_GIB;
+
+/// What a fill adds to a session held: at most 1.33 GiB where its tile
+/// is larger than the last one run (1024 square straight after the
+/// warm-up at 512), and at most 0.29 where it is not. The provider keeps
+/// the last tile's buffers, and lets some go after a smaller one.
+const LAMA_GROWS: u64 = 14 * TENTH_GIB;
+const LAMA_AGAIN: u64 = 3 * TENTH_GIB;
+
+/// The card's free memory LaMa needs for a fill in tiles of `tile`
+/// pixels, `last` the pixels of the last tile its session on the card
+/// ran, none where it has none there.
+pub(super) fn lama_needs(last: Option<usize>, tile: usize) -> u64 {
+    let peak = match last {
+        None => LAMA_PEAK,
+        Some(last) if tile > last => LAMA_GROWS,
+        Some(_) => LAMA_AGAIN,
+    };
+    peak + CARD_MARGIN
+}
+
 /// Room kept over a peak: the budget is the driver's estimate, and the
 /// window's own textures can grow while a model runs (a develop
 /// landing).
@@ -282,6 +310,32 @@ pub fn remove_needs(size: usize, held: bool) -> u64 {
         (true, true) => REMOVE_HELD_PEAK_1024 - unet,
     };
     peak + CARD_MARGIN
+}
+
+/// The card's free memory one graph of a removal asks before it is
+/// loaded, with `taken` of the removal's own left on the card
+/// ([`Ai::taken_since`]), which the graph is assumed to take up again.
+/// By the same peaks as [`remove_needs`], without its margin: the
+/// removal's own check asked for that, and asked again it would refuse
+/// what runs. The UNet sets a cold removal's peak, so it asks that
+/// whole; a VAE graph has no figure of its own, and asks at most what a
+/// removal does over a UNet held, at the graph's own side. The decoder
+/// whole at 1024, near 6 GB, is past that one and asks the cold peak.
+pub(super) fn load_asks(load: greycard_ai::remove::Load, taken: u64) -> u64 {
+    use greycard_ai::remove::Part;
+    let over_unet = match load.part {
+        Part::Unet => false,
+        Part::Encoder => true,
+        Part::Decoder => load.graph <= 512,
+    };
+    running_asks(load.graph, over_unet, taken)
+}
+
+/// What a removal at `size` already running asks of the card, `held`
+/// over a UNet held, with `taken` of its own left there: the peak alone
+/// ([`load_asks`]).
+pub(super) fn running_asks(size: usize, held: bool, taken: u64) -> u64 {
+    (remove_needs(size, held) - CARD_MARGIN).saturating_sub(taken)
 }
 
 /// What an X-Trans tier's run asks of the card over the loaded tier,

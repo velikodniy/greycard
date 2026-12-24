@@ -164,6 +164,7 @@ Dutch photographers keep the English word, the table says so and why.
 | Clipping | Clipping | LrC NL keeps "clipping" |
 | Merge to HDR / Panorama / Focus stack | Samenvoegen tot HDR / panorama / focusstapel | LrC "Samenvoegen tot foto" |
 | Focus (sort) | Scherpte | |
+| Focus (Lens blur) | Scherpstelling | the distance, not the sharpness |
 | Card | Kaart | memory card |
 | Trash | Prullenbak | Windows, GNOME, and Apple NL |
 | Settings | Instellingen | |
@@ -173,3 +174,29 @@ Dutch photographers keep the English word, the table says so and why.
 | Thumbnail / Preview | Miniatuur / Voorvertoning | LrC |
 | Log (the log file) | Log | Dutch developers' word; "Logboek" is longer |
 | Done | Gereed | Microsoft and Apple NL; alt. "Klaar" |
+
+## Drafted terms, December 2026
+
+No native speaker has read these yet, nor the entries marked `# draft` in
+the catalog.
+
+| English | Dutch | Why / alternative |
+| --- | --- | --- |
+| Batch (export queue) | Set | the catalog's word for the older "set" |
+| Offline | offline | |
+| Side strips / Top bar / Menu bar | Zijbalken / Bovenbalk / Menubalk | |
+| Tools | Gereedschappen | LrC; alt. "Tools" |
+| Jobs | Taken | |
+| Readout | Meetpunt | |
+| Geotag | Geotaggen; gegeotagd | |
+| Pin / Unpin (Compare) | Vastmaken / Losmaken | Microsoft NL |
+| Lens blur | Lensvervaging | alt. "Lensonscherpte" |
+| Bloom / Halation / Diffusion | Bloom / Halation / Diffusie | alt. "Halatie" |
+| Film stock / Paper / Print film | Filmsoort / Papier / Printfilm | |
+| Negative / Film base | Negatief / Filmbasis | |
+| Sample film base / sampled | Filmbasis meten / gemeten | "Monster" gives no short verb |
+| Color negative / Black and white negative / Slide | Kleurnegatief / Zwart-witnegatief / Dia | |
+| Orientation: Landscape / Portrait | Stand: Liggend / Staand | |
+| Months and days | januari, maandag | lowercase, as Dutch spells them |
+| Attribute (filter) | Kenmerk | LrC |
+| Near / Far (depth) | Dichtbij / Ver | |

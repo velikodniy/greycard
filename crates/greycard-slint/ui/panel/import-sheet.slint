@@ -196,7 +196,7 @@ export component ImportSheet inherits Rectangle {
                                 Heading { text: @tr("From"); horizontal-stretch: 1; alignment: center; }
                                 kinds := Segmented {
                                     // Import sheet: the choice of which files a copy takes
-                                    name: @tr("Take");
+                                    name: @tr("files to import" => "Take");
                                     width: 220px;
                                     options: ["All", "Raws"];
                                     // Import sheet: every frame with its JPEG, or the raws alone

@@ -860,6 +860,409 @@ fn a_locked_library_is_an_error_in_the_pass_not_an_empty_folder() {
     crate::testing::remove_dir_retry(&dir);
 }
 
+/// A guard with a short wait for the library's lock, on the indexer's
+/// connection and the passes' alike, that answers a write kept out for
+/// `writes_for`.
+fn lock_guard(writes_for: Duration) -> Guard {
+    Guard {
+        lock_wait: Duration::from_millis(50),
+        writes_for,
+        writes_again: Duration::from_millis(100),
+        ..Guard::default()
+    }
+}
+
+/// Two frames of a folder indexed by an indexer with `guard`, then the
+/// library's lock held by another: the folder, the library, the indexer,
+/// what it tells, and the holder.
+fn locked_out(
+    dir: &Path,
+    guard: Guard,
+) -> (
+    PathBuf,
+    PathBuf,
+    Indexer,
+    mpsc::Receiver<Told>,
+    rusqlite::Connection,
+) {
+    let shoot = dir.join("shoot");
+    std::fs::create_dir_all(&shoot).unwrap();
+    write_frame(&shoot.join("a.tif"), &R6, 1);
+    write_frame(&shoot.join("b.tif"), &R5, 2);
+    let db = dir.join("data").join("library.sqlite");
+    let (tx, rx) = mpsc::channel();
+    let indexer = Indexer::start_with(
+        db.clone(),
+        move |told| {
+            let _ = tx.send(told);
+        },
+        guard,
+    )
+    .expect("the indexer starts");
+    indexer.folders(vec![shoot.clone()], 1);
+    wait_for(&rx, &|t| matches!(t, Told::Indexed { .. }));
+    // The scorer's write done, so the lock is the test's alone.
+    wait_for(&rx, &|t| matches!(t, Told::Scored(_)));
+    let holder = rusqlite::Connection::open(&db).unwrap();
+    holder.busy_timeout(Duration::from_secs(20)).unwrap();
+    holder.execute_batch("BEGIN IMMEDIATE").unwrap();
+    (shoot, db, indexer, rx, holder)
+}
+
+/// Moves asked while another connection holds the library's lock well
+/// past the wait for it, one on from the other, and a delete behind
+/// them: all in the rows once the lock is let go, in their order, and
+/// each answered.
+#[test]
+fn moves_kept_out_by_the_librarys_lock_land_once_it_is_let_go() {
+    let dir = scratch("moves-locked");
+    let (shoot, db, indexer, rx, holder) = locked_out(&dir, lock_guard(Duration::from_secs(60)));
+    let reader = Library::open_read_only(&db).unwrap();
+    let (a, b) = (shoot.join("a.tif"), shoot.join("b.tif"));
+    let id = reader.by_path(&a).unwrap().unwrap().id;
+    let (mid, end) = (shoot.join("mid"), shoot.join("end"));
+    std::fs::create_dir_all(&mid).unwrap();
+    std::fs::create_dir_all(&end).unwrap();
+    let (at_mid, at_end) = (mid.join("a.tif"), end.join("a.tif"));
+    greycard_core::testing::rename_retry(&a, &at_mid);
+    indexer.moved(vec![(a.clone(), at_mid.clone())]);
+    // Twenty times the wait for the lock.
+    std::thread::sleep(Duration::from_secs(1));
+    greycard_core::testing::rename_retry(&at_mid, &at_end);
+    indexer.moved(vec![(at_mid.clone(), at_end.clone())]);
+    std::fs::remove_file(&b).unwrap();
+    indexer.forget(vec![b.clone()]);
+    std::thread::sleep(Duration::from_millis(300));
+    while let Ok(told) = rx.try_recv() {
+        assert!(
+            !matches!(
+                told,
+                Told::Moved(_) | Told::NotWritten(_) | Told::Forgotten(..)
+            ),
+            "{told:?} while the lock is held"
+        );
+    }
+    assert!(indexer.busy(&Default::default(), &[]), "still owed");
+    holder.execute_batch("ROLLBACK").unwrap();
+    let mut through = Vec::new();
+    loop {
+        match wait_for(&rx, &|t| {
+            matches!(
+                t,
+                Told::Moved(_) | Told::NotWritten(_) | Told::Forgotten(..)
+            )
+        }) {
+            Told::Moved(folders) => through.extend(folders),
+            Told::Forgotten(n, _) => {
+                assert_eq!(n, 1);
+                break;
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+    for dir in [&shoot, &mid, &end] {
+        assert!(through.contains(dir), "{through:?}");
+    }
+    let row = reader.by_path(&at_end).unwrap().unwrap();
+    assert_eq!((row.id, row.missing), (id, false));
+    for gone in [&a, &at_mid, &b] {
+        assert!(reader.by_path(gone).unwrap().is_none(), "{gone:?}");
+    }
+    indexer.stop(Duration::from_secs(20));
+    drop((reader, holder));
+    crate::testing::remove_dir_retry(&dir);
+}
+
+/// A frame deleted, and another moved to its path before the lock let
+/// the delete in: the row is the frame that is there.
+#[test]
+fn a_move_onto_a_deleted_frames_path_outlives_the_delete() {
+    let dir = scratch("moves-order");
+    let (shoot, db, indexer, rx, holder) = locked_out(&dir, lock_guard(Duration::from_secs(60)));
+    let reader = Library::open_read_only(&db).unwrap();
+    let (a, b) = (shoot.join("a.tif"), shoot.join("b.tif"));
+    let id = reader.by_path(&b).unwrap().unwrap().id;
+    std::fs::remove_file(&a).unwrap();
+    indexer.forget(vec![a.clone()]);
+    std::thread::sleep(Duration::from_millis(300));
+    greycard_core::testing::rename_retry(&b, &a);
+    indexer.moved(vec![(b.clone(), a.clone())]);
+    std::thread::sleep(Duration::from_millis(300));
+    holder.execute_batch("ROLLBACK").unwrap();
+    wait_for(&rx, &|t| matches!(t, Told::FilesIndexed(..)));
+    let row = reader.by_path(&a).unwrap().expect("the frame there now");
+    assert_eq!((row.id, row.missing), (id, false));
+    assert!(reader.by_path(&b).unwrap().is_none());
+    indexer.stop(Duration::from_secs(20));
+    drop((reader, holder));
+    crate::testing::remove_dir_retry(&dir);
+}
+
+/// A lock held past every wait: a folder's only frame moved out and
+/// another deleted are answered as not written, and so is the folder
+/// pass asked behind them; let go, both are in the rows, the moved one
+/// with its id, though its old folder is empty.
+#[test]
+fn writes_kept_out_past_the_wait_are_answered_and_still_land() {
+    let dir = scratch("moves-owed");
+    let (shoot, db, indexer, rx, holder) = locked_out(&dir, lock_guard(Duration::from_millis(300)));
+    let reader = Library::open_read_only(&db).unwrap();
+    let (from, b) = (shoot.join("a.tif"), shoot.join("b.tif"));
+    let id = reader.by_path(&from).unwrap().unwrap().id;
+    let there = dir.join("there");
+    std::fs::create_dir_all(&there).unwrap();
+    let to = there.join("a.tif");
+    greycard_core::testing::rename_retry(&from, &to);
+    std::fs::remove_file(&b).unwrap();
+    assert_eq!(std::fs::read_dir(&shoot).unwrap().count(), 0, "emptied");
+    indexer.moved(vec![(from.clone(), to.clone())]);
+    indexer.forget(vec![b.clone()]);
+    let mut answered = Vec::new();
+    while answered.len() < 2 {
+        match wait_for(&rx, &|t| {
+            matches!(
+                t,
+                Told::Moved(_) | Told::NotWritten(_) | Told::Forgotten(..)
+            )
+        }) {
+            Told::NotWritten(folders) => answered.extend(folders),
+            other => panic!("{other:?}"),
+        }
+    }
+    for dir in [&shoot, &there] {
+        assert!(answered.contains(dir), "{answered:?}");
+    }
+    // A pass's own wait outlasted too.
+    indexer.folders(vec![there.clone(), shoot.clone()], 2);
+    match wait_for(&rx, &|t| matches!(t, Told::Indexed { .. })) {
+        Told::Indexed { error, .. } => assert!(error.is_some()),
+        other => panic!("{other:?}"),
+    }
+    assert!(indexer.busy(&Default::default(), &[]), "still owed");
+    holder.execute_batch("ROLLBACK").unwrap();
+    wait_for(&rx, &|t| matches!(t, Told::Moved(_)));
+    match wait_for(&rx, &|t| matches!(t, Told::Forgotten(..))) {
+        Told::Forgotten(n, _) => assert_eq!(n, 1),
+        other => panic!("{other:?}"),
+    }
+    let row = reader.by_path(&to).unwrap().unwrap();
+    assert_eq!((row.id, row.missing), (id, false));
+    for gone in [&from, &b] {
+        assert!(reader.by_path(gone).unwrap().is_none(), "{gone:?}");
+    }
+    indexer.stop(Duration::from_secs(20));
+    drop((reader, holder));
+    crate::testing::remove_dir_retry(&dir);
+}
+
+/// A delete kept out by the lock and the file put back meanwhile, and a
+/// move kept out and another file made at its old path: once in, the
+/// files there have rows, and the moved frame keeps its own.
+#[test]
+fn a_file_there_since_a_write_was_kept_out_has_its_row() {
+    let dir = scratch("moves-since");
+    let guard = lock_guard(Duration::from_secs(60));
+    let (shoot, db, indexer, rx, holder) = locked_out(&dir, guard);
+    let reader = Library::open_read_only(&db).unwrap();
+    let (a, b) = (shoot.join("a.tif"), shoot.join("b.tif"));
+    let id = reader.by_path(&b).unwrap().unwrap().id;
+    let aside = dir.join("trash.tif");
+    greycard_core::testing::rename_retry(&a, &aside);
+    indexer.forget(vec![a.clone()]);
+    let c = shoot.join("c.tif");
+    greycard_core::testing::rename_retry(&b, &c);
+    indexer.moved(vec![(b.clone(), c.clone())]);
+    // Tried and kept out by now.
+    std::thread::sleep(Duration::from_millis(300));
+    greycard_core::testing::rename_retry(&aside, &a);
+    write_frame(&b, &A7, 3);
+    holder.execute_batch("ROLLBACK").unwrap();
+    wait_for(&rx, &|t| matches!(t, Told::FilesIndexed(..)));
+    for there in [&a, &b, &c] {
+        let row = reader.by_path(there).unwrap().expect("its row");
+        assert!(!row.missing, "{there:?}");
+        assert_eq!(row.id == id, there == &c, "{there:?}");
+    }
+    indexer.stop(Duration::from_secs(20));
+    drop((reader, holder));
+    crate::testing::remove_dir_retry(&dir);
+}
+
+/// A write answered as kept out goes before a pass in the background
+/// begun after the lock is let go, however long until its next try.
+#[test]
+fn a_write_owed_goes_before_the_next_pass_in_the_background() {
+    let dir = scratch("moves-pass");
+    let guard = Guard {
+        writes_again: Duration::from_secs(3600),
+        ..lock_guard(Duration::from_millis(100))
+    };
+    let (shoot, _db, indexer, rx, holder) = locked_out(&dir, guard);
+    let (a, c) = (shoot.join("a.tif"), shoot.join("c.tif"));
+    greycard_core::testing::rename_retry(&a, &c);
+    indexer.moved(vec![(a, c)]);
+    wait_for(&rx, &|t| matches!(t, Told::NotWritten(_)));
+    holder.execute_batch("ROLLBACK").unwrap();
+    indexer.asker().changes(vec![Change::Folder(shoot)]);
+    let first = wait_for(&rx, &|t| {
+        matches!(t, Told::Moved(_) | Told::Background { .. })
+    });
+    assert!(matches!(first, Told::Moved(_)), "{first:?}");
+    indexer.stop(Duration::from_secs(20));
+    drop(holder);
+    crate::testing::remove_dir_retry(&dir);
+}
+
+/// The lock let go as a walk is under way, a write still owed: the walk
+/// gives way for it, and goes on to its end.
+#[test]
+fn a_walk_gives_way_for_a_write_owed() {
+    let dir = scratch("moves-walk");
+    let root = dir.join("root");
+    for day in 0..6 {
+        let day = root.join(format!("day{day}"));
+        std::fs::create_dir_all(&day).unwrap();
+        write_frame(&day.join("x.tif"), &R6, 10);
+    }
+    let (at_file, held) = mpsc::channel();
+    let let_go = Arc::new(AtomicBool::new(false));
+    let guard = {
+        let (at_file, let_go) = (Mutex::new(at_file), let_go.clone());
+        let walked = root.clone();
+        Guard {
+            each_file: Some(Arc::new(move |file: &Path| {
+                if !file.starts_with(&walked) {
+                    return;
+                }
+                let _ = at_file.lock().unwrap().send(());
+                while !let_go.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                std::thread::sleep(Duration::from_millis(60));
+            })),
+            ..lock_guard(Duration::from_millis(100))
+        }
+    };
+    let (shoot, _db, indexer, rx, holder) = locked_out(&dir, guard);
+    let (a, c) = (shoot.join("a.tif"), shoot.join("c.tif"));
+    greycard_core::testing::rename_retry(&a, &c);
+    indexer.moved(vec![(a, c)]);
+    wait_for(&rx, &|t| matches!(t, Told::NotWritten(_)));
+    indexer.roots(vec![root]);
+    held.recv_timeout(Duration::from_secs(20)).unwrap();
+    holder.execute_batch("ROLLBACK").unwrap();
+    let_go.store(true, Ordering::SeqCst);
+    let first = wait_for(&rx, &|t| {
+        matches!(t, Told::Moved(_) | Told::Background { .. })
+    });
+    assert!(matches!(first, Told::Moved(_)), "{first:?}");
+    match wait_for(&rx, &|t| matches!(t, Told::Background { .. })) {
+        Told::Background { report, error, .. } => {
+            assert_eq!(error, None);
+            assert_eq!(report.added, 6, "{report:?}");
+        }
+        other => panic!("{other:?}"),
+    }
+    indexer.stop(Duration::from_secs(20));
+    drop(holder);
+    crate::testing::remove_dir_retry(&dir);
+}
+
+/// What [`serve`] is asked by, for a test that runs it on its own thread.
+fn asked() -> (mpsc::Sender<Ask>, mpsc::Receiver<Ask>, Waits) {
+    let (asks, waiting) = mpsc::channel();
+    let waits = Waits {
+        wanted: Default::default(),
+        files: Default::default(),
+        folders: Default::default(),
+        added: Default::default(),
+        held: Default::default(),
+        busy: Default::default(),
+        lightroom: Default::default(),
+        score: mpsc::channel().0,
+    };
+    (asks, waiting, waits)
+}
+
+/// A move asked right before the quit is in the rows, whether the thread
+/// takes the two together or finds the quit first.
+#[test]
+fn a_move_asked_right_before_the_quit_is_written() {
+    for quit_first in [false, true] {
+        let dir = scratch(&format!("moves-last-{quit_first}"));
+        let (from, to) = (dir.join("a.tif"), dir.join("b.tif"));
+        write_frame(&from, &R6, 1);
+        let db = dir.join("data").join("library.sqlite");
+        Library::open(&db)
+            .unwrap()
+            .index_folder(&dir, &mut |_| {})
+            .unwrap();
+        greycard_core::testing::rename_retry(&from, &to);
+        let (asks, waiting, waits) = asked();
+        waits.files.store(1, Ordering::SeqCst);
+        send(&asks, &waits.busy, Ask::Moved(vec![(from, to.clone())]));
+        send(&asks, &waits.busy, Ask::Leave);
+        if quit_first {
+            waits.wanted.store(LEAVING, Ordering::SeqCst);
+        }
+        serve(db.clone(), waiting, &|_| {}, &waits, &Guard::default());
+        let reader = Library::open_read_only(&db).unwrap();
+        assert!(reader.by_path(&to).unwrap().is_some(), "{quit_first}");
+        drop(reader);
+        crate::testing::remove_dir_retry(&dir);
+    }
+}
+
+/// A quit while the lock keeps a move out says so in the log.
+#[test]
+fn a_quit_with_a_move_kept_out_says_so() {
+    #[derive(Clone, Default)]
+    struct Lines(Arc<Mutex<Vec<u8>>>);
+    impl std::io::Write for Lines {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let dir = scratch("moves-quit");
+    let db = dir.join("library.sqlite");
+    drop(Library::open(&db).unwrap());
+    // The keys settled first, so the lock keeps out the move alone.
+    Library::open(&db).unwrap().settle_develop_keys().unwrap();
+    let holder = rusqlite::Connection::open(&db).unwrap();
+    holder.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let (asks, waiting, waits) = asked();
+    let busy = waits.busy.clone();
+    let guard = lock_guard(Duration::from_secs(60));
+    let to = dir.join("b.tif");
+    send(&asks, &busy, Ask::Moved(vec![(dir.join("a.tif"), to)]));
+    let quit = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(400));
+        send(&asks, &busy, Ask::Leave);
+    });
+    let lines = Lines::default();
+    let writer = lines.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(move || writer.clone())
+        .with_ansi(false)
+        .finish();
+    // On this thread, whose log is the test's.
+    tracing::subscriber::with_default(subscriber, || {
+        serve(db, waiting, &|_| {}, &waits, &guard);
+    });
+    quit.join().unwrap();
+    let said = String::from_utf8(lines.0.lock().unwrap().clone()).unwrap();
+    assert!(
+        said.contains("left with 1 move(s) or delete(s) not in the rows"),
+        "{said}"
+    );
+    drop(holder);
+    crate::testing::remove_dir_retry(&dir);
+}
+
 /// The indexer's thread: it makes the library, indexes the folders
 /// asked for, and brings a row up to date after a save, saying
 /// each as it goes — on a database of the test's own.
@@ -1100,6 +1503,7 @@ fn a_root_that_hangs_mid_walk_never_stops_the_other_roots_reports() {
                 std::thread::sleep(Duration::from_millis(5));
             }
         })),
+        ..Guard::default()
     };
     let (a, b, indexer, rx) = two_roots(&dir, guard);
     wait_for(&rx, &|t| matches!(t, Told::Opened(_)));
@@ -1207,6 +1611,7 @@ fn a_pass_set_aside_that_speaks_again_says_its_root_answers() {
                 std::thread::sleep(Duration::from_millis(5));
             }
         })),
+        ..Guard::default()
     };
     let (a, b, indexer, rx) = two_roots(&dir, guard);
     wait_for(&rx, &|t| matches!(t, Told::Opened(_)));
@@ -1742,6 +2147,7 @@ fn a_pass_set_aside_streaming_a_large_raw_stays_slow() {
                 }
             }
         })),
+        ..Guard::default()
     };
     let (a, b, indexer, rx) = two_roots(&dir, guard);
     // Junk under a raw's name, after x and y: read whole, twelve quarter
@@ -1854,6 +2260,7 @@ fn a_folder_of_failing_reads_takes_nothing_back() {
                 std::thread::sleep(Duration::from_millis(5));
             }
         })),
+        ..Guard::default()
     };
     let (a, b, indexer, rx) = two_roots(&dir, guard);
     wait_for(&rx, &|t| matches!(t, Told::Opened(_)));
@@ -2057,6 +2464,7 @@ fn a_pass_set_aside_is_heard_while_the_indexer_waits_on_another() {
                 }
             }
         })),
+        ..Guard::default()
     };
     let (a, b, indexer, rx) = two_roots(&dir, guard);
     wait_for(&rx, &|t| matches!(t, Told::Opened(_)));
@@ -2160,6 +2568,7 @@ fn a_slow_read_on_a_local_disk_beats_and_a_dead_one_is_set_aside() {
                 std::thread::sleep(Duration::from_millis(5));
             }
         })),
+        ..Guard::default()
     };
     let (a, b, indexer, rx) = two_roots(&dir, guard);
     // Junk under a raw's name: its pieces will not read, so it is read
@@ -2322,6 +2731,7 @@ fn a_hung_share_below_a_local_root_holds_only_its_own_pass() {
                 std::thread::sleep(Duration::from_millis(5));
             }
         })),
+        ..Guard::default()
     };
     let (a, b, indexer, rx) = two_roots(&dir, guard);
     std::fs::create_dir_all(&hang_under).unwrap();
@@ -2398,6 +2808,7 @@ fn a_pass_over_a_tree_with_one_set_aside_in_it_waits() {
                 std::thread::sleep(Duration::from_millis(5));
             }
         })),
+        ..Guard::default()
     };
     let (a, _b, indexer, rx) = two_roots(&dir, guard);
     std::fs::create_dir_all(&nas).unwrap();
@@ -2455,6 +2866,7 @@ fn a_launch_pass_set_aside_is_counted_once() {
                 std::thread::sleep(Duration::from_millis(5));
             }
         })),
+        ..Guard::default()
     };
     let (a, b, indexer, rx) = two_roots(&dir, guard);
     let c = dir.join("c");
@@ -2512,6 +2924,7 @@ fn a_folder_pass_that_hangs_is_said_and_the_indexer_goes_on() {
                 std::thread::sleep(Duration::from_millis(5));
             }
         })),
+        ..Guard::default()
     };
     let (a, b, indexer, rx) = two_roots(&dir, guard);
     wait_for(&rx, &|t| matches!(t, Told::Opened(_)));
@@ -2880,6 +3293,7 @@ fn network_guard(answers: Box<dyn Fn(&Path) -> bool + Send>) -> Guard {
         local_wait: Duration::from_secs(60),
         look_again: LOOK_AGAIN,
         each_file: None,
+        ..Guard::default()
     }
 }
 
@@ -3109,6 +3523,7 @@ fn a_change_behind_a_pass_set_aside_is_passed_over_after_it() {
                 std::thread::sleep(Duration::from_millis(5));
             }
         })),
+        ..Guard::default()
     };
     let (a, _b, indexer, rx) = two_roots(&dir, guard);
     wait_for(&rx, &|t| matches!(t, Told::Opened(_)));
@@ -3159,6 +3574,7 @@ fn a_share_that_did_not_answer_its_look_is_looked_at_again() {
         local_wait: SET_ASIDE_WAIT,
         look_again: Duration::from_millis(300),
         each_file: None,
+        ..Guard::default()
     };
     let (indexer, rx) = indexer_in(&dir, guard);
     indexer.roots(vec![root.clone(), local.clone()]);
@@ -4031,6 +4447,7 @@ fn local_guard(answers: Box<dyn Fn(&Path) -> bool + Send>, each_file: Option<Eac
         local_wait: Duration::from_secs(60),
         look_again: Duration::from_millis(300),
         each_file,
+        ..Guard::default()
     }
 }
 

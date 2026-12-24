@@ -54,7 +54,8 @@ pub(crate) struct DevelopArgs {
     preview: Option<PathBuf>,
     /// What to do when an output file is there already: write
     /// beside it under the first free "-1" name, write over it,
-    /// or leave it and write nothing
+    /// or leave it and write nothing. The file being developed is
+    /// never written over
     #[arg(long, value_name = "WHAT", default_value = "increment",
           value_parser = on_exists_named)]
     on_exists: OnExists,
@@ -1224,10 +1225,22 @@ impl Outputs<'_> {
     /// Where a wanted output goes with the policy applied, warning
     /// what it made of a file being there already; none when the
     /// output was not asked for, or when the policy leaves what is
-    /// there.
-    fn target(&self, wanted: Option<&std::path::Path>) -> Option<PathBuf> {
-        let resolved = self.on_exists.resolve(wanted?);
+    /// there. An error when it would be written over `source`, the
+    /// file being developed.
+    fn target(
+        &self,
+        source: &std::path::Path,
+        wanted: Option<&std::path::Path>,
+    ) -> Result<Option<PathBuf>> {
+        let Some(wanted) = wanted else {
+            return Ok(None);
+        };
+        let resolved = self.on_exists.resolve(wanted);
         match &resolved {
+            Resolved::Replaced(path) if same_file(path, source) => anyhow::bail!(
+                "{} is the file being developed: a develop is never written over its source",
+                path.display()
+            ),
             Resolved::Free(_) => {}
             Resolved::Renamed { path, asked } => tracing::warn!(
                 "{} is there already: writing {} instead",
@@ -1241,22 +1254,32 @@ impl Outputs<'_> {
                 tracing::warn!("skipped {}: it is there already", path.display())
             }
         }
-        resolved.path().map(std::path::Path::to_path_buf)
+        Ok(resolved.path().map(std::path::Path::to_path_buf))
     }
 
-    /// Every output asked for, with the policy applied. None at all
-    /// left to write is not a failure, but it is worth a warning.
-    fn targets(&self) -> Targets {
+    /// Every output asked for of `source`, with the policy applied.
+    /// None at all left to write is not a failure, but it is worth a
+    /// warning.
+    fn targets(&self, source: &std::path::Path) -> Result<Targets> {
         let targets = Targets {
-            dng: self.target(self.dng),
-            tiff: self.target(self.tiff),
-            preview: self.target(self.preview),
-            dehaze_map: self.target(self.dehaze_map),
+            dng: self.target(source, self.dng)?,
+            tiff: self.target(source, self.tiff)?,
+            preview: self.target(source, self.preview)?,
+            dehaze_map: self.target(source, self.dehaze_map)?,
         };
         if targets.nothing() {
             tracing::warn!("nothing left to write");
         }
-        targets
+        Ok(targets)
+    }
+}
+
+/// Whether two paths name one file: by their canonical forms where both
+/// have one, else as written.
+fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
     }
 }
 
@@ -1340,7 +1363,7 @@ fn run_develop(
     }
     // What is already there decides the names before the developing,
     // so a run that would write nothing does nothing.
-    let targets = outputs.targets();
+    let targets = outputs.targets(file)?;
     if targets.nothing() {
         return Ok(());
     }
@@ -1630,7 +1653,7 @@ fn run_develop_picture(
         "a linear DNG wants a raw; {} is a picture already rendered",
         file.display()
     );
-    let targets = outputs.targets();
+    let targets = outputs.targets(file)?;
     if targets.nothing() {
         return Ok(());
     }

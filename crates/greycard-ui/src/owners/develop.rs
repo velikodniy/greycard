@@ -277,6 +277,11 @@ pub(crate) struct Develop {
     /// spells it).
     pub(crate) crop_start: crate::panel::crop::Start,
     pub(crate) crop_last: String,
+    /// Which way up "Last used" lays its ratio, where the user turned
+    /// it against the frame (`settings.crop_last_portrait`): tall
+    /// even on a wide frame, or wide even on a tall one. None follows
+    /// each frame's way up.
+    pub(crate) crop_last_portrait: Option<bool>,
     /// A frame opened with crop mode on: the starting aspect is laid
     /// on it once, when its develop lands and its shape is known.
     pub(crate) crop_start_due: bool,

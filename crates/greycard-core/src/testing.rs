@@ -439,3 +439,61 @@ pub fn shot_of_head(make: &str, focal: u32, bytes: &[u8]) -> crate::raw::Shot {
     crate::decode::rawler_backend::with_maker_note_lens_name(&mut metadata, bytes);
     crate::decode::rawler_backend::shot_of(&metadata)
 }
+
+/// The files whose reads a test holds ([`stall_reads`]), each hold by a
+/// number of its own, and whether it takes new reads.
+static STALLED: std::sync::Mutex<Vec<(u64, std::path::PathBuf, bool)>> =
+    std::sync::Mutex::new(Vec::new());
+static STALLED_MOVED: std::sync::Condvar = std::sync::Condvar::new();
+
+/// Reads of one file held until this is dropped.
+#[must_use]
+pub struct StalledReads(u64);
+
+/// Every [`crate::fs::read_regular`] of `path`, whether or not a file is
+/// there, held until the result is dropped: a share that stopped
+/// answering, for a test.
+pub fn stall_reads(path: &std::path::Path) -> StalledReads {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let mut stalled = STALLED.lock().unwrap_or_else(|e| e.into_inner());
+    stalled.push((id, path.to_path_buf(), true));
+    StalledReads(id)
+}
+
+impl StalledReads {
+    /// The reads held already never answered, and new ones let through:
+    /// a process that quit on the share, and the share back.
+    pub fn leave(self) {
+        let mut stalled = STALLED.lock().unwrap_or_else(|e| e.into_inner());
+        for (id, _, takes) in stalled.iter_mut() {
+            *takes &= *id != self.0;
+        }
+        std::mem::forget(self);
+    }
+}
+
+impl Drop for StalledReads {
+    fn drop(&mut self) {
+        let mut stalled = STALLED.lock().unwrap_or_else(|e| e.into_inner());
+        stalled.retain(|(id, ..)| *id != self.0);
+        STALLED_MOVED.notify_all();
+    }
+}
+
+/// Wait while a test holds the reads of `path`.
+pub(crate) fn stalled(path: &std::path::Path) {
+    let mut stalled = STALLED.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(id) = stalled
+        .iter()
+        .find(|(_, p, takes)| *takes && p == path)
+        .map(|(id, ..)| *id)
+    else {
+        return;
+    };
+    while stalled.iter().any(|(held, ..)| *held == id) {
+        stalled = STALLED_MOVED
+            .wait(stalled)
+            .unwrap_or_else(|e| e.into_inner());
+    }
+}

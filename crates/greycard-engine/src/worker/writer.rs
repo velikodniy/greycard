@@ -167,7 +167,7 @@ impl Writer {
     /// `set` about to take its name (`OnExists::resolve`) then sees on
     /// the disk every file a set before it wrote, as a frame at a time
     /// did. A frame of the same set holds no name another of the set
-    /// takes (`queue::named_as`), so it is not waited for.
+    /// takes (`queue::named_as`, `Set::plan`), so it is not waited for.
     pub fn wait_for_names(&mut self, set: &Arc<crate::queue::Set>) {
         if self.held.as_ref().is_some_and(|h| !Arc::ptr_eq(h, set)) {
             self.wait();

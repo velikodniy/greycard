@@ -193,3 +193,40 @@ Capture One (C1) and darktable (dt) where LrC has none or they differ.
 | Undo / Redo | 取り消し / やり直し | |
 | Model (AI) | モデル | |
 | Log | ログ | |
+
+## Drafted terms, December 2026
+
+No native speaker has read these yet, nor the entries marked `# draft` in
+the catalog.
+
+| English | Japanese | Why / alternative |
+| --- | --- | --- |
+| Film (heading, module) | フィルム | |
+| Film stock | フィルム銘柄 | |
+| Paper / Print film | 印画紙 / プリントフィルム | |
+| Negative | ネガ | |
+| Slide (film) | リバーサル | alt. スライド, ポジ |
+| Film base / base | フィルムベース / ベース | |
+| Sample (the film base) | サンプル | |
+| Black point / White point | ブラックポイント / ホワイトポイント | |
+| Bloom | ブルーム | |
+| Halation | ハレーション | |
+| Diffusion | ディフュージョン | |
+| Lens blur | レンズぼかし | LrC "ぼかし（レンズ）" |
+| Focus range | ピント範囲 | |
+| Depth | 奥行き (depth map: 深度マップ) | |
+| Curvature | 曲率 | |
+| Hot pixels / dead pixels | ホットピクセル / デッドピクセル | |
+| Track (GPX) | トラック | |
+| Geotag | ジオタグを付ける | |
+| Readout (RGB) | 値の表示 | |
+| Pin / Unpin (Compare) | 固定 / 固定を解除 | |
+| Batch (export queue) | {n}件 | counted only, never named |
+| Local previews | ローカルのプレビュー | |
+| Job | 処理 | |
+| Module | モジュール | |
+| Top bar / Side strips / Menu bar | 上部バー / サイドストリップ / メニューバー | |
+| Saved filter | 保存済みフィルター | |
+| Caption | キャプション | |
+| Forward / Back | 進む / 戻る | |
+| Fill (zoom) | 全面 | |

@@ -1974,8 +1974,86 @@ fn overwrite_if_changed_asks_about_every_file_not_proved_ours() {
         .clone()
         .expect("export started after confirmation");
     assert_eq!(confirmed.on_exists, export::OnExists::OverwriteIfChanged);
+    // The files it named go with the set, or the worker would write
+    // beside them.
+    assert_eq!(confirmed.over, outs[1..]);
+    assert!(confirmed.beside.is_empty());
     // The set the worker took makes its folder again if it runs on
     // past the removal.
+    assert!(worker.stop_all(Duration::from_secs(20)), "the worker stops");
+    crate::testing::remove_scratch(state, &dir);
+}
+
+/// The sheet's Overwrite under Overwrite if changed reaches the disk:
+/// the file it named is written over, and nothing goes beside it.
+#[test]
+fn overwrite_answered_under_overwrite_if_changed_writes_over_the_file() {
+    let dir = crate::testing::scratch_dir("overwrite-if-changed-bytes");
+    let source = dir.join("frame.png");
+    picture(&source);
+    let out = dir.join("export");
+    std::fs::create_dir_all(&out).unwrap();
+    let theirs = out.join("frame.jpg");
+    std::fs::write(&theirs, b"someone's own").unwrap();
+    let app = crate::testing::window(1);
+    let (state, worker) = crate::testing::state_for(&app, vec![source]);
+    app.set_export_subfolder("export".into());
+    app.set_export_on_exists("Overwrite if changed".into());
+    app.invoke_select(0);
+    app.invoke_export();
+    assert!(app.get_overwrite_open());
+    assert_eq!(std::fs::read(&theirs).unwrap(), b"someone's own");
+    app.invoke_overwrite_answered(2);
+    let set = state.borrow().work.exporting.clone().expect("the set runs");
+    let start = Instant::now();
+    while set.tally() == queue::Tally::default() {
+        assert!(start.elapsed() < Duration::from_secs(60), "it is written");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(set.tally().exported, 1, "{:?}", set.tally());
+    assert!(std::fs::read(&theirs).unwrap().starts_with(&[0xFF, 0xD8]));
+    assert_eq!(std::fs::read_dir(&out).unwrap().count(), 1);
+    assert!(worker.stop_all(Duration::from_secs(20)), "the worker stops");
+    crate::testing::remove_scratch(state, &dir);
+}
+
+/// Keep both answered twice under Overwrite if changed, the settings
+/// changed between: two new files, the first as it was, though a record
+/// proves it the frame's own and stale.
+#[test]
+fn keep_both_answered_again_takes_another_name() {
+    let dir = crate::testing::scratch_dir("keep-both-twice");
+    let source = dir.join("frame.png");
+    picture(&source);
+    let out = dir.join("export");
+    std::fs::create_dir_all(&out).unwrap();
+    std::fs::write(out.join("frame.jpg"), b"someone's own").unwrap();
+    let app = crate::testing::window(1);
+    let (worker, heard) = crate::testing::heard_worker();
+    let state = crate::testing::state_with(&app, vec![source], worker.clone());
+    app.set_export_subfolder("export".into());
+    app.set_export_on_exists("Overwrite if changed".into());
+    app.invoke_select(0);
+    let mut first = Vec::new();
+    for (quality, name) in [(90.0, "frame-1.jpg"), (40.0, "frame-2.jpg")] {
+        app.set_export_quality(quality);
+        app.invoke_export();
+        assert!(app.get_overwrite_open());
+        app.invoke_overwrite_answered(1);
+        assert_eq!(crate::testing::run_set(&app, &heard).exported, 1);
+        assert!(out.join(name).is_file(), "{name}");
+        let made = std::fs::read(out.join("frame-1.jpg")).unwrap();
+        if first.is_empty() {
+            first = made;
+        } else {
+            assert!(first == made, "the first is as it was");
+        }
+    }
+    assert_eq!(
+        std::fs::read(out.join("frame.jpg")).unwrap(),
+        b"someone's own"
+    );
+    assert_eq!(std::fs::read_dir(&out).unwrap().count(), 3);
     assert!(worker.stop_all(Duration::from_secs(20)), "the worker stops");
     crate::testing::remove_scratch(state, &dir);
 }

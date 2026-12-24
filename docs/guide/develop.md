@@ -62,13 +62,14 @@ pan and zoom straight away.
   held under the pointer. A wheel, a pinch, or a drag meanwhile takes
   over from where the glide has got to.
 - **Drag** to move the picture when you are zoomed in. With a tool in
-  hand that draws on the picture (a repair, or a mask's shape waiting
-  for its drag), hold **Space** and drag (**Shift** too, except with a
-  Linear or Radial waiting, where Shift holds the shape): the pointer
-  is a hand, the picture moves, and nothing is drawn. A tap of **Space**
-  still zooms. A **middle drag** moves the picture whatever is in hand,
-  the tool left as it was, and a middle click during any other drag
-  ends that drag where the pointer is.
+  hand that takes the drag (a repair, a mask's shape waiting for its
+  drag, the crop, its **Draw**, the level, or a perspective guide),
+  hold **Space** and drag: the pointer is a hand, the picture moves,
+  and nothing is drawn or cropped. **Shift** does the same over a
+  repair or a mask's shape, except a Linear or Radial, where it holds
+  the shape. A tap of **Space** still zooms. A **middle drag** moves the
+  picture whatever is in hand, the tool left as it was, and a middle
+  click during any other drag ends that drag where the pointer is.
 - A **mouse wheel** zooms a step in or out about the pointer with each
   click. A tilted wheel moves the picture sideways.
 - **Alt** (**Option** on a Mac) with the wheel moves to the previous

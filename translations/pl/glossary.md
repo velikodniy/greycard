@@ -162,7 +162,7 @@ none.
 | Watermark / Border | Znak wodny / Ramka | LrC |
 | Midpoint (vignette) | Środek | LrC "Punkt środkowy" clipped |
 | Refine edge | Krawędź | PS "Popraw krawędź" clipped the mask's slider |
-| Red / cyan, Blue / yellow (lens) | R / C, B / Y | the full words clipped; letters as the curve's R/G, B/Y channels, which stay as written |
+| Red / cyan, Blue / yellow (lens) | Czerw. / cyjan, Nieb. / żółty | shortened: the full words clipped |
 | Cell size / Scroll bars (Settings) | Miniatury / Paski | the longer forms clipped the label column |
 | Find a lens | Szukaj | "Znajdź obiektyw" clipped the button |
 | Metadata / Title | Metadane / Tytuł | LrC |
@@ -179,3 +179,16 @@ none.
 | Scope | Wykres | histogram or a scope |
 | Theme: Charcoal / Grey / Light | Grafitowy / Szary / Jasny | |
 | learned (denoise, fill) | wyuczone | the model's; alt. "AI" |
+| Film / Film stock / Paper | Film / Klisza / Papier | "Klisza" keeps the stock apart from the section "Film"; alt. "Emulsja" |
+| Negative / Slide / Film base | Negatyw / Slajd / Podłoże filmu | standard |
+| Bloom / Halation / Diffusion | Poświata / Halacja / Dyfuzja | descriptive; no LrC word |
+| Lens blur / Focus range / Boost | Rozmycie obiektywu / Zakres ostrości / Wzmocnienie | from the Lightroom wording, not checked in the program |
+| Roughness (grain) | Szorstkość | alt. "Chropowatość" |
+| Hot pixels | Gorące piksele | photographers' word |
+| Batch (export queue) | Partia | "Zestaw" is only a collection set |
+| Jobs | Zadania | |
+| Readout | Odczyt | |
+| Track / Position (GPS) / Geotag | Ślad / Pozycja / Geotaguj | "Położenie" is the watermark's place |
+| Side strips / Top bar | Paski boczne / Górny pasek | |
+| Offline | Niedostępny | as the drives' status lines have it |
+| Saved filter / Attribute | Zapisany filtr / Atrybut | |

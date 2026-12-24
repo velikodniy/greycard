@@ -62,6 +62,10 @@ reached: the steps, or the input. A change nothing can reach today
 on the GPU, say which card and backend it ran on; I run it on mine
 before it merges.
 
+UI changes need before and after screenshots. Add a short video when
+the change is about motion or timing. Upload them to the pull
+request. Do not commit them.
+
 The note goes in as `docs/notes/<slug>.md`, with no number in its
 name or its title. The changelog lines for a tester go in the pull
 request's description. Leave `docs/notes.md`, `docs/changelog.md`,

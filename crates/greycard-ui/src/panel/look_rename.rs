@@ -689,6 +689,9 @@ impl Rewritten {
 pub(crate) struct JobFrame {
     path: PathBuf,
     memory: Option<Sidecar>,
+    /// The window's copy has an edit whose save failed: the file is the
+    /// older one, so the copy is what is renamed and written.
+    unsaved: bool,
 }
 
 /// What came of each sidecar the thread reached, in order: the frame,
@@ -715,6 +718,9 @@ pub(crate) struct Job {
 pub(crate) enum Outcome {
     /// Renamed and written: the window takes this copy.
     Written(Sidecar),
+    /// The window's copy, its save having failed before, renamed and
+    /// written: its edit is on disk now.
+    Saved(Sidecar),
     /// The file names the look nowhere, though the window's copy did:
     /// the file was changed elsewhere, and the window takes it.
     Adopted(Sidecar),
@@ -766,7 +772,15 @@ impl Job {
 }
 
 fn one(frame: JobFrame, old: &str, new: &str, placement: Placement, stop: &AtomicBool) -> Outcome {
-    let JobFrame { path, memory } = frame;
+    let JobFrame {
+        path,
+        memory,
+        unsaved,
+    } = frame;
+    let memory = match memory {
+        Some(m) if unsaved => return one_unsaved(&path, m, old, new, placement, stop),
+        m => m,
+    };
     let held_names = memory.as_ref().is_some_and(|m| m.names_look(old));
     // The window's copy's start, when it holds one, for a sidecar it
     // adopts or takes back written (§724); otherwise the file's.
@@ -824,6 +838,62 @@ fn one(frame: JobFrame, old: &str, new: &str, placement: Placement, stop: &Atomi
         Ok(()) => Outcome::Written(sidecar),
         Err(e) => Outcome::Failed(e.to_string()),
     }
+}
+
+/// [`one`] for a frame whose edit is not saved: the window's copy is
+/// renamed and saved as a save of it is, checked against whatever
+/// another writer left there, and the older file is never read over it.
+/// When it cannot be written the window keeps its copy as it was, still
+/// not saved.
+fn one_unsaved(
+    path: &Path,
+    mut sidecar: Sidecar,
+    old: &str,
+    new: &str,
+    placement: Placement,
+    stop: &AtomicBool,
+) -> Outcome {
+    // A share gone since the list was read: nothing is made there.
+    if !path.parent().is_some_and(Path::is_dir) {
+        return Outcome::Failed("its folder is not there".into());
+    }
+    let on_disk = || {
+        Sidecar::find(path).is_some_and(|f| {
+            // One that will not read may name it.
+            Sidecar::read(&f, &sidecar.start).map_or(true, |s| s.names_look(old))
+        })
+    };
+    if !sidecar.names_look(old) && !on_disk() {
+        return Outcome::Untouched;
+    }
+    // Twice at most: a save that took or joined another writer's file
+    // may have brought the old name with it.
+    for _ in 0..2 {
+        sidecar.rename_look(old, new);
+        if stop.load(Ordering::Relaxed) {
+            return Outcome::Failed("stopped before it was written".into());
+        }
+        let stamp = greycard_edit::sync::Stamp::now();
+        match sidecar.save_checked_said(path, placement, &stamp) {
+            Ok(saved) => {
+                for to in saved.asides.bad.iter().chain(&saved.asides.kept) {
+                    tracing::warn!(
+                        "rename look: {}: its sidecar was put aside as {}",
+                        path.display(),
+                        to.display()
+                    );
+                }
+            }
+            Err(e) => {
+                crate::sidecars::log_asides(path, &e.asides);
+                return Outcome::Failed(e.error.to_string());
+            }
+        }
+        if !sidecar.names_look(old) {
+            return Outcome::Saved(sidecar);
+        }
+    }
+    Outcome::Failed("another writer's copy names it still".into())
 }
 
 /// What a rename did, in the status line's words.
@@ -1004,6 +1074,7 @@ pub(crate) fn start(st: &mut State, app: &App, asked: &Asked, new: &str) -> Resu
         frames.push(JobFrame {
             path: st.files[i].clone(),
             memory: loaded.then(|| st.sidecars[i].clone()),
+            unsaved: loaded && st.work.unsaved.edits.contains(&st.files[i]),
         });
     }
     rename_elsewhere(st, app, old, new, &mut done);
@@ -1281,7 +1352,10 @@ fn take_outcomes(
         .map(|(i, f)| (f.clone(), i))
         .collect();
     let mut written = Vec::new();
+    // Frames whose failed save was to write the XMP too.
+    let mut owed = Vec::new();
     for (path, sent, outcome) in reached {
+        let ours = matches!(outcome, Outcome::Saved(_));
         let (sidecar, wrote) = match outcome {
             Outcome::Untouched => continue,
             Outcome::Failed(why) => {
@@ -1291,7 +1365,7 @@ fn take_outcomes(
                 }
                 continue;
             }
-            Outcome::Written(s) => {
+            Outcome::Written(s) | Outcome::Saved(s) => {
                 if !late {
                     r.done.pictures += 1;
                 }
@@ -1316,7 +1390,14 @@ fn take_outcomes(
             let mut sidecar = sidecar;
             crate::rows::held_start(st, i, &mut sidecar);
             st.sidecars[i] = sidecar;
-            crate::sidecars::reread(st, &path);
+            if ours {
+                crate::sidecars::landed(st, &path);
+                if st.window.xmp_sidecars && crate::panel::saves::xmp_owed(st, i) {
+                    owed.push(i);
+                }
+            } else {
+                crate::sidecars::reread(st, &path);
+            }
             if crate::rows::versions_differ(st, i) {
                 crate::versions::settle_later(app);
             }
@@ -1340,6 +1421,11 @@ fn take_outcomes(
             r.done.stale += 1;
         }
         show_badges_of_file(st, app, i);
+    }
+    // The XMP goes with a save of its own, off the window's thread: the
+    // rename wrote the sidecar alone.
+    for i in owed {
+        crate::sidecars::save_file(st, i);
     }
     written
 }

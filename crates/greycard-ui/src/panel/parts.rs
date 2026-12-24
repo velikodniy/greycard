@@ -61,6 +61,33 @@ fn before_run(route: &Route) -> Option<&'static str> {
     crate::ai::parts_on_cpu().then(|| crate::ai::part_on_cpu(route))
 }
 
+/// The status while the part labeled `label` is found: a whole sentence
+/// a part, as the landscape's kinds have (`landscape::finding`), since
+/// a noun dropped into one sentence does not translate.
+fn finding(label: &str) -> String {
+    match label {
+        "Whole person" => tr!("finding the whole person..."),
+        "Face" => tr!("finding the face..."),
+        "Facial skin" => tr!("finding the facial skin..."),
+        "Eyebrows" => tr!("finding the eyebrows..."),
+        "Eyes" => tr!("finding the eyes..."),
+        "Iris" => tr!("finding the iris..."),
+        "Lips" => tr!("finding the lips..."),
+        "Teeth" => tr!("finding the teeth..."),
+        "Skin" => tr!("finding the skin..."),
+        "Hair" => tr!("finding the hair..."),
+        "Hands" => tr!("finding the hands..."),
+        // Status line: the clothing on the upper body
+        "Top" => tr!("finding the top..."),
+        // Status line: the clothing on the lower body, trousers or a skirt
+        "Bottoms" => tr!("finding the bottoms..."),
+        "Shoes" => tr!("finding the shoes..."),
+        "All clothing" => tr!("finding the all clothing..."),
+        // Status line: a part of a person this version has no name for
+        _ => tr!("finding the part..."),
+    }
+}
+
 /// The People model's step for a part: ask, offer it, or wait.
 fn part_step(st: &State, part: &PartKind) -> Option<Step> {
     let shape = Shape::of_kind(&format!("Part:{}", part.phrase));
@@ -250,12 +277,7 @@ fn add(st: &mut State, app: &App, pending: &Pending, person: Option<Person>) -> 
     crate::panel::mask::shape_landed(st, app);
     let status = before_run(&pending.part.route)
         .map(str::to_string)
-        .unwrap_or_else(|| {
-            tr!(
-                "finding the {part}...",
-                part = pending.part.label.to_lowercase()
-            )
-        });
+        .unwrap_or_else(|| finding(pending.part.label));
     app.set_status(status.into());
     true
 }
@@ -292,10 +314,10 @@ fn repick(
     {
         *p = person.clone();
         let route = route.clone();
-        let label = greycard_edit::mask::part_of(phrase).map_or("part", |k| k.label);
+        let label = greycard_edit::mask::part_of(phrase).map_or("", |k| k.label);
         let status = before_run(&route)
             .map(str::to_string)
-            .unwrap_or_else(|| tr!("finding the {part}...", part = label.to_lowercase()));
+            .unwrap_or_else(|| finding(label));
         st.develop.part_asks.remove(&(id, component));
         show_edit(st, &st.develop.edit, app, st.develop.target);
         app.set_status(status.into());
@@ -1277,6 +1299,17 @@ pub(crate) mod tests {
         chosen(&mut state.borrow_mut(), &app, "Ears", "Add");
         assert!(app.get_status().contains("Ears"));
         assert!(state.borrow().develop.part_pending.is_none());
+    }
+
+    /// Every part of the table has its own line, its label in lower case.
+    #[test]
+    fn every_part_has_its_finding_line() {
+        crate::i18n::select_on_this_thread(Some(""));
+        for p in PARTS {
+            let want = format!("finding the {}...", p.label.to_lowercase());
+            assert_eq!(finding(p.label), want);
+        }
+        assert_eq!(finding(""), "finding the part...");
     }
 
     /// The menu in `mask.slint` and the table are the same labels, so

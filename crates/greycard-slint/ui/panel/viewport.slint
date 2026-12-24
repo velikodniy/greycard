@@ -467,6 +467,18 @@ export component Viewport inherits Rectangle {
     /// Set when such a drag panned, for Space's release: a tap still
     /// zooms, a hold that panned does not.
     in-out property <bool> hand-panned;
+    /// Space alone, the hand over the crop, the level, and a guide:
+    /// Shift there is the finer turn's.
+    in property <bool> hand-space;
+    /// A press of the crop's, the level's, or a guide's under way.
+    out property <bool> crop-dragging: root.crop-handle-down || (root.crop-mode && ta.held)
+        || (root.line-dragging && !root.bare && (root.level-mode || root.guide-mode != ""));
+    // The level's or a guide's stroke being drawn.
+    property <bool> line-dragging;
+    // The hand's area over those tools (`crop-hand`) has a left press,
+    // or a middle one: it stays up for the release, Space let go or not.
+    property <bool> crop-hand-down;
+    property <bool> crop-hand-mid;
     // A tool that acts on a press on the picture.
     property <bool> tool-held: root.placing != "" || root.picking != "" || root.retouch-mode != ""
         || root.crop-mode || root.level-mode || root.guide-mode != "" || root.crop-draw-armed;
@@ -1456,6 +1468,11 @@ export component Viewport inherits Rectangle {
             dropped => { root.crop-dropped(); }
             middle(e, x, y) => { root.middle-at(e, x, y); }
             double-clicked => { root.crop-done(); }
+            // The keys are the picture's here as outside the crop, so
+            // Space is heard with the crop filling the view.
+            changed has-hover => {
+                if (self.has-hover && !root.typing) { root.focus-keys(); }
+            }
         }
         if !root.crop-past-edge: Rectangle { x: cl; y: ct; width: cw; height: ch; border-width: 1px; border-color: #ffffffcc; }
         // Let past the edge, each side is solid where it lies on the
@@ -1926,9 +1943,13 @@ export component Viewport inherits Rectangle {
         property <length> y0;
         property <length> x1;
         property <length> y1;
-        property <bool> dragging: false;
+        property <bool> dragging <=> root.line-dragging;
+        init => { root.line-dragging = false; }
         level := TouchArea {
             mouse-cursor: root.mid-down ? MouseCursor.grabbing : MouseCursor.crosshair;
+            changed has-hover => {
+                if (self.has-hover && !root.typing) { root.focus-keys(); }
+            }
             pointer-event(e) => {
                 // The middle button's pan, as on the picture.
                 if ((e.button == PointerEventButton.middle && !self.pressed) || root.mid-down) {
@@ -1989,7 +2010,8 @@ export component Viewport inherits Rectangle {
         property <length> y0;
         property <length> x1;
         property <length> y1;
-        property <bool> dragging: false;
+        property <bool> dragging <=> root.line-dragging;
+        init => { root.line-dragging = false; }
         guide := TouchArea {
             mouse-cursor: root.mid-down ? MouseCursor.grabbing : MouseCursor.crosshair;
             changed has-hover => {
@@ -2077,6 +2099,42 @@ export component Viewport inherits Rectangle {
                 font-size: Theme.font-xs;
                 vertical-alignment: center;
             }
+        }
+    }
+    // The hand over the crop, its handles, Draw, the level, and a
+    // guide: over them all while Space is held, so a left drag pans
+    // from anywhere and none of them hears it. A drag of theirs under
+    // way keeps the pointer until its release.
+    if root.crop-hand-down || root.crop-hand-mid || (root.hand-space && !root.placeholder
+            && (root.crop-mode || root.level-mode || root.guide-mode != "")): crop-hand := CropHandle {
+        property <length> last-x;
+        property <length> last-y;
+        property <bool> moved-off;
+        property <bool> on-canvas;
+        width: 100%;
+        height: 100%;
+        cursor: root.crop-hand-down ? MouseCursor.grabbing : MouseCursor.grab;
+        // The keys stay where they are, a slider's of the tab too.
+        grabbed(_) => {
+            root.crop-hand-down = true;
+            self.last-x = 0;
+            self.last-y = 0;
+            self.moved-off = false;
+            self.on-canvas = !root.picture-at(self.mouse-x, self.mouse-y);
+        }
+        dragged(_, dx, dy) => {
+            if (abs(dx) > 4px || abs(dy) > 4px) { self.moved-off = true; }
+            if (self.moved-off && !self.on-canvas) {
+                root.pan(dx - self.last-x, dy - self.last-y);
+                root.hand-panned = true;
+            }
+            self.last-x = dx;
+            self.last-y = dy;
+        }
+        dropped => { root.crop-hand-down = false; }
+        middle(e, x, y) => {
+            root.middle-at(e, x, y);
+            root.crop-hand-mid = root.mid-down;
         }
     }
     // Status, bottom left, on a soft plate; a bar runs while

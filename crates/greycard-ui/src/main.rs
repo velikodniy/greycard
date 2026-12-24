@@ -1118,6 +1118,7 @@ impl State {
                 crop_turn: None,
                 crop_start: Default::default(),
                 crop_last: "Free".into(),
+                crop_last_portrait: None,
                 crop_start_due: false,
                 crop_fit_due: None,
                 fill_choice: None,

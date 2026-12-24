@@ -23,7 +23,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use rusqlite::{TransactionBehavior, params};
+use rusqlite::params;
 
 use crate::{Library, Report, Result, path_from_bytes};
 
@@ -132,9 +132,7 @@ impl Library {
     /// read at and not scored since: a file changed meanwhile is NULL
     /// again and is scored by the next sweep.
     fn keep_scores(&mut self, scores: &[(i64, i64, Option<f32>)]) -> Result<usize> {
-        let tx = self
-            .conn
-            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let tx = crate::index::begin(&mut self.conn)?;
         let mut kept = 0;
         {
             let mut stmt = tx.prepare_cached(

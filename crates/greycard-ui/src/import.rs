@@ -1312,117 +1312,7 @@ pub fn sweep(folder: &Path) {
     }
 }
 
-/// Rename `from` to `to` only when nothing is at `to`: an error of kind
-/// `AlreadyExists` otherwise, and `to` untouched. `std::fs::rename`
-/// replaces on every platform, so a check before it leaves a moment in
-/// which a file could appear and be written over; this has none where
-/// the platform can say it at once: `renameat2(RENAME_NOREPLACE)` on
-/// Linux, `renamex_np(RENAME_EXCL)` on macOS, `MoveFileExW` without
-/// `MOVEFILE_REPLACE_EXISTING` on Windows. Where the file system refuses
-/// the flag (a FUSE mount without rename2, a macOS volume that refuses
-/// RENAME_EXCL), a hard link then an unlink, which also cannot replace;
-/// and where it has no hard links either, the check and the rename, the
-/// moment and all. Says which it took, for the log.
-/// A path as MoveFileExW wants it, null-terminated: absolute, and
-/// with the `\\?\` prefix a path over 260 characters needs. The
-/// standard library puts the prefix on for its own calls and not for
-/// one made by hand, so without this a long import name got "cannot
-/// find the path" at the rename after the copy was made.
-#[cfg(windows)]
-fn verbatim(p: &Path) -> std::io::Result<Vec<u16>> {
-    use std::os::windows::ffi::OsStrExt;
-    use std::path::{Component, Prefix};
-    // Absolute resolves `.` and `..` and turns every slash, which a
-    // verbatim path requires since nothing is parsed after the prefix.
-    let p = std::path::absolute(p)?;
-    let prefix = match p.components().next() {
-        Some(Component::Prefix(c)) => c.kind(),
-        _ => return Err(std::io::Error::other("no prefix on an absolute path")),
-    };
-    let mut wide: Vec<u16> = match prefix {
-        Prefix::Verbatim(_)
-        | Prefix::VerbatimUNC(..)
-        | Prefix::VerbatimDisk(_)
-        | Prefix::DeviceNS(_) => p.as_os_str().encode_wide().collect(),
-        Prefix::UNC(..) => {
-            // `\\server\share\...` is `\\?\UNC\server\share\...`.
-            let rest: Vec<u16> = p.as_os_str().encode_wide().skip(2).collect();
-            r"\\?\UNC\".encode_utf16().chain(rest).collect()
-        }
-        Prefix::Disk(_) => r"\\?\"
-            .encode_utf16()
-            .chain(p.as_os_str().encode_wide())
-            .collect(),
-    };
-    wide.push(0);
-    Ok(wide)
-}
-
-pub fn rename_noreplace(from: &Path, to: &Path) -> std::io::Result<&'static str> {
-    #[cfg(windows)]
-    {
-        use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
-        let (f, t) = (verbatim(from)?, verbatim(to)?);
-        // SAFETY: both are null-terminated UTF-16 paths that outlive
-        // the call, which only reads them. No flags: no replacing and
-        // no copying across volumes.
-        let moved = unsafe { MoveFileExW(f.as_ptr(), t.as_ptr(), 0) };
-        if moved != 0 {
-            Ok("MoveFileExW")
-        } else {
-            Err(std::io::Error::last_os_error())
-        }
-    }
-    #[cfg(not(windows))]
-    {
-        #[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
-        {
-            use std::os::unix::ffi::OsStrExt;
-            let c = |p: &Path| std::ffi::CString::new(p.as_os_str().as_bytes());
-            let (f, t) = (c(from)?, c(to)?);
-            // SAFETY: both are null-terminated paths that outlive the
-            // call, which only reads them.
-            #[cfg(target_os = "linux")]
-            let r = unsafe {
-                libc::renameat2(
-                    libc::AT_FDCWD,
-                    f.as_ptr(),
-                    libc::AT_FDCWD,
-                    t.as_ptr(),
-                    libc::RENAME_NOREPLACE,
-                )
-            };
-            // SAFETY: as above.
-            #[cfg(target_os = "macos")]
-            let r = unsafe { libc::renamex_np(f.as_ptr(), t.as_ptr(), libc::RENAME_EXCL) };
-            if r == 0 {
-                return Ok(if cfg!(target_os = "macos") {
-                    "renamex_np(RENAME_EXCL)"
-                } else {
-                    "renameat2(RENAME_NOREPLACE)"
-                });
-            }
-            let e = std::io::Error::last_os_error();
-            let unsupported = matches!(
-                e.raw_os_error(),
-                Some(libc::EINVAL) | Some(libc::ENOSYS) | Some(libc::ENOTSUP)
-            );
-            if !unsupported {
-                return Err(e);
-            }
-        }
-        match std::fs::hard_link(from, to) {
-            Ok(()) => std::fs::remove_file(from).map(|()| "a hard link and an unlink"),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Err(e),
-            Err(_) => {
-                if std::fs::symlink_metadata(to).is_ok() {
-                    return Err(std::io::Error::from(std::io::ErrorKind::AlreadyExists));
-                }
-                std::fs::rename(from, to).map(|()| "a check and a rename")
-            }
-        }
-    }
-}
+pub use greycard_edit::rename_noreplace;
 
 /// Ask the system to let go of what it holds in memory of `file`, so
 /// that a read after it comes from the drive and not from the pages
@@ -2280,25 +2170,57 @@ impl Run<'_> {
 
     /// `planned`, or `-1`, `-2` after it until the name is neither
     /// on disk nor given in this run; and whether a file that was on
-    /// disk before this run moved it.
-    fn free_name(&mut self, planned: &Path, reserve: usize) -> (PathBuf, bool) {
+    /// disk before this run moved it. A name with a sidecar and no
+    /// picture is taken when the library knows that another picture had
+    /// it: the frame would open with that one's edit and rating. When it
+    /// does not know, the sidecar may be the frame's own, restored
+    /// without its picture, and the name is free.
+    fn free_name(
+        &mut self,
+        planned: &Path,
+        reserve: usize,
+        card: &mut CardFile<'_>,
+    ) -> (PathBuf, bool) {
         let mut out = planned.to_path_buf();
         let mut n = 1;
         let mut moved = false;
         loop {
             let on_disk = std::fs::symlink_metadata(&out).is_ok();
             let ours = self.given.contains(&key(&out));
-            if !on_disk && !ours {
+            // One this run brought in (an XMP beside the frame it came
+            // with) is no deleted frame's.
+            let leftover = (!on_disk && !ours)
+                .then(|| crate::archive::sidecar_there(&out))
+                .flatten()
+                .filter(|s| !self.given.contains(&key(s)) && self.was_anothers(card, &out));
+            if let Some(sidecar) = &leftover {
+                tracing::warn!(
+                    "import: {} is another picture's; its name is not given to {}",
+                    sidecar.display(),
+                    card.path.display()
+                );
+            }
+            if !on_disk && !ours && leftover.is_none() {
                 break;
             }
             // A name this run gave another frame is not "another
             // file's"; one that was there before it is.
-            moved |= on_disk && !ours;
+            moved |= (on_disk || leftover.is_some()) && !ours;
             out = numbered(planned, n, reserve);
             n += 1;
         }
         self.given.insert(key(&out));
         (out, moved)
+    }
+
+    /// Whether the library's row at `path` is of another picture than the
+    /// card file, by its size and its head's hash. Not with no library,
+    /// no row, or no answer.
+    fn was_anothers(&self, card: &mut CardFile<'_>, path: &Path) -> bool {
+        let Some(Ok(Some(row))) = self.library.as_ref().map(|lib| lib.by_path(path)) else {
+            return false;
+        };
+        row.size != card.size || card.head().is_ok_and(|head| head != row.hash)
     }
 
     /// The library's copy of the card file, if it holds one with the
@@ -2745,7 +2667,7 @@ fn import_one(
             }
             let rel = relative_within(opts, &item.file, &fields, reserve)?;
             let planned = opts.destination.join(&rel);
-            let (to, moved) = run.free_name(&planned, reserve);
+            let (to, moved) = run.free_name(&planned, reserve, &mut card);
             if moved {
                 tracing::warn!(
                     "import: {} is another file; {} goes in as {}",

@@ -108,7 +108,9 @@ impl State {
             return;
         };
         let was = std::mem::replace(at, to.clone());
-        // What the saves keep of it by its old path goes.
+        // What the saves keep of it by its old path goes, but for an XMP
+        // it owes, which it owes where it is now.
+        crate::panel::saves::debt_moved(self, &was, &to);
         crate::panel::saves::forget_path(self, &was);
         // What the window keeps of the file by its path follows it.
         crate::panel::browser::file_moved(self, file, &was, &to);

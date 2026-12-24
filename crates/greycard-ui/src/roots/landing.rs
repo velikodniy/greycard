@@ -154,6 +154,7 @@ pub(super) fn land(state: &Rc<Shared>, app: &App, worker: &Rc<Worker>, found: Fo
             // The tiles' dimming follows, and a root back online has
             // its frames' pictures asked for again.
             let was = std::mem::replace(&mut st.views.library.offline, offline);
+            super::look_while_offline(&mut st);
             let now = st.views.library.offline.clone();
             rows::roots_changed(&mut st, worker, &was, &now);
             // The frame on screen follows to the archive's copy when

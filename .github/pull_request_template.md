@@ -25,4 +25,5 @@ the GPU: which card and backend it ran on. -->
 - [ ] Each commit is signed off (`git commit -s`).
 - [ ] `docs/notes.md`, `docs/changelog.md`, `docs/roadmap.md`, and `docs/backlog.md` are untouched; a note, if any, is `docs/notes/<slug>.md` with no number.
 - [ ] No raw file, picture, or model is added.
+- [ ] A UI change has before and after screenshots, and a short video for motion or timing, uploaded to the pull request.
 - [ ] No new words in the interface, or the issue that agreed them is linked.
