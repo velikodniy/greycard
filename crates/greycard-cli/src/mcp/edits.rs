@@ -695,3 +695,233 @@ pub(super) fn develop(
     };
     Ok((encoded.bytes, summary))
 }
+
+#[cfg(test)]
+mod tests {
+    use greycard_core::TempTint;
+    use greycard_core::raw::{Orientation, Shot};
+    use greycard_edit::mask::{Component, LandscapeGroup, Shape};
+    use greycard_engine::stages::Identity;
+    use serde_json::json;
+
+    use super::*;
+
+    fn raw_facts(monochrome: bool) -> Facts {
+        Facts {
+            input: InputKind::Raw {
+                pattern: None,
+                crop: (160, 100),
+                tag: Orientation::Normal,
+                warp: None,
+                shading: false,
+                merged: false,
+                headroom: 0.0,
+                makers: None,
+                own_render: false,
+                lens_corrected: false,
+                monochrome,
+                white: None,
+                gains: None,
+            },
+            identity: Identity {
+                make: String::new(),
+                model: String::new(),
+                shot: Shot::default(),
+            },
+            turn: 0,
+        }
+    }
+
+    fn picture_facts(size: (usize, usize)) -> Facts {
+        Facts {
+            input: InputKind::Picture {
+                size,
+                white: TempTint {
+                    cct: 6504.0,
+                    duv: 0.0,
+                },
+                bits: 8,
+            },
+            identity: Identity {
+                make: String::new(),
+                model: String::new(),
+                shot: Shot::default(),
+            },
+            turn: 0,
+        }
+    }
+
+    #[test]
+    fn slider_and_geometry_bounds_are_validated() {
+        for (input, is_picture, why) in [
+            (json!({"exposure": 5.0000001}), true, "exposure"),
+            (json!({"contrast": 0.49}), true, "contrast"),
+            (json!({"highlights": 2.1}), true, "highlights"),
+            (json!({"midtones": -3}), true, "midtones"),
+            (json!({"shadows": 3}), true, "shadows"),
+            (json!({"whites": -2.1}), true, "whites"),
+            (json!({"blacks": 0.31}), true, "blacks"),
+            (json!({"saturation": -1.1}), true, "saturation"),
+            (json!({"vibrance": 1.1}), true, "vibrance"),
+            (json!({"texture": 2}), true, "texture"),
+            (json!({"clarity": -2}), true, "clarity"),
+            (json!({"structure": 1.1}), true, "structure"),
+            (json!({"dehaze": 1.1}), true, "dehaze"),
+            (
+                json!({"light_enabled": false, "exposure": 0}),
+                true,
+                "light_enabled",
+            ),
+            (json!({"display_curve": "channels"}), true, "display_curve"),
+            (
+                json!({"white_balance": {"mode": "custom", "temperature": 5000, "tint": 0}}),
+                true,
+                "color raw",
+            ),
+            (
+                json!({"white_balance": {"mode": "custom", "temperature": 1999, "tint": 0}}),
+                false,
+                "temperature",
+            ),
+            (
+                json!({"white_balance": {"mode": "custom", "temperature": 5000, "tint": 0.06}}),
+                false,
+                "tint",
+            ),
+            (
+                json!({"white_balance": {"mode": "offset", "mired": 1, "tint": 0}}),
+                false,
+                "picture",
+            ),
+            (json!({"straighten": -46}), true, "straighten"),
+            (
+                json!({"crop": {"x": -0.1, "y": 0, "w": 1, "h": 1}}),
+                true,
+                "crop",
+            ),
+            (
+                json!({"crop": {"x": 0.5, "y": 0, "w": 0.6, "h": 1}}),
+                true,
+                "crop",
+            ),
+            (
+                json!({"crop": {"x": 0, "y": 0.2, "w": 0.9, "h": 0.9}}),
+                true,
+                "crop",
+            ),
+            (
+                json!({"crop": {"x": 0, "y": 0, "w": 0.01, "h": 1}}),
+                true,
+                "crop",
+            ),
+        ] {
+            let edits: Edits = serde_json::from_value(input.clone()).unwrap();
+            let err = edits.validate(is_picture).unwrap_err();
+            assert!(err.to_string().contains(why), "{input}: {err}");
+        }
+
+        for bad in [
+            json!({"typo": 1}),
+            json!({"white_balance": {"mode": "as_shot", "tint": 0}}),
+            json!({"white_balance": {"mode": "offset", "mired": 1}}),
+            json!({"crop": {"x": 0, "y": 0, "w": 1, "h": 1, "extra": 0}}),
+        ] {
+            assert!(
+                serde_json::from_value::<Edits>(bad.clone()).is_err(),
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn frame_dependent_checks_and_controls_round_trip() {
+        let custom: Edits = serde_json::from_value(
+            json!({"white_balance": {"mode": "custom", "temperature": 5000, "tint": 0}}),
+        )
+        .unwrap();
+        assert!(
+            custom
+                .apply(&mut Edit::default(), &raw_facts(true))
+                .unwrap_err()
+                .to_string()
+                .contains("color raw")
+        );
+        custom
+            .apply(&mut Edit::default(), &raw_facts(false))
+            .unwrap();
+
+        let pic = picture_facts((64, 40));
+        for (input, why) in [
+            (
+                json!({"white_balance": {"mode": "offset", "mired": 800, "tint": 0}}),
+                "mired",
+            ),
+            (
+                json!({"white_balance": {"mode": "offset", "mired": 0, "tint": 1}}),
+                "tint",
+            ),
+            (
+                json!({"crop": {"x": 0, "y": 0, "w": 1, "h": 0.02}}),
+                "pixel",
+            ),
+        ] {
+            let edits: Edits = serde_json::from_value(input.clone()).unwrap();
+            let err = edits.apply(&mut Edit::for_picture(), &pic).unwrap_err();
+            assert!(err.to_string().contains(why), "{input}: {err}");
+        }
+
+        let mut disabled = Edit::for_picture();
+        disabled.color.enabled = false;
+        let vibrance: Edits = serde_json::from_value(json!({"vibrance": 0.2})).unwrap();
+        assert!(
+            vibrance
+                .apply(&mut disabled, &pic)
+                .unwrap_err()
+                .to_string()
+                .contains("color_enabled")
+        );
+
+        let mut edit = Edit::for_picture();
+        let limits: Edits =
+            serde_json::from_value(json!({"blacks": 0.3, "clarity": 0.15, "straighten": -0.2}))
+                .unwrap();
+        limits.apply(&mut edit, &pic).unwrap();
+        let controls = Controls::from_edit(&edit, false);
+        assert_eq!(controls.blacks, 0.3);
+        assert_eq!(decimal(-0.0_f32), 0.0);
+        let replayed: Edits =
+            serde_json::from_value(serde_json::to_value(controls).unwrap()).unwrap();
+        replayed.apply(&mut Edit::for_picture(), &pic).unwrap();
+    }
+
+    #[test]
+    fn unknown_shape_warnings_reports_only_active_unsupported_shapes() {
+        let adjustment = |id, name: &str, enabled, active, shape| greycard_edit::Adjustment {
+            id,
+            name: name.into(),
+            enabled,
+            mask: greycard_edit::Mask {
+                components: vec![Component {
+                    enabled: active,
+                    shape,
+                    ..Default::default()
+                }],
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let unknown = || Shape::Landscape {
+            group: LandscapeGroup::Other("grass".into()),
+        };
+        let mut edit = Edit::for_picture();
+        edit.adjustments = vec![
+            adjustment(1, "Lawn", true, true, unknown()),
+            adjustment(2, "Disabled adjustment", false, true, unknown()),
+            adjustment(3, "Disabled shape", true, false, unknown()),
+            adjustment(4, "Known", true, true, Shape::Subject {}),
+        ];
+        let warnings = unknown_shape_warnings(&edit);
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(warnings[0].contains("Lawn") && warnings[0].contains("unsupported"));
+    }
+}

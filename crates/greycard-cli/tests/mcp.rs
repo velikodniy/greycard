@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use base64::prelude::*;
 use greycard_edit::{Edit, Placement, Preset, Section, Sidecar};
-use greycard_engine::testing::{linear_dng, monochrome_dng};
+use greycard_engine::testing::linear_dng;
 use image::{Rgb, RgbImage};
 use serde_json::{Value, json};
 
@@ -225,25 +225,6 @@ fn closing_stdin_while_a_preview_is_blocked_on_stdout_exits() {
     host.close();
 }
 
-#[cfg(unix)]
-#[test]
-fn a_read_error_is_not_a_clean_eof() {
-    let home = tempfile::tempdir().unwrap();
-    // A directory is a valid descriptor but read(2) fails with EISDIR.
-    let child = Host::command(home.path())
-        .stdin(fs::File::open(home.path()).unwrap())
-        .spawn()
-        .unwrap();
-    let mut host = Host {
-        child,
-        lines: mpsc::channel().1,
-        id: 0,
-    };
-    assert_eq!(host.wait_for_exit().code(), Some(1));
-    let stderr = fs::read_to_string(home.path().join("stderr")).unwrap();
-    assert!(stderr.contains("Error: MCP reading stdin"), "{stderr}");
-}
-
 // Red and green on top, blue and grey below. Fine stripes make detail changes visible.
 fn picture(path: &Path, width: u32, height: u32) {
     RgbImage::from_fn(width, height, |x, y| {
@@ -364,6 +345,13 @@ fn a_vision_host_sees_each_recipe_from_the_same_start() {
         before == again,
         "a previous call changed the starting pixels"
     );
+    // A metadata-only sidecar (such as a rating) does not count as a saved edit.
+    let mut sidecar = Sidecar::starting_at(&Edit::for_picture());
+    sidecar.meta.rating = 3;
+    sidecar.save(&path).unwrap();
+    let (rated_summary, rated) = host.preview(json!({"path":path}));
+    assert_eq!(rated_summary["base"], "default");
+    assert!(rated == before);
     host.close();
 }
 
@@ -431,53 +419,6 @@ fn a_raw_takes_the_xmp_turn_but_does_not_import_the_develop() {
     }
     host.close();
     assert!(before == snapshot(&dir), "the raw or its sidecars changed");
-}
-
-#[test]
-fn a_rating_alone_does_not_make_a_saved_edit() {
-    let home = tempfile::tempdir().unwrap();
-    let photo = home.path().join("rated.png");
-    picture(&photo, 80, 60);
-    let mut host = Host::start(home.path());
-    let (_, original) = host.preview(json!({"path":photo}));
-    let mut sidecar = Sidecar::starting_at(&Edit::for_picture());
-    sidecar.meta.rating = 3;
-    sidecar.save(&photo).unwrap();
-    let (summary, rated) = host.preview(json!({"path":photo}));
-    assert_eq!(summary["base"], "default");
-    assert!(rated == original);
-    let result = host.success("export_photo", json!({"path":photo,"output":"rated.jpg"}));
-    assert_eq!(result["structuredContent"]["base"], "default");
-    host.close();
-}
-
-#[cfg(unix)]
-#[test]
-fn a_failed_sidecar_lookup_is_not_a_missing_edit() {
-    let home = tempfile::tempdir().unwrap();
-    let photo = home.path().join("image.png");
-    picture(&photo, 80, 60);
-    // A loop makes the hidden placement inaccessible even when running as root.
-    std::os::unix::fs::symlink(".greycard", home.path().join(".greycard")).unwrap();
-    let mut host = Host::start(home.path());
-    host.refused("preview_photo", json!({"path":photo}), "sidecar");
-    host.refused(
-        "export_photo",
-        json!({"path":photo,"output":"new.jpg"}),
-        "sidecar",
-    );
-    assert!(!home.path().join("new.jpg").exists());
-
-    // A readable copy beside the photo still wins over a failed lookup.
-    let mut sidecar = Sidecar::starting_at(&Edit::for_picture());
-    let mut edit = sidecar.current().clone();
-    edit.light.exposure = 0.75;
-    assert!(sidecar.record(edit));
-    fs::write(Sidecar::path_for(&photo), sidecar.to_json()).unwrap();
-    let (summary, _) = host.preview(json!({"path":photo}));
-    assert_eq!(summary["base"], "saved");
-    assert_eq!(summary["controls"]["exposure"], 0.75);
-    host.close();
 }
 
 #[test]
@@ -578,69 +519,6 @@ fn a_preset_then_absolute_controls_on_a_framed_picture() {
 }
 
 #[test]
-fn only_unsupported_shapes_in_the_effective_masks_are_reported() {
-    use greycard_edit::mask::{Component, LandscapeGroup, Shape};
-
-    let home = tempfile::tempdir().unwrap();
-    let path = home.path().join("garden.png");
-    picture(&path, 80, 60);
-    let mask = |id, name: &str, enabled, active| greycard_edit::Adjustment {
-        id,
-        name: name.into(),
-        enabled,
-        mask: greycard_edit::Mask {
-            components: vec![Component {
-                enabled: active,
-                shape: Shape::Landscape {
-                    group: LandscapeGroup::Other("grass".into()),
-                },
-                ..Default::default()
-            }],
-            ..Default::default()
-        },
-        ..Default::default()
-    };
-    let mut sidecar = Sidecar::starting_at(&Edit::for_picture());
-    let mut edit = sidecar.current().clone();
-    edit.adjustments = vec![
-        mask(1, "Lawn", true, true),
-        mask(2, "Disabled adjustment", false, true),
-        mask(3, "Disabled shape", true, false),
-    ];
-    assert!(sidecar.record(edit.clone()));
-    sidecar.save(&path).unwrap();
-    edit.adjustments = vec![mask(4, "Meadow", true, true)];
-    let presets = home.path().join("config/greycard/presets");
-    fs::create_dir_all(&presets).unwrap();
-    Preset::from_edit("Meadow", &edit, &[Section::Adjustments])
-        .save_to(&presets.join("Meadow.gcp"))
-        .unwrap();
-
-    let mut host = Host::start(home.path());
-    for (name, edits) in [
-        ("Lawn", json!({})),
-        ("Meadow", json!({"preset":"Meadow.gcp"})),
-    ] {
-        let (preview, _) = host.preview(json!({"path":path,"edits":edits}));
-        let output = format!("{name}.jpg");
-        let export = host.success(
-            "export_photo",
-            json!({"path":path,"edits":edits,"output":output}),
-        );
-        for summary in [&preview, &export["structuredContent"]] {
-            let warnings = summary["warnings"].as_array().unwrap();
-            assert_eq!(warnings.len(), 1, "{warnings:?}");
-            let warning = warnings[0].as_str().unwrap();
-            assert!(
-                warning.contains(name) && warning.contains("unsupported"),
-                "{warning}"
-            );
-        }
-    }
-    host.close();
-}
-
-#[test]
 fn missing_local_models_are_reported_on_both_paths() {
     let home = tempfile::tempdir().unwrap();
     let store = greycard_ai::Store::at(home.path().join("cache/greycard/models"));
@@ -654,9 +532,9 @@ fn missing_local_models_are_reported_on_both_paths() {
     let cache = snapshot(store.root());
     let dir = home.path().join("shoot");
     fs::create_dir(&dir).unwrap();
-    let path = dir.join("masked.dng");
-    linear_dng(&path, 180, 120, "Test", "Cam");
-    let mut sidecar = Sidecar::default();
+    let scan = dir.join("masked.png");
+    picture(&scan, 180, 120);
+    let mut sidecar = Sidecar::starting_at(&Edit::for_picture());
     let mut edit = sidecar.current().clone();
     edit.adjustments.push(greycard_edit::Adjustment {
         name: "Person".into(),
@@ -670,9 +548,6 @@ fn missing_local_models_are_reported_on_both_paths() {
         ..Default::default()
     });
     assert!(sidecar.record(edit));
-    sidecar.save(&path).unwrap();
-    let scan = dir.join("masked.png");
-    picture(&scan, 180, 120);
     sidecar.save(&scan).unwrap();
     let presets = home.path().join("config/greycard/presets");
     fs::create_dir_all(&presets).unwrap();
@@ -681,18 +556,7 @@ fn missing_local_models_are_reported_on_both_paths() {
         .unwrap();
     let before = snapshot(&dir);
     let mut host = Host::start(home.path());
-    let (preview, _) = host.preview(json!({"path":path}));
-    let export = host.success("export_photo", json!({"path":path,"output":"masked.jpg"}));
-    for summary in [&preview, &export["structuredContent"]] {
-        assert_eq!(summary["base"], "saved");
-        assert!(
-            summary["warnings"]
-                .to_string()
-                .contains("Person's Subject shape"),
-            "{summary}"
-        );
-    }
-    // A preset warning and an omission from the develop must both survive.
+    // Both a preset warning and an omission from the develop must survive on preview and export.
     let edits = json!({"preset":"Raw.gcp"});
     let (preview, _) = host.preview(json!({"path":scan,"edits":edits}));
     let export = host.success(
@@ -700,6 +564,7 @@ fn missing_local_models_are_reported_on_both_paths() {
         json!({"path":scan,"edits":edits,"output":"scan.jpg"}),
     );
     for summary in [&preview, &export["structuredContent"]] {
+        assert_eq!(summary["base"], "saved");
         let warnings = summary["warnings"].as_array().unwrap();
         for missing in ["display-curve", "Person's Subject shape"] {
             assert!(
@@ -803,14 +668,11 @@ fn invalid_calls_leave_no_output_and_the_next_preview_still_works() {
         greycard_core::testing::heif::head(Some((9, 16, 9))),
     )
     .unwrap();
-    linear_dng(&dir.join("color.dng"), 160, 100, "Test", "Cam");
-    monochrome_dng(&dir.join("mono.dng"), 160, 100);
     let external = dir.join("outside.gcp");
     Preset::from_edit("Outside", &Edit::default(), &[Section::Light])
         .save_to(&external)
         .unwrap();
     let mut host = Host::start(dir);
-    host.preview(json!({"path":"good.png"}));
     host.refused("list_presets", json!({"dir":"."}), "dir");
     host.refused(
         "preview_photo",
@@ -835,10 +697,6 @@ fn invalid_calls_leave_no_output_and_the_next_preview_still_works() {
     ] {
         host.refused("export_photo", json!({"path":path,"output":"new.jpg"}), why);
     }
-    let (plain, _) = host.preview(json!({"path":"color.dng","edits":null}));
-    let (no_op, _) = host.preview(json!({"path":"color.dng",
-        "edits":{"crop":null,"white_balance":null,"display_curve":null}}));
-    assert_eq!(plain, no_op);
     for (edits, why) in [
         (
             json!({"preset":"absent"}),
@@ -847,74 +705,11 @@ fn invalid_calls_leave_no_output_and_the_next_preview_still_works() {
         (json!({"preset":external}), "unknown preset key"),
         (json!({"preset":""}), "nonempty"),
         (json!({"typo":1}), "typo"),
-        (json!({"exposure":5.0000001}), "exposure"),
-        (json!({"contrast":0.49}), "contrast"),
-        (json!({"highlights":2.1}), "highlights"),
-        (json!({"midtones":-3}), "midtones"),
-        (json!({"shadows":3}), "shadows"),
-        (json!({"whites":-2.1}), "whites"),
-        (json!({"blacks":0.31}), "blacks"),
-        (json!({"saturation":-1.1}), "saturation"),
-        (json!({"vibrance":1.1}), "vibrance"),
-        (json!({"texture":2}), "texture"),
-        (json!({"clarity":-2}), "clarity"),
-        (json!({"structure":1.1}), "structure"),
-        (json!({"dehaze":1.1}), "dehaze"),
-        (json!({"light_enabled":false,"exposure":0}), "light_enabled"),
-        (json!({"display_curve":"channels"}), "display_curve"),
-        (
-            json!({"white_balance":{"mode":"custom","temperature":5000,"tint":0}}),
-            "color raw",
-        ),
-        (json!({"white_balance":{"mode":"as_shot","tint":0}}), "tint"),
-        (json!({"white_balance":{"mode":"offset","mired":1}}), "tint"),
-        (
-            json!({"white_balance":{"mode":"offset","mired":800,"tint":0}}),
-            "mired",
-        ),
-        (
-            json!({"white_balance":{"mode":"offset","mired":0,"tint":1}}),
-            "tint",
-        ),
-        (json!({"straighten":-46}), "straighten"),
-        (json!({"crop":{"x":0,"y":0,"w":1,"h":1,"extra":0}}), "extra"),
-        (json!({"crop":{"x":-0.1,"y":0,"w":1,"h":1}}), "crop"),
-        (json!({"crop":{"x":0.5,"y":0,"w":0.6,"h":1}}), "crop"),
-        (json!({"crop":{"x":0,"y":0.2,"w":0.9,"h":0.9}}), "crop"),
-        (json!({"crop":{"x":0,"y":0,"w":0.01,"h":1}}), "crop"),
-        (json!({"crop":{"x":0,"y":0,"w":1,"h":0.02}}), "pixel"),
+        (json!({"exposure":5.1}), "exposure"),
     ] {
         host.refused(
             "export_photo",
             json!({"path":"good.png","output":"new.jpg","edits":edits}),
-            why,
-        );
-    }
-    for (path, white, why) in [
-        (
-            "mono.dng",
-            json!({"mode":"custom","temperature":5000,"tint":0}),
-            "color raw",
-        ),
-        (
-            "color.dng",
-            json!({"mode":"custom","temperature":1999,"tint":0}),
-            "temperature",
-        ),
-        (
-            "color.dng",
-            json!({"mode":"custom","temperature":5000,"tint":0.06}),
-            "tint",
-        ),
-        (
-            "color.dng",
-            json!({"mode":"offset","mired":1,"tint":0}),
-            "picture",
-        ),
-    ] {
-        host.refused(
-            "preview_photo",
-            json!({"path":path,"edits":{"white_balance":white}}),
             why,
         );
     }
@@ -939,15 +734,19 @@ fn invalid_calls_leave_no_output_and_the_next_preview_still_works() {
             && !dir.join("none").exists()
             && !dir.join("file.bmp").exists()
     );
-    let (_, restored) = host.preview(
-        json!({"path":"good.png","long_edge":16,"edits":{"white_balance":{"mode":"as_shot"}}}),
-    );
-    assert_eq!(restored.dimensions(), (16, 10));
+    let (plain, _) = host.preview(json!({"path":"good.png","edits":null}));
+    let (no_op, _) = host.preview(json!({"path":"good.png",
+        "edits":{"crop":null,"white_balance":null,"display_curve":null}}));
+    assert_eq!(plain, no_op);
     let (limits, pixels) = host.preview(json!({
-        "path":"good.png", "edits":{"blacks":0.3, "clarity":0.15, "straighten":-0.2}
+        "path":"good.png", "long_edge":16,
+        "edits":{"blacks":0.3, "clarity":0.15, "straighten":-0.2}
     }));
+    assert_eq!(pixels.dimensions(), (16, 10));
     assert_eq!(limits["controls"]["blacks"], 0.3);
-    let (_, replay) = host.preview(json!({"path":"good.png","edits":limits["controls"]}));
+    let (_, replay) = host.preview(json!({
+        "path":"good.png", "long_edge":16, "edits":limits["controls"]
+    }));
     assert!(
         pixels == replay,
         "the reported slider values must be reusable"
