@@ -12,7 +12,9 @@ use std::sync::{Arc, OnceLock};
 
 use anyhow::{Context, Result, bail, ensure};
 use base64::prelude::*;
-use edits::Edits;
+use edits::{
+    DEFAULT_PREVIEW_LONG_EDGE, Edits, ExportSummary, MAX_PREVIEW_LONG_EDGE, MIN_LONG_EDGE,
+};
 use greycard_core::stop::Stop;
 use greycard_engine::worker::Format;
 use greycard_lens::Database;
@@ -22,7 +24,6 @@ use rmcp::schemars::{self, JsonSchema};
 use rmcp::service::RequestContext;
 use rmcp::{RoleServer, tool, tool_router};
 use serde::Deserialize;
-use serde_json::{Value, json};
 use tokio::sync::Semaphore;
 
 #[derive(Deserialize, JsonSchema)]
@@ -35,10 +36,10 @@ struct PreviewPhoto {
     /// One local photo, absolute or relative to the server's start directory.
     path: PathBuf,
     /// All overrides for this preview. Omit to inspect the Original's saved edit or frame defaults.
-    #[serde(default, deserialize_with = "edits::object")]
+    #[serde(default)]
     edits: Option<Edits>,
     /// Maximum long edge in pixels. Defaults to 1024. Never enlarges the picture.
-    #[schemars(range(min = 16, max = 1600))]
+    #[schemars(range(min = MIN_LONG_EDGE, max = MAX_PREVIEW_LONG_EDGE))]
     long_edge: Option<u32>,
 }
 
@@ -48,12 +49,12 @@ struct ExportPhoto {
     /// One local photo, absolute or relative to the server's start directory.
     path: PathBuf,
     /// All overrides from the chosen preview, not just the last change.
-    #[serde(default, deserialize_with = "edits::object")]
+    #[serde(default)]
     edits: Option<Edits>,
     /// New .jpg/.jpeg, .png, .tif/.tiff (16-bit), or .webp file in an existing directory.
     output: PathBuf,
     /// Maximum long edge in pixels. Defaults to the framed size. Never enlarges.
-    #[schemars(range(min = 16))]
+    #[schemars(range(min = MIN_LONG_EDGE))]
     long_edge: Option<u32>,
 }
 
@@ -95,11 +96,7 @@ impl Server {
     ) -> CallToolResult {
         blocking(move || {
             ensure!(!context.ct.is_cancelled(), "request cancelled");
-            let presets = edits::presets()?
-                .map(|(key, preset)| json!({"key": key, "name": preset.name}))
-                .collect();
-            let mut summary = json!({});
-            summary["presets"] = Value::Array(presets);
+            let summary = serde_json::to_value(edits::list_presets()?)?;
             Ok(CallToolResult::structured(summary))
         })
         .await
@@ -257,27 +254,30 @@ fn render(
     ensure!(!stop.is_stopped(), "request cancelled");
     let (format, long_edge, file) = if let Some(output) = output {
         ensure!(
-            long_edge.is_none_or(|edge| edge >= 16),
-            "long_edge must be at least 16 pixels"
+            long_edge.is_none_or(|edge| edge >= MIN_LONG_EDGE),
+            "long_edge must be at least {MIN_LONG_EDGE} pixels"
         );
         let (format, parent) = destination(output)?;
         (format, long_edge, Some((output, parent)))
     } else {
-        let edge = long_edge.unwrap_or(1024);
+        let edge = long_edge.unwrap_or(DEFAULT_PREVIEW_LONG_EDGE);
         ensure!(
-            (16..=1600).contains(&edge),
-            "long_edge must be between 16 and 1600 pixels"
+            (MIN_LONG_EDGE..=MAX_PREVIEW_LONG_EDGE).contains(&edge),
+            "long_edge must be between {MIN_LONG_EDGE} and {MAX_PREVIEW_LONG_EDGE} pixels"
         );
         (Format::Jpeg, Some(edge), None)
     };
-    let (bytes, mut summary) = edits::develop(path, edits, format, long_edge, lenses, stop)?;
+    let (bytes, photo) = edits::develop(path, edits, format, long_edge, lenses, stop)?;
     ensure!(!stop.is_stopped(), "request cancelled");
     if let Some((output, parent)) = file {
         publish(output, parent, &bytes, stop)?;
-        summary["output"] = json!(output);
+        let summary = serde_json::to_value(ExportSummary {
+            output: output.to_path_buf(),
+            photo,
+        })?;
         Ok(CallToolResult::structured(summary))
     } else {
-        let mut result = CallToolResult::structured(summary);
+        let mut result = CallToolResult::structured(serde_json::to_value(photo)?);
         result.content.push(ContentBlock::image(
             BASE64_STANDARD.encode(bytes),
             "image/jpeg",

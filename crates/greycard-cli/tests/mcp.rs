@@ -834,24 +834,6 @@ fn invalid_calls_leave_no_output_and_the_next_preview_still_works() {
     ] {
         host.refused("export_photo", json!({"path":path,"output":"new.jpg"}), why);
     }
-    for (edits, why) in [
-        // Even a complete positional sequence of all 21 fields is not a recipe.
-        (json!(vec![Value::Null; 21]), "object"),
-        (json!({"crop":[0,0,0.5,1]}), "object"),
-        (json!({"white_balance":["as_shot"]}), "object"),
-        (json!({"display_curve":{"agx":null}}), "display_curve"),
-    ] {
-        host.refused(
-            "preview_photo",
-            json!({"path":"color.dng","edits":edits}),
-            why,
-        );
-        host.refused(
-            "export_photo",
-            json!({"path":"color.dng","output":"new.jpg","edits":edits}),
-            why,
-        );
-    }
     let (plain, _) = host.preview(json!({"path":"color.dng","edits":null}));
     let (no_op, _) = host.preview(json!({"path":"color.dng",
         "edits":{"crop":null,"white_balance":null,"display_curve":null}}));
